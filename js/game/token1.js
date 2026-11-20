@@ -1,11 +1,9 @@
 // TOKEN-1, the broken lobby robot. It waits at its spot by the spawn under a beam until the player accepts the mission
-// (on first load the camera turns to it and it asks); then it follows, small while you walk and full size when you stop.
+// (walk up to it and the camera turns to it and it asks); then it follows, small while you walk and full size when you stop.
 // Every minigame answer moves its accuracy (right +, wrong -), the player's final score, saved in the browser.
 // Uses Token1Meter, Token1Follow, Token1Lines, Token1UI, the 'game' events (game-events.js) and its body (village-ai.js).
 (function () {
   const STORE = { meter: 'tf.token1.meter', joined: 'tf.token1.joined', away: 'tf.token1.away' };
-  const HEAD = 2.25;
-  const INTRO_DELAY = 1600;
 
   const read = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
   const write = (k, v) => { try { localStorage.setItem(k, v); } catch (err) { console.warn('TOKEN-1 could not save', k, err); } };
@@ -24,7 +22,7 @@
     const M = window.Token1Meter, F = window.Token1Follow, L = window.Token1Lines, ui = window.Token1UI.create(), v3 = new TF.THREE.Vector3();
     const forceIntro = new URLSearchParams(location.search).has('intro');
     let meter = M.load(read(STORE.meter)), joined = read(STORE.joined) === '1' && !forceIntro, away = read(STORE.away) === '1';
-    let introAt = null;
+    let started = false;
     let inGame = false, run = null, parts = null, bot = null, home = null, beam = null, ready = false;
     let shown = 1, size = 1, still = 0, lastHero = null, heroFacing = null, intro = null, introDone = false;
     const slot = () => F.slotFor(TF.hero, heroFacing);
@@ -36,7 +34,7 @@
       const p = v3.set(x, y, z).project(TF.camera), r = TF.renderer.domElement.getBoundingClientRect();
       return { x: r.left + (p.x + 1) / 2 * r.width, y: r.top + (1 - p.y) / 2 * r.height, ok: p.z < 1 && Math.abs(p.x) < 1.1 && Math.abs(p.y) < 1.1 };
     };
-    const headPoint = () => (bot ? screenAt(bot.x, HEAD * size * shown, bot.z) : ui.iconPoint());
+    const headPoint = () => (bot ? screenAt(bot.x, window.Token1Body.HEAD * window.Token1Body.LOBBY_SCALE * size * shown, bot.z) : ui.iconPoint());
     const present = () => !(joined && away) && !inGame && !(joined && TF.locked) && !TF.traveling;
     const refreshHud = () => { ui.showHud(joined); ui.setHud({ accuracy: meter.accuracy, stage: stage(), stageName: M.STAGES[stage()].name, away }); };
     const speak = (html, ms) => { if (present()) ui.say(html, ms); };
@@ -108,13 +106,15 @@
       run = { game, before: meter.accuracy, right: 0, wrong: 0, stageUp: null };
       const g = L.GAMES[game];
       if (!g) return;
+      TF.holdTalk(() => ui.closeToast());
       ui.toast(`TOKEN-1 explains: ${g.name}`, `<ol class="t1-howto">${g.howto.map((s) => `<li>${s}</li>`).join('')}</ol>
         <p><i>My tip:</i> "${g.predict}" ${tag(stage())}</p>
-        <div class="t1-steps"><div class="t1-step">Right<br><b class="t1-good">+${M.METER.up}%</b></div><div class="t1-step">Wrong<br><b class="t1-bad">−${M.METER.down}%</b></div><div class="t1-step">TOKEN-1 now<br><b class="t1-gold">${meter.accuracy}%</b></div></div>`, 9500);
+        <div class="t1-steps"><div class="t1-step">Right<br><b class="t1-good">+${M.METER.up}%</b></div><div class="t1-step">Wrong<br><b class="t1-bad">−${M.METER.down}%</b></div><div class="t1-step">TOKEN-1 now<br><b class="t1-gold">${meter.accuracy}%</b></div></div>
+        <div class="t1-foot">Space or ✕ to close</div>`, 9500, () => TF.holdTalk(null));
     };
 
     const onEnd = () => {
-      inGame = false;
+      inGame = false; ui.closeToast();
       const r = run; run = null;
       if (!r || r.right + r.wrong === 0) return;
 
@@ -139,9 +139,8 @@
       bot = { x: home.x, z: home.z, heading: 0, stuck: 0, moving: false };
       beam = makeBeam(TF, home.x, home.z); beam.g.visible = !joined; ui.mark(!joined);
       INTER.push(inter); ui.onIconClick(toggleAway); refreshHud(); ready = true;
-      (window.TokenFallStart || Promise.resolve()).then(() => { introAt = performance.now() + INTRO_DELAY; });
+      (window.TokenFallStart || Promise.resolve()).then(() => { started = true; });
     });
-    TF.on('enter', (prev, z) => { if (z === 'lobby' && !joined && !introDone) introAt = performance.now() + INTRO_DELAY; });
 
     const waitAtHome = (t, dt) => {
       const look = Math.atan2(TF.hero.x - bot.x, TF.hero.y - bot.z);
@@ -167,14 +166,14 @@
       if (lastHero && moved / dtRaw < F.FOLLOW.teleport) heroFacing = F.facingToward(heroFacing, { vx: (hero.x - lastHero.x) / dtRaw, vz: (hero.y - lastHero.z) / dtRaw }, dt);
       still = moved < 1e-3 ? still + dt : 0; lastHero = { x: hero.x, z: hero.y };
 
-      // the intro waits for a free moment (no dialog, fade, card or locked player) instead of giving up when one is busy
-      if (introAt !== null && !introDone && performance.now() >= introAt && canIntro()) { introAt = null; startIntro(); }
+      // the first meeting starts when you walk up to him, at a free moment (no dialog, fade, card or locked player)
+      if (started && !introDone && F.meets(hero, home) && canIntro()) startIntro();
       if (joined) follow(dt); else waitAtHome(t, dt);
 
       const want = present() ? 1 : 0, wantSize = joined ? F.sizeFor(still) : 1;
       shown += (want - shown) * Math.min(1, dt * 8); size += (wantSize - size) * Math.min(1, dt * 6);
       const { g, body, arms, tip } = parts;
-      g.visible = shown > .02; g.position.set(bot.x, (1 - shown) * 3, bot.z); g.scale.setScalar(Math.max(.02, shown * size)); g.rotation.y = bot.heading;
+      g.visible = shown > .02; g.position.set(bot.x, (1 - shown) * 3, bot.z); g.scale.setScalar(Math.max(.02, shown * size * window.Token1Body.LOBBY_SCALE)); g.rotation.y = bot.heading;
       body.position.y = .12 + Math.sin(t * 2.2) * .06;
       const waving = !bot.moving && (!joined || still >= F.FOLLOW.growAfter);
       arms[1].rotation.z = waving ? .6 + Math.sin(t * 8) * .5 : -.12; arms[0].rotation.z = waving ? -.1 : .12;

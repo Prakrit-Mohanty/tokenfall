@@ -143,4 +143,12 @@ test('a missing or broken still-time counts as moving, never as NaN', () => {
   for (const v of [undefined, null, NaN, -1]) assert.strictEqual(F.sizeFor(v), F.FOLLOW.small);
 });
 
+test('his first meeting starts when you walk up to him, not from across the lawn', () => {
+  const home = { x: 2, z: 23.8 };
+  assert.strictEqual(F.meets({ x: 0, y: 31 }, home), false, 'at the spawn');
+  assert.strictEqual(F.meets({ x: 2, y: 23.8 + F.FOLLOW.meet + .01 }, home), false, 'just too far');
+  assert.strictEqual(F.meets({ x: 2, y: 23.8 + F.FOLLOW.meet }, home), true, 'at the edge');
+  assert.strictEqual(F.meets({ x: 1, y: 25 }, home), true, 'beside him');
+});
+
 done();

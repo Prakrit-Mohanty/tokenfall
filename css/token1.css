@@ -21,7 +21,10 @@
 #t1 .t1-body { min-height: 0; overflow-y: auto; }
 #t1 .t1-toast { position: absolute; left: 0; right: 0; top: 84px; margin: 0 auto; width: min(480px, calc(100vw - 32px)); padding: 12px 18px 10px; }
 #t1 h2 { margin: 0; font-family: 'Cinzel', serif; font-weight: 700; font-size: 24px; letter-spacing: .1em; color: var(--gold); text-align: center; }
-#t1 .t1-toast h2 { font-size: 17px; }
+#t1 .t1-toast { pointer-events: auto; }
+#t1 .t1-toast h2 { font-size: 17px; padding: 0 22px; }
+#t1 .t1-x { position: absolute; top: 6px; right: 8px; width: 28px; height: 28px; padding: 0; border: 1px solid var(--t1-step-line); background: var(--t1-step); color: var(--gold); font: inherit; font-size: 14px; line-height: 1; cursor: pointer; }
+#t1 .t1-x:hover, #t1 .t1-x:focus-visible { border-color: var(--gold); outline: none; }
 #t1 .t1-line { height: 1px; margin: 10px auto 14px; width: 70%; background: linear-gradient(90deg, transparent, var(--gold), transparent); }
 #t1 .t1-toast .t1-line { margin: 6px auto 8px; }
 #t1 .t1-steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 6px 0 14px; }

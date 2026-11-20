@@ -16,6 +16,21 @@ test('a zone with its own track gets it, others keep the default', () => {
   assert.strictEqual(M.trackFor('lobby', tracks), 'music/a.mp3');
 });
 
+test('a colleague battle plays the battle track in every zone, then the zone track comes back', () => {
+  assert(/^music\/.+\.mp3$/.test(M.TRACKS.battle) && M.TRACKS.battle !== M.TRACKS.default);
+  for (const z of ['lobby', 'pune', 'abz', undefined]) assert.strictEqual(M.trackFor(z, M.TRACKS, true), M.TRACKS.battle, String(z));
+  assert.strictEqual(M.trackFor('lobby', M.TRACKS, false), M.TRACKS.default);
+});
+
+test('the battle starts when a colleague spots you and ends when the battle is over', () => {
+  const ev = (phase, game = 'encounter') => ({ game, phase });
+  assert.strictEqual(M.battleAfter(false, ev(M.BATTLE.spotted)), true);
+  assert.strictEqual(M.battleAfter(true, ev(M.BATTLE.over)), false);
+  assert.strictEqual(M.battleAfter(true, ev('answer')), true, 'answering mid-battle keeps the battle track');
+  assert.strictEqual(M.battleAfter(false, ev('end', 'carrom')), false, 'a minigame ending is not a battle');
+  assert.strictEqual(M.battleAfter(true, ev('start', 'carrom')), true, 'nothing else switches it off');
+});
+
 test('volume: full in the world, ducked during a minigame, silent when muted', () => {
   assert.strictEqual(M.volumeFor({ muted: false, inGame: false }), M.MUSIC.volume);
   assert.strictEqual(M.volumeFor({ muted: false, inGame: true }), M.MUSIC.duck);

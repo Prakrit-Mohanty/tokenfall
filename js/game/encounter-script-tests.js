@@ -115,6 +115,21 @@ test('a spot triggers only for a joined player and only until it is cleared', ()
   assert.strictEqual(E.shouldTrigger({ spot: undefined, joined: true, cleared: [] }), false);
 });
 
+test('Neel spots you as you step into the plaza, from any side of it, not only near him', () => {
+  const lobby = spot('lobby'), centre = { ...lobby.at, x: 4.4, z: 9.2 };
+  let s = E.sight({ armed: false, d: E.distanceFor(centre, 0, 20), r: centre.r });
+  assert.deepStrictEqual(s, { armed: true, trigger: false }, 'on the south road, outside the plaza');
+  for (const [x, z] of [[0, 9.5], [-10, 9], [-11, -8], [11, 0]]) {
+    const inside = E.sight({ armed: s.armed, d: E.distanceFor(centre, x, z), r: centre.r });
+    assert.strictEqual(inside.trigger, true, `stepping in at ${x}, ${z}`);
+  }
+});
+
+test('a spot without an area still notices you by distance alone', () => {
+  const centre = { x: 2, z: 3, r: 4.5 };
+  assert.strictEqual(E.distanceFor(centre, 5, 7), 5);
+});
+
 test('the question bank takes plain Carrom and Bridge questions, each with one right and three wrong answers', () => {
   const bank = E.questionBank(CARROM, BRIDGE);
   assert(bank.length >= 40, `${bank.length} questions`);

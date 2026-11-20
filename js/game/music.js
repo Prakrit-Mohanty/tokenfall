@@ -3,9 +3,11 @@
 // browsers block sound before that. Browser: window.Music. Node: require('./music.js') (the rules only).
 (function () {
   const MUSIC = { volume: .32, duck: .1, fadePerSec: 1.6, store: 'tf.music.muted' };
-  const TRACKS = { default: 'music/vadim_makes_sound-fantasy-worlds-enchanted-garden-570007.mp3' };
+  const TRACKS = { default: 'music/vadim_makes_sound-fantasy-worlds-enchanted-garden-570007.mp3', battle: 'music/echobrainz-8bit-warriors-626111.mp3' };
+  const BATTLE = (typeof module === 'object' && module.exports ? require('./encounter-script.js') : window.EncounterScript).PHASES;
 
-  const trackFor = (zone, tracks = TRACKS) => tracks[zone] || tracks.default;
+  const trackFor = (zone, tracks = TRACKS, battle = false) => (battle ? tracks.battle : tracks[zone] || tracks.default);
+  const battleAfter = (battle, e) => (e.game !== 'encounter' ? battle : e.phase === BATTLE.spotted ? true : e.phase === BATTLE.over ? false : battle);
   const volumeFor = ({ muted, inGame }) => (muted ? 0 : inGame ? MUSIC.duck : MUSIC.volume);
   const isMuteKey = ({ code, repeat, typing, inGame, locked, zone }) => code === 'KeyM' && !repeat && !typing && !inGame && !locked && zone !== 'bridge';
   const readMuted = (raw) => raw === '1';
@@ -25,7 +27,8 @@
     const onGesture = () => { start(); if (started) { removeEventListener('pointerdown', onGesture, true); removeEventListener('keydown', onGesture, true); } };
     addEventListener('pointerdown', onGesture, true); addEventListener('keydown', onGesture, true);
 
-    const pick = (zone) => { want = trackFor(zone); if (!el.src) { el.src = want; } };
+    let zone = null, battle = false;
+    const pick = (z) => { zone = z; want = trackFor(zone, TRACKS, battle); if (!el.src) { el.src = want; } };
 
     addEventListener('keydown', (e) => {
       const typing = /^(INPUT|TEXTAREA)$/.test(document.activeElement && document.activeElement.tagName);
@@ -35,7 +38,14 @@
       TF.sys(muted ? '♪ Music off (M to turn it back on)' : '♪ Music on');
     });
 
-    TF.on('game', (e) => { if (e.phase === 'start') inGame = true; else if (e.phase === 'end') inGame = false; });
+    TF.on('game', (e) => {
+      if (e.phase === 'start') inGame = true; else if (e.phase === 'end') inGame = false;
+
+      const next = battleAfter(battle, e);
+      if (next === battle) return;
+      battle = next;
+      pick(zone);
+    });
     TF.on('enter', (prev, z) => pick(z));
     TF.on('boot', () => { pick(TF.zone || 'lobby'); (window.TokenFallStart || Promise.resolve()).then(start); });
 
@@ -48,7 +58,7 @@
     });
   };
 
-  const api = { MUSIC, TRACKS, trackFor, volumeFor, isMuteKey, readMuted, install };
+  const api = { MUSIC, TRACKS, BATTLE, trackFor, battleAfter, volumeFor, isMuteKey, readMuted, install };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else window.Music = api;
 })();

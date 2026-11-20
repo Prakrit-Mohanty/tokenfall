@@ -5,6 +5,7 @@
 (function () {
   const MODULE_ORDER = ['factcheck', 'memory', 'understanding', 'askfirst', 'examples'];
   const BATTLE = { turns: 5, wanderTurns: 4, toClear: 3 };
+  const PHASES = { spotted: 'spotted', over: 'over' };
 
   const PARTS = {
     carrom: { id: 'factcheck', name: 'Fact-check', icon: '✓', game: 'House Rules Carrom', where: 'Crescent Bay, Pune', gain: 'TOKEN-1 stops making things up. When he is not sure, he says so.', lesson: 'AI can say false things confidently. Check what it tells you.' },
@@ -23,7 +24,7 @@
 
   const SPOTS = [
     {
-      id: 'lobby', kind: 'wander', glitch: 'echo', who: 'neel.a', at: { zone: 'lobby', x: 4, z: 9, r: 4.5 },
+      id: 'lobby', kind: 'wander', glitch: 'echo', who: 'neel.a', at: { zone: 'lobby', x: 4.4, z: 9.2, r: 4.5, area: [-12, -10, 12, 10] },
       hello: ['Oh hey! You\'re new? And that\'s TOKEN-1! Everyone around here has a glitchy AI tool.', 'Mine agrees with literally everything I say. Here, I\'ll show you how a glitch battle works. Pick the right answers!'],
       win: ['See? You beat it! Every glitch you beat goes in your Glitch Log. Press G any time to look.'],
       lose: ['It agreed that you lost. Of course it did. Come back and try again; it goes in your Glitch Log once you win.'],
@@ -58,6 +59,8 @@
 
   // armed once the player is outside the radius; walking in from outside triggers. Standing inside never does, so nobody is ambushed twice
   const sight = ({ armed, d, r }) => (d >= r ? { armed: true, trigger: false } : { armed: false, trigger: armed });
+  // a spot with an area ([x0, z0, x1, z1], e.g. the plaza) sees you anywhere inside it and nowhere outside it
+  const distanceFor = ({ x, z, r, area }, hx, hz) => (area ? (hx >= area[0] && hx <= area[2] && hz >= area[1] && hz <= area[3] ? 0 : r) : Math.hypot(hx - x, hz - z));
 
   const recover = (modules, id) => (partIds.has(id) && !modules.includes(id) ? ordered([...modules, id]) : modules);
 
@@ -106,7 +109,7 @@
     return { turns: b.turns, turn, rights, muddle: Math.max(0, Math.round(100 - rights * 100 / BATTLE.toClear)), won, done: won || turn >= b.turns };
   };
 
-  const api = { PARTS, GLITCHES, SPOTS, MODULE_ORDER, BATTLE, partFor, shouldTrigger, sight, recover, loadModules, loadCleared, logEntries, questionBank, pickQuestions, options, newBattle, answer };
+  const api = { PARTS, GLITCHES, SPOTS, MODULE_ORDER, BATTLE, PHASES, partFor, shouldTrigger, sight, distanceFor, recover, loadModules, loadCleared, logEntries, questionBank, pickQuestions, options, newBattle, answer };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else window.EncounterScript = api;
 })();

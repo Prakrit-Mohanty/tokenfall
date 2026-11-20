@@ -39,6 +39,18 @@ const fxaa = fsPass(`uniform sampler2D t; uniform vec2 px; varying vec2 vUv;
     vec3 b=a*.5+.25*(texture2D(t,vUv-dir*.5).rgb+texture2D(t,vUv+dir*.5).rgb);
     float lb=lum(b); gl_FragColor=vec4((lb<lo||lb>hi)?a:b,1.);
   }`, { t: { value: rtFinal.texture }, px: { value: new THREE.Vector2() } });
+const GRADE_TONE = `    // filmic tone mapping: exposure, then the ACES fit (Narkowicz), which rolls highlights smoothly into white so no brightness setting clips
+    // abruptly; the .7 pre-scale keeps mid-greys where the old curve had them. Then a mild contrast curve.
+    c*=exposure*.7; c=clamp((c*(2.51*c+.03))/(c*(2.43*c+.59)+.14),0.,1.);
+    c=mix(c,c*c*(3.-2.*c),curveAmt);   // the contrast curve, its strength from the mood
+    c=mix(vec3(dot(c,vec3(.299,.587,.114))),c,sat)*gradeMul;
+    float L=dot(c,vec3(.299,.587,.114));
+    c=mix(c,c*shadowTint,(1.-smoothstep(0.,.45,L))*.5);   // shadow tint: any warmth or coolness comes from the mood's preset
+    c=mix(c,c*hiTint,smoothstep(.45,1.,L)*.45);          // highlight tint, from the mood's preset
+`;
+const GRADE_FINISH = `    vec2 v=vUv-.5; c*=1.-dot(v,v)*vig;
+    c=lift+c*(1.-dot(lift,vec3(.3333)));
+`;
 const final = fsPass(`uniform sampler2D tColor, tDepth, tBloom, tBloomW; uniform vec2 res; uniform float focus, nearP, farP, maxR, time, exposure, aoAmt, farStart, farRange, edgeBlur, sat, vig, bloomAmt, sketch, lineAmt, curveAmt, cloudAmt; uniform vec3 gradeMul, shadowTint, hiTint, lift, inkCol, aoTint; uniform vec2 cloudOff; uniform mat4 invProj, camWorld;
   varying vec2 vUv;
   float lin(float d){ float z=d*2.-1.; return 2.*nearP*farP/(farP+nearP-z*(farP-nearP)); }
@@ -80,20 +92,10 @@ const final = fsPass(`uniform sampler2D tColor, tDepth, tBloom, tBloomW; uniform
       vec2 q=wp.xz*.035+cloudOff; float n=vn(q)*.6+vn(q*2.3+5.2)*.4;
       c*=1.-cloudAmt*smoothstep(.48,.72,n)*(1.-smoothstep(70.,140.,zc))*vec3(1.,.97,.86);
     }
-    // filmic tone mapping: exposure, then the ACES fit (Narkowicz), which rolls highlights smoothly into white so no brightness setting clips
-    // abruptly; the .7 pre-scale keeps mid-greys where the old curve had them. Then a mild contrast curve.
-    c*=exposure*.7; c=clamp((c*(2.51*c+.03))/(c*(2.43*c+.59)+.14),0.,1.);
-    c=mix(c,c*c*(3.-2.*c),curveAmt);   // the contrast curve, its strength from the mood
-    c=mix(vec3(dot(c,vec3(.299,.587,.114))),c,sat)*gradeMul;
-    float L=dot(c,vec3(.299,.587,.114));
-    c=mix(c,c*shadowTint,(1.-smoothstep(0.,.45,L))*.5);   // shadow tint: any warmth or coolness comes from the mood's preset
-    c=mix(c,c*hiTint,smoothstep(.45,1.,L)*.45);          // highlight tint, from the mood's preset
-    // no cel banding: the characters are smooth-shaded, so the world is too. Then the thin ink line, in the palette's deep plum
+${GRADE_TONE}    // no cel banding: the characters are smooth-shaded, so the world is too. Then the thin ink line, in the palette's deep plum
     c=mix(vec3(dot(c,vec3(.299,.587,.114))),c,1.+.03*sketch);
     c=mix(c,inkCol,clamp(edge*lineAmt*sketch,0.,.8));
-    vec2 v=vUv-.5; c*=1.-dot(v,v)*vig;
-    c=lift+c*(1.-dot(lift,vec3(.3333)));
-    c+= (fract(sin(dot(gl_FragCoord.xy,vec2(12.98,78.23)))*43758.5)-.5)*.004;   // a trace of fixed dither against banding
+${GRADE_FINISH}    c+= (fract(sin(dot(gl_FragCoord.xy,vec2(12.98,78.23)))*43758.5)-.5)*.004;   // a trace of fixed dither against banding
     gl_FragColor=vec4(c,1.);
   }`, {
   tColor: { value: rtScene.texture }, tDepth: { value: rtScene.depthTexture }, tBloom: { value: rtA.texture }, tBloomW: { value: rtD.texture }, bloomKnee: bright.u.knee,

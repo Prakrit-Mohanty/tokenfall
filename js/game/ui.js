@@ -15,6 +15,9 @@ const esc = s => s.replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '
 const dlg = document.getElementById('dialog'), dlgName = dlg.querySelector('.name'), dlgText = dlg.querySelector('.text');
 let dialog = null;
 function talk(name, lines) { dialog = { name, lines, i: 0, ch: 0 }; dlgName.textContent = name; dlg.style.display = 'block'; }
+// while TOKEN-1's rules card is up, a new line waits hidden (and does not type); its keys close the card instead of skipping the line
+let talkHold = null;
+function holdTalk(onKey) { talkHold = onKey; dlg.style.visibility = onKey ? 'hidden' : ''; }
 function advanceDialog() {
   const l = dialog.lines[dialog.i];
   if (dialog.ch < l.length) { dialog.ch = l.length; return; }
@@ -30,7 +33,7 @@ const fadeEl = document.getElementById('fade');
 // ================= input =================
 const keys = {};
 addEventListener('keydown', e => {
-  if (dialog) { if (['Space', 'KeyE', 'Enter', 'Escape'].includes(e.code) && !e.repeat) advanceDialog(); e.preventDefault(); return; }
+  if (dialog) { if (['Space', 'KeyE', 'Enter', 'Escape'].includes(e.code) && !e.repeat) (talkHold || advanceDialog)(); e.preventDefault(); return; }
   if (TF.onKey && TF.onKey(e)) { e.preventDefault(); return; }
   keys[e.code] = true;
   if (e.code === 'Space' && !e.repeat) { hero.trigger('jump'); e.preventDefault(); }

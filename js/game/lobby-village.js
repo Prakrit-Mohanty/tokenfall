@@ -16,7 +16,7 @@ const V_HALF = 46;
 const V_LED = 0x8fe8ff;
 const V_LED_WARM = 0xffe2b0;
 const V_LED_COOL = 0xe6f2ff;
-const V_SPAWN = [0, 13];
+const V_SPAWN = [0, 31];
 const SEED_AFTER_LOBBY = 1643086149;
 const V_STALLS = [
   ['Chai Tapri', 0xb8543c, ['Cutting chai, extra strong. ☕', 'The chaiwala swears his recipe is "fine-tuned". On 40 years of customers.']],
@@ -586,8 +586,6 @@ function buildVillageLobby() {
 
   gate(-40, 0, Math.PI / 2, 'Airport', 0xffb347, 'lobby', 'airport');
   gate(40, 0, Math.PI / 2, 'Pune', 0x7dff8a, 'lobby', 'pune');
-  gate(0, 40, 0, 'The Glass Bridge', 0xffd27a, 'lobby', 'bridge'); sparkles(0, 40, 0xffd27a, 34, 1.3, 3.6);
-  ledSign(['▼ The Glass Bridge'], '#ffe39a', 0, 5.4, 40, 3.8, .55);
 
   vPathLights();
   vRobots();

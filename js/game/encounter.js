@@ -21,7 +21,7 @@
   const still = { up: false, down: false, left: false, right: false };
 
   const install = (TF) => {
-    const E = window.EncounterScript, M = window.Token1Meter, ui = window.EncounterUI.create(), v3 = new TF.THREE.Vector3();
+    const E = window.EncounterScript, M = window.Token1Meter, ui = window.EncounterUI.create(), v3 = new TF.THREE.Vector3(), BATTLE = E.PHASES;
     const bank = E.questionBank(window.CARROM_CONTENT, window.BRIDGE_CONTENT);
     let cleared = E.loadCleared(read(STORE.cleared)), modules = E.loadModules(read(STORE.modules)), used = [];
     let posts = [], busy = null, arriveAt = null;
@@ -75,7 +75,7 @@
       const at = spot.at;
       if (at.portal) { const p = TF.PORTALS.find((q) => q.zone === at.portal.zone && q.to === at.portal.to); return p && { zone: p.zone, x: p.x, z: p.z, r: RING }; }
       if (at.arrive) { const a = TF.AREAS[at.arrive.to], sp = a && (a.spawn || [0, 4.6]); return a && { zone: at.arrive.to, x: a.cx + sp[0], z: a.cz + sp[1], r: 0 }; }
-      return { zone: at.zone, x: at.x, z: at.z, r: at.r };
+      return { zone: at.zone, x: at.x, z: at.z, r: at.r, area: at.area };
     };
     const place = (spot) => {
       const c = centreOf(spot);
@@ -87,7 +87,7 @@
       const ch = makeChar(spot.who, post.x, post.z, { speed: SPEED, zone: c.zone });
       ch.dir = dirTo(c.x - post.x, c.z - post.z);
       // a wandering colleague spots you around themselves; the others watch the door or arrival point
-      const centre = spot.kind === 'wander' ? { zone: c.zone, x: post.x, z: post.z, r: c.r } : c;
+      const centre = spot.kind === 'wander' ? { zone: c.zone, x: post.x, z: post.z, r: c.r, area: c.area } : c;
       return { spot, ch, post, centre, armed: false };
     };
 
@@ -125,7 +125,7 @@
           ui.say('nar', o.correct ? `Spot on! The <b>${g.name}</b> thins.` : `TOKEN-1 believed it… ${o.breaks}`, turn);
         });
       };
-      ui.open({ glitch: g, acc: accuracy(), place: TF.AREAS[TF.zone] ? TF.AREAS[TF.zone].name : 'TokenFall' }, () => ui.say('foe', g.taunt, turn));
+      ui.open({ glitch: g, who: p.spot.who, acc: accuracy(), place: TF.AREAS[TF.zone] ? TF.AREAS[TF.zone].name : 'TokenFall' }, () => ui.say('foe', g.taunt, turn));
     };
 
     // ---- one encounter, start to finish: notice, walk up, talk, battle (or not), talk, walk back ----
@@ -133,6 +133,12 @@
       p.armed = false; TF.lockPlayer(true);
       TF.hero.dir = dirTo(p.ch.x - TF.hero.x, p.ch.y - TF.hero.y);
       busy = { p, phase: 'notice', t: 0 };
+      TF.fire('game', { game: 'encounter', phase: BATTLE.spotted });
+    };
+    const release = (s) => {
+      TF.lockPlayer(false);
+      Object.assign(s, { phase: 'back', t: 0 });
+      TF.fire('game', { game: 'encounter', phase: BATTLE.over });
     };
     const advance = (dtMs) => {
       const s = busy, { p } = s, ch = p.ch; s.t += dtMs;
@@ -144,12 +150,12 @@
       }
       if (s.phase === 'hello') {
         if (TF.talking) return;
-        if (p.spot.kind === 'scene') { clear(p.spot.id); Object.assign(s, { phase: 'back', t: 0 }); TF.lockPlayer(false); return; }
+        if (p.spot.kind === 'scene') { clear(p.spot.id); release(s); return; }
         Object.assign(s, { phase: 'battle' });
         battle(p, (won) => { TF.talk(ch.name, won ? p.spot.win : p.spot.lose); Object.assign(s, { phase: 'bye', t: 0 }); });
         return;
       }
-      if (s.phase === 'bye') { if (TF.talking) return; TF.lockPlayer(false); Object.assign(s, { phase: 'back', t: 0 }); return; }
+      if (s.phase === 'bye') { if (TF.talking) return; release(s); return; }
       if (s.phase === 'back' && (walkTo(ch, p.post.x, p.post.z, dtMs) || s.t > WALK_MAX_MS)) {
         ch.x = p.post.x; ch.y = p.post.z; ch.setInput(still); ch.dir = dirTo(p.centre.x - ch.x, p.centre.z - ch.y); busy = null;
       }
@@ -160,7 +166,7 @@
       const hero = TF.hero;
       for (const p of posts) {
         if (p.centre.zone !== TF.zone || cleared.includes(p.spot.id) || !p.centre.r) continue;
-        const seen = E.sight({ armed: p.armed, d: Math.hypot(hero.x - p.centre.x, hero.y - p.centre.z), r: p.centre.r });
+        const seen = E.sight({ armed: p.armed, d: E.distanceFor(p.centre, hero.x, hero.y), r: p.centre.r });
         p.armed = seen.armed;
         if (seen.trigger && E.shouldTrigger({ spot: p.spot, joined: true, cleared })) { start(p); return; }
       }

@@ -112,7 +112,7 @@ function frame(now) {
     const hide = f.test();
     if (hide !== f.faded) { f.faded = hide; for (const m of f.meshes) m.material = hide ? m.userData.fade : m.userData.mat; }
   }
-  render();
+  if (!TF.worldCovers) render();   // while a full-screen scene (the glitch-battle arena) covers the world, it draws instead
   drawUI(dt);
   requestAnimationFrame(frame);
 }
@@ -142,7 +142,7 @@ function drawUI(dt) {
   } else promptEl.style.display = 'none';
   if (dialog) {
     const l = dialog.lines[dialog.i];
-    if (dialog.ch < l.length) dialog.ch = Math.min(l.length, dialog.ch + dt * .05);
+    if (dialog.ch < l.length && !talkHold) dialog.ch = Math.min(l.length, dialog.ch + dt * .05);
     dlgText.textContent = l.slice(0, dialog.ch | 0);
   }
   if (bannerT > 0) { bannerT -= dt; if (bannerT <= 0) banner.style.opacity = 0; }

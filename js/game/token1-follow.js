@@ -1,7 +1,7 @@
 // TOKEN-1's follow steering: walk to a slot behind the hero, slide along walls, snap over when far away or stuck.
 // Pure: step() returns a new bot and asks isBlocked(x, z) about the world. Browser: window.Token1Follow. Node: require().
 (function () {
-  const FOLLOW = { gap: 1.4, side: .9, speed: 4.2, catchUp: 7.5, catchUpDist: 3, gain: 3, arrive: .15, startWalk: .9, stopWalk: .35, heroWalk: .5, teleport: 10, stuckSnap: 1.2, turn: 8, small: .55, growAfter: .6 };
+  const FOLLOW = { gap: 1.4, side: .9, speed: 4.2, catchUp: 7.5, catchUpDist: 3, gain: 3, arrive: .15, startWalk: .9, stopWalk: .35, heroWalk: .5, teleport: 10, stuckSnap: 1.2, turn: 8, small: .55, growAfter: .6, meet: 3 };
 
   const FACING = { down: [0, 1], up: [0, -1], right: [1, 0], left: [-1, 0] };
 
@@ -43,7 +43,8 @@
 
   const sizeFor = (stillSeconds) => (stillSeconds >= FOLLOW.growAfter ? 1 : FOLLOW.small);
 
-  const api = { FOLLOW, slotFor, facingToward, step, sizeFor };
+  const meets = (hero, home) => Math.hypot(hero.x - home.x, hero.y - home.z) <= FOLLOW.meet;
+  const api = { FOLLOW, slotFor, facingToward, step, sizeFor, meets };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else window.Token1Follow = api;
 })();

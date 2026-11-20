@@ -11,7 +11,29 @@
 
   const FACE = [['#ff6a5a', false], ['#ff6a5a', false], ['#ffd27a', true], ['#ffd27a', true], ['#7ff0c0', true]];
 
+  const PORTRAIT = { size: 128, from: [.45, 1.62, 2.4], at: [0, 1.45, 0] };
+  const portraits = {};
+  let portraitWarned = false;
+
+  // his 3D head (token1-body.js) with the stage's eye colour, rendered once per colour; the pixel face stands in if WebGL is unavailable
   const face = (px, stage) => {
+    const [eye] = FACE[stage] || FACE[0];
+    try {
+      if (!portraits[eye]) {
+        const THREE = window.THREE, g = new THREE.Group(), parts = window.Token1Body.build(THREE);
+        parts.eyes.color.set(eye); parts.eyes.emissive.set(eye); g.add(parts.body);
+        portraits[eye] = window.ModelSnapshot.take(THREE, g, { w: PORTRAIT.size, h: PORTRAIT.size, from: PORTRAIT.from, at: PORTRAIT.at });
+      }
+      const c = window.ModelSnapshot.copy(portraits[eye], px, px); c.style.imageRendering = 'auto';
+      return c;
+    } catch (err) {
+      if (!portraitWarned) console.warn('TOKEN-1 portrait: 3D picture unavailable, using the pixel face', err);
+      portraitWarned = true;
+      return pixelFace(px, stage);
+    }
+  };
+
+  const pixelFace = (px, stage) => {
     const c = document.createElement('canvas'), g = c.getContext('2d'), [eye, steady] = FACE[stage] || FACE[0];
     c.width = c.height = 16; c.style.width = c.style.height = px + 'px';
     g.fillStyle = '#e8e4dc'; g.fillRect(2, 4, 12, 10); g.fillStyle = '#888'; g.fillRect(7, 1, 2, 3); g.fillStyle = '#ffb347'; g.fillRect(6, 0, 4, 2);
@@ -28,7 +50,7 @@
     hud.className = 't1-hud panel'; hud.tabIndex = 0; hud.setAttribute('role', 'button');
     root.append(layer, hud, bub); document.getElementById('ui').appendChild(root);
 
-    let onIcon = () => {}, card = null, cardClose = null, toastEl = null, toastT = 0, bubT = 0;
+    let onIcon = () => {}, card = null, cardClose = null, toastEl = null, toastDone = null, toastT = 0, bubT = 0;
     hud.addEventListener('click', () => onIcon());
     hud.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); onIcon(); } });
 
@@ -79,12 +101,22 @@
     const placeMark = (p) => { if (markEl.style.display === 'none') return; markEl.style.left = p.x + 'px'; markEl.style.top = (p.y - 26 + Math.sin(performance.now() / 260) * 5) + 'px'; markEl.style.visibility = p.ok ? '' : 'hidden'; };
     const showHud = (on) => { hud.style.display = on ? '' : 'none'; };
 
-    const toast = (title, html, ms = 5200) => {
-      if (toastEl) toastEl.remove();
-      const el = toastEl = document.createElement('div'); el.className = 't1-toast panel'; el.setAttribute('role', 'status');
-      el.innerHTML = `<h2>${title}</h2><div class="t1-line"></div>${html}`; root.appendChild(el);
+    const closeToast = (fast) => {
+      const el = toastEl, done = toastDone;
+      if (!el) return;
+
+      toastEl = null; toastDone = null; clearTimeout(toastT);
+      if (fast) el.remove(); else animate(el, { opacity: 0, duration: 200, onComplete: () => el.remove() });
+      if (done) done();
+    };
+    // onGone runs once the toast goes (timed out, closed with its button, or replaced)
+    const toast = (title, html, ms = 5200, onGone = null) => {
+      closeToast(true);
+      const el = toastEl = document.createElement('div'); el.className = 't1-toast panel'; el.setAttribute('role', 'status'); toastDone = onGone;
+      el.innerHTML = `<button type="button" class="t1-x" aria-label="Close">✕</button><h2>${title}</h2><div class="t1-line"></div>${html}`; root.appendChild(el);
+      el.querySelector('.t1-x').addEventListener('click', (e) => { e.stopPropagation(); closeToast(); });
       animate(el, { opacity: [0, 1], translateY: [-8, 0], duration: 260, ease: 'outQuad' });
-      clearTimeout(toastT); toastT = setTimeout(() => animate(el, { opacity: 0, duration: 300, onComplete: () => { el.remove(); if (toastEl === el) toastEl = null; } }), ms);
+      toastT = setTimeout(() => closeToast(), ms);
     };
 
     const float = (text, good, p) => {
@@ -103,7 +135,7 @@
     };
     const bump = () => animate(hud, { scale: [1.18, 1], duration: 420, ease: 'outBack' });
 
-    return { setHud, showHud, onIconClick: (fn) => (onIcon = fn), say, hideSay, placeSay, showCard, closeCard, cardOpen: () => !!card, toast, float, iconPoint, fly, bump, face, mark, placeMark };
+    return { setHud, showHud, onIconClick: (fn) => (onIcon = fn), say, hideSay, placeSay, showCard, closeCard, cardOpen: () => !!card, toast, closeToast, float, iconPoint, fly, bump, face, mark, placeMark };
   };
 
   window.Token1UI = { create, animate };
