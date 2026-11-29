@@ -97,11 +97,11 @@
     world.view = () => camNow();
     world.enterKitchen = () => {
       if (!S.built || !S.door || TF.traveling || TF.talking || TF.locked || TF.cameraHeld || TF.zone !== 'lobby') return false;
-      TF.travel({ zone: 'lobby', to: 'kitchen' }); return true;
+      TF.travel({ zone: 'lobby', to: 'kitchen', kind: 'door' }); return true;
     };
     world.exit = () => {
       if (!S.in || TF.traveling) return false;
-      TF.travel({ zone: 'kitchen', to: 'lobby' }); return true;
+      TF.travel({ zone: 'kitchen', to: 'lobby', kind: 'door' }); return true;
     };
     function onZone(prev, z) {
       if (z === 'kitchen' && !S.in) {

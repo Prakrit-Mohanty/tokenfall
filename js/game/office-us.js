@@ -161,7 +161,7 @@ function buildUS(a) {
       box(1.2, 2.3, 1.2, MAT.charcoal, X(x), 0, Z(hz - .65)); box(.9, 1.8, .04, MAT.pane, X(x), .3, Z(hz - 1.27), { cast: false }); box(.05, .9, .05, M.maple, X(x) + .28, .7, Z(hz - 1.31));
       colBox(X(x) - .65, Z(hz - 1.3), X(x) + .65, Z(hz));
     }
-    portal(X(ex), Z(ez), 0xffb347, 'us', 'airport', 'Fly to Pune', { at: [AREAS.airport.cx + AIRPORT_GATE[0] - 3, AREAS.airport.cz + AIRPORT_GATE[1] + 4.6] });
+    portal(X(ex), Z(ez), 0xffb347, 'us', 'airport', 'Fly to Pune', { kind: 'flight', at: [AREAS.airport.cx + AIRPORT_GATE[0] - 3, AREAS.airport.cz + AIRPORT_GATE[1] + 4.6] });
 
     // the kitchen whiteboard wall, the kitchenette behind it, the teal wall, then the Diablo door
     const WZ = 5;

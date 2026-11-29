@@ -24,21 +24,23 @@ const blur = fsPass(`uniform sampler2D t; uniform vec2 dir; varying vec2 vUv;
   void main(){ vec3 c=texture2D(t,vUv).rgb*.227; c+=(texture2D(t,vUv+dir*1.38).rgb+texture2D(t,vUv-dir*1.38).rgb)*.316; c+=(texture2D(t,vUv+dir*3.23).rgb+texture2D(t,vUv-dir*3.23).rgb)*.07; gl_FragColor=vec4(c,1.); }`,
   { t: { value: null }, dir: { value: new THREE.Vector2() } });
 const rtFinal = new THREE.WebGLRenderTarget(4, 4, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false });
-// FXAA (the compact Lottes form) as the last pass: smooths jagged edges along the luma gradient, and leaves flat, low-contrast areas untouched so nothing goes soft
-const fxaa = fsPass(`uniform sampler2D t; uniform vec2 px; varying vec2 vUv;
+// FXAA (the compact Lottes form) as the last pass: smooths jagged edges along the luma gradient. Where there is no edge to smooth it sharpens
+// instead, from the same five taps (a contrast-adaptive sharpen: the pixel pushed away from its neighbours' mean, clamped to their range so it can
+// never ring or halo). resize() raises the amount as the dynamic resolution drops, so a scaled-down frame still reads crisp.
+const fxaa = fsPass(`uniform sampler2D t; uniform vec2 px; uniform float sharp; varying vec2 vUv;
   float lum(vec3 c){ return dot(c,vec3(.299,.587,.114)); }
   void main(){
     vec3 m=texture2D(t,vUv).rgb, nw=texture2D(t,vUv+vec2(-1.,-1.)*px).rgb, ne=texture2D(t,vUv+vec2(1.,-1.)*px).rgb, sw=texture2D(t,vUv+vec2(-1.,1.)*px).rgb, se=texture2D(t,vUv+vec2(1.,1.)*px).rgb;
     float lm=lum(m), lnw=lum(nw), lne=lum(ne), lsw=lum(sw), lse=lum(se);
     float lo=min(lm,min(min(lnw,lne),min(lsw,lse))), hi=max(lm,max(max(lnw,lne),max(lsw,lse)));
-    if(hi-lo<max(.03,hi*.12)){ gl_FragColor=vec4(m,1.); return; }
+    if(hi-lo<max(.03,hi*.12)){ vec3 mn=min(m,min(min(nw,ne),min(sw,se))), mx=max(m,max(max(nw,ne),max(sw,se))); gl_FragColor=vec4(clamp(m+(m-(nw+ne+sw+se)*.25)*sharp,mn,mx),1.); return; }
     vec2 dir=vec2(-((lnw+lne)-(lsw+lse)),(lnw+lsw)-(lne+lse));
     float red=max((lnw+lne+lsw+lse)*.03125,.0078125), rcp=1./(min(abs(dir.x),abs(dir.y))+red);
     dir=clamp(dir*rcp,vec2(-8.),vec2(8.))*px;
     vec3 a=.5*(texture2D(t,vUv+dir*(1./3.-.5)).rgb+texture2D(t,vUv+dir*(2./3.-.5)).rgb);
     vec3 b=a*.5+.25*(texture2D(t,vUv-dir*.5).rgb+texture2D(t,vUv+dir*.5).rgb);
     float lb=lum(b); gl_FragColor=vec4((lb<lo||lb>hi)?a:b,1.);
-  }`, { t: { value: rtFinal.texture }, px: { value: new THREE.Vector2() } });
+  }`, { t: { value: rtFinal.texture }, px: { value: new THREE.Vector2() }, sharp: { value: .3 } });
 const final = fsPass(`uniform sampler2D tColor, tDepth, tBloom, tBloomW; uniform vec2 res; uniform float focus, nearP, farP, maxR, time, exposure, aoAmt, farStart, farRange, edgeBlur, sat, vig, bloomAmt, sketch, lineAmt, curveAmt, cloudAmt; uniform vec3 gradeMul, shadowTint, hiTint, lift, inkCol, aoTint; uniform vec2 cloudOff; uniform mat4 invProj, camWorld;
   varying vec2 vUv;
   float lin(float d){ float z=d*2.-1.; return 2.*nearP*farP/(farP+nearP-z*(farP-nearP)); }
@@ -112,7 +114,7 @@ function resize() {
   const w = innerWidth, h = innerHeight;
   renderer.setPixelRatio(PR * resScale); renderer.setSize(w, h, false);
   const W = Math.round(w * PR * resScale), H = Math.round(h * PR * resScale);
-  rtScene.setSize(W, H); rtFinal.setSize(W, H); fxaa.u.px.value.set(1 / W, 1 / H); rtA.setSize(W >> 2, H >> 2); rtB.setSize(W >> 2, H >> 2); rtC.setSize(W >> 3, H >> 3); rtD.setSize(W >> 3, H >> 3);
+  rtScene.setSize(W, H); rtFinal.setSize(W, H); fxaa.u.px.value.set(1 / W, 1 / H); fxaa.u.sharp.value = .3 + (1 - Math.min(1, resScale)) * .9; rtA.setSize(W >> 2, H >> 2); rtB.setSize(W >> 2, H >> 2); rtC.setSize(W >> 3, H >> 3); rtD.setSize(W >> 3, H >> 3);
   final.u.res.value.set(W, H); final.u.maxR.value = Math.max(4, H / 135);
   bright.u.px.value.set(1 / W, 1 / H);
   camera.aspect = w / h; camera.updateProjectionMatrix();

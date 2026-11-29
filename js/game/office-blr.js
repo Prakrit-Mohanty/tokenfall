@@ -79,7 +79,7 @@ function buildBLR(a) {
     signBoard('Calfus · Bengaluru', X(hx) - .18, 3.05, Z(5.4), 2.4, .4, -Math.PI / 2, { size: 18, bg: PAL.cream });
     box(2.2, 1, .7, MAT.walnut, X(5.2), 0, Z(6.6)); box(2.3, .06, .8, MAT.white, X(5.2), 1, Z(6.6)); colBox(X(4), Z(6.2), X(6.4), Z(7));
     INTER.push({ x: X(5.2), z: Z(5.6), r: 1.4, label: 'Reception', verb: 'Say hi', act: () => talk('Reception', ['Welcome to Calfus Bengaluru! Sign the visitor book, grab a coffee, and say hi to the team.', 'Train back to TokenFall is by the door, any time.']) });
-    portal(X(9), Z(6.4), 0xb48ce6, 'blr', 'lobby', 'Train to TokenFall');
+    portal(X(9), Z(6.4), 0xb48ce6, 'blr', 'lobby', 'Train to TokenFall', { kind: 'train' });
   });
   Object.assign(NPC_TALK, {   // what the Bengaluru team says (main.js makes them)
     'kavya.n': ['Welcome to Bengaluru! Coffee is by the window. Filter, obviously.', 'We check every AI answer before it goes to a client. Every single one.'],

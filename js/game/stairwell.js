@@ -98,10 +98,10 @@ const STAIRS = (() => {
       }
     }
     TF.heroFloor[ZN] = heightAt; TF.zoneTick[ZN] = tick;
-    INTER.push({ x: X(DX), z: Z(-.9), r: 1.1, get y() { return s * H + 2.3; }, label: 'Fire Door', verb: 'Go out', act: () => { if (traveling) return; const e = EXITS[ORDER[s]]; travel({ to: e.zone, zone: 'stairs', label: e.name, at: e.at() }); } });
+    INTER.push({ x: X(DX), z: Z(-.9), r: 1.1, get y() { return s * H + 2.3; }, label: 'Fire Door', verb: 'Go out', act: () => { if (traveling) return; const e = EXITS[ORDER[s]]; travel({ to: e.zone, zone: 'stairs', label: e.name, kind: 'door', at: e.at() }); } });
     NPC_BOUNDS.stairs = [X(0), Z(3), X(0), Z(3)];
   }
   // from a floor's fire-exit door onto that floor's landing in the stairwell
-  function enter(f, fromZone) { if (traveling) return; s = ORDER.indexOf(f); prevReg = 'L'; rear = true; travel({ to: 'stairs', zone: fromZone, label: EXITS[f].name + ' · Stairs', at: [cx + DX, cz - .6], dir: 'down' }); }
+  function enter(f, fromZone) { if (traveling) return; s = ORDER.indexOf(f); prevReg = 'L'; rear = true; travel({ to: 'stairs', zone: fromZone, kind: 'door', label: EXITS[f].name + ' · Stairs', at: [cx + DX, cz - .6], dir: 'down' }); }
   return Object.assign(S, { build, enter });
 })();

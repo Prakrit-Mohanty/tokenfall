@@ -413,7 +413,7 @@ function stationBuild() {
     }
     if (doorPanel) doorPanel.position.x = doorLocal + .5 * (1 - Math.min(1, e / .45));   // the door slides shut
     const run = Math.max(0, e - .9); train.position.x = .5 * 3.6 * run * run;   // and away, faster and faster
-    if (e > 3.3 && S.phase === 2) { S.phase = 3; travel({ to: 'blr', zone: 'lobby', label: 'Calfus Bengaluru' }); }
+    if (e > 3.3 && S.phase === 2) { S.phase = 3; travel({ to: 'blr', zone: 'lobby', label: 'Calfus Bengaluru', kind: 'train' }); }
     // arrived: travel() switches the zone under its fade once the office is ready (its people's sprites uploaded, a few frames drawn), so this waits
     // for the switch rather than a fixed time (with a fallback); then the train goes back to the platform for next time
     if (S.phase === 3 && (zone !== 'lobby' || e > 9)) {

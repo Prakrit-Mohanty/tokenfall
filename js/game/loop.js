@@ -24,29 +24,41 @@ function setZone(z) {
   document.getElementById('count').textContent = `${here.length} / 20`;
   document.getElementById('plist').innerHTML = here.map((n, i) => `<div class="${i ? 'pl-go' : 'me'}"${i ? ` data-who="${esc(n)}" tabindex="0" role="button"` : ''}><i></i>${esc(n)}${i ? '' : ' (you)'}</div>`).join('');
 }
-// The screen fades to black while the destination is made ready behind it: its people's sprite sheets go up one per frame (and the fade waits for them),
-// then, with the screen black, the zone is switched and the loop runs a few frames before the fade lifts: each zone lights a different number of lamps,
-// so a zone not seen yet compiles its shader programs on its first frames, and the player should not be looking at them.
+// The trip's cover (transit.js: an iris, lift doors or a train's rush) closes while the camera pushes in on the hero; the destination is made ready
+// behind it: its people's sprite sheets go up one per frame, its models arrive, then the zone is switched and the loop runs a few frames before the
+// cover opens: each zone lights a different number of lamps, so a zone not seen yet compiles its shader programs on its first frames, and the player
+// should not be looking at them. The cover then opens out from the hero as the camera eases back to its usual distance.
+const PUSH_IN = .62;   // how close the camera gets while the cover closes (a share of the view's offset)
 function travel(p) {
-  traveling = true; fadeEl.style.opacity = 1;
-  ModelFiles.enter(p.to);   // start fetching the destination's models during the fade, not after it
-  if (p.to === 'airport') apLoadAssets();   // the airport's 21 MB of real models: loaded and swapped in under the black, not a second after the reveal
-  // the heavy part (the destination's character atlases going to the GPU, 100-350 ms each the first time, and its model files arriving) waits until the screen is black: run alongside the fade it froze the picture mid-fade
-  new Promise((r) => setTimeout(r, 480)).then(() => uploadSheets(p.to)).catch(() => {}).then(() => ModelFiles.settled(4000)).then(() => p.to === 'airport' && Promise.race([new Promise((r) => apWhenAssets(r)), new Promise((r) => setTimeout(r, 8000))])).then(async () => {
+  traveling = true;
+  const dest = AREAS[p.to];
+  const covered = Transit.cover({ kind: p.kind, color: dest ? dest.color : null, name: ((p.kind === 'lift' || p.kind === 'door') && p.label) || (dest ? dest.name : 'TokenFall Lobby'), at: heroOnScreen() });
+  const off = CAM_VIEWS[camView].off;
+  tween(CAM_OFF, { x: off.x * PUSH_IN, y: off.y * PUSH_IN, z: off.z * PUSH_IN }, Transit.ms(p.kind), { ease: 'in(2)' });
+  ModelFiles.enter(p.to);   // start fetching the destination's models during the cover, not after it
+  if (p.to === 'airport') apLoadAssets();   // the airport's 21 MB of real models: loaded and swapped in under the cover, not a second after the reveal
+  // the heavy part (the destination's character atlases going to the GPU, 100-350 ms each the first time, and its model files arriving) waits until the screen is covered: run alongside the closing it froze the picture mid-way
+  covered.then(() => uploadSheets(p.to)).catch(() => {}).then(() => ModelFiles.settled(4000)).then(() => p.to === 'airport' && Promise.race([new Promise((r) => apWhenAssets(r)), new Promise((r) => setTimeout(r, 8000))])).then(async () => {
     const to = p.to;
     if (p.at) { hero.x = p.at[0]; hero.y = p.at[1]; hero.dir = p.dir || 'down'; }
     else if (to === 'lobby') { const r = AREAS[p.zone].ret; hero.x = r[0]; hero.y = r[1]; hero.dir = AREAS[p.zone].retDir || (p.zone === 'lab' ? 'down' : p.zone === 'airport' ? 'right' : 'left'); }
     else { const a = AREAS[to], sp = a.spawn || [0, 4.6]; hero.x = a.cx + sp[0]; hero.y = a.cz + sp[1]; hero.dir = 'up'; }
     setZone(to); hero.zone = to; armed = false;
-    snapCamera();
+    liveTweens.get(CAM_OFF)?.cancel(); CAM_OFF.copy(off).multiplyScalar(PUSH_IN); snapCamera();   // cancel any push still running; arrive pushed in
     // let the real loop draw a few frames of the new zone while the screen is still black: anything that compiles or uploads on the first frame
     // (including what the zone's own animation callbacks switch on) stalls one the player does not see. The cap keeps a dead loop from holding the fade.
     for (let n = frames, i = 0; frames < n + 3 && i < 40; i++) await yieldFrame();
     const a = AREAS[to];
     showBanner(a ? a.name : 'TokenFall Lobby', a ? a.sub : 'Main Plaza');
     log('', `You travelled to ${a ? a.name : 'the Lobby'}.`, true);
-    fadeEl.style.opacity = 0; traveling = false;
-  });
+    revealTrip();
+  }).catch((e) => { console.error(e); revealTrip(); });   // a failure on the way never leaves the player under the cover
+}
+function revealTrip() {
+  const off = CAM_VIEWS[camView].off;
+  traveling = false;
+  Transit.reveal({ at: heroOnScreen() });
+  tween(CAM_OFF, { x: off.x, y: off.y, z: off.z }, 900, { ease: 'out(3)' });
 }
 
 // ================= camera =================
@@ -96,16 +108,25 @@ const chatter = window.Chatter.create();   // each bot's own lines, never repeat
 const camDir = new THREE.Vector3();
 let lampT = 0;
 let frames = 0;   // frames drawn so far: travel() waits on it
+let ftLate = 0, ftMin = 99, calmN = 0, badRes = 0, badT = -99;   // dynamic resolution (frame())
 function frame(now) {
   frames++;
   const raw = now - last, dt = Math.min(50, raw); last = now;
   perfFrame(raw); renderer.info.reset();   // the overlay reads the last frame's counts before they are cleared for this one
   if ((lampT -= dt) < 0) { lampT = 500; capLamps(); }
-  if (!document.hidden) { ftAcc += raw; ftN++; }
-  if (ftAcc > 2500) {
-    const avg = ftAcc / ftN; ftAcc = ftN = 0;
-    if (avg > 24 && resScale < .56 && tier > 0) stepTierDown();
-    else if (avg > 24 && resScale > .55) { resScale -= .15; resize(); } else if (avg < 12 && resScale < RES_MAX) { resScale = Math.min(RES_MAX, resScale + .15); resize(); }
+  // dynamic resolution, judged every 2 s by frames that came late (over 1.5x the display's refresh, taken as the shortest frame seen). The frame
+  // interval alone can't show headroom: on a 60 Hz screen it never drops under 16.7 ms, so the old "under 12 ms" step back up never fired and a
+  // resolution lost to one slow patch stayed lost. Now two calm windows in a row probe one step up; a step that then fails isn't retried for 30 s.
+  // Frames under a travel cover don't count: their uploads are hidden on purpose.
+  if (!document.hidden && !traveling) { ftAcc += raw; ftN++; if (raw < ftMin) ftMin = Math.max(4, raw); if (raw > ftMin * 1.5) ftLate++; }
+  if (ftAcc > 2000) {
+    const avg = ftAcc / ftN, late = ftLate / ftN; ftAcc = ftN = ftLate = 0; ftMin += .5;   // the refresh estimate slowly forgets (a monitor change)
+    if (late > .15 || avg > 22) {
+      calmN = 0; badRes = resScale; badT = T;
+      if (resScale > .56) { resScale = Math.max(.55, resScale - .15); resize(); } else if (tier > 0) stepTierDown();
+    } else if (late < .02 && avg < 17.5 && ++calmN >= 2 && resScale < RES_MAX && !(resScale + .1 >= badRes - 1e-3 && T - badT < 30)) {
+      calmN = 0; resScale = Math.min(RES_MAX, resScale + .1); resize();
+    }
   } T += dt / 1000; timeU.value = T; final.u.time.value = T % 100;
   anime.engine.update();   // every tween (daylight, camera view, the leaderboard card) steps here, on the frame it is drawn
   // hero

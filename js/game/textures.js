@@ -32,7 +32,7 @@ function softenTextures() {
   for (const t of SOFTEN) {
     const c = t.image, W = c.width, H = c.height, k = Math.max(2, Math.min(4, Math.round(192 / Math.max(W, H))));
     const o = document.createElement('canvas'); o.width = W * k; o.height = H * k;
-    const g = o.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.filter = `blur(${(k * .45).toFixed(2)}px)`;
+    const g = o.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.filter = `blur(${(k * .3).toFixed(2)}px)`;   // a third of a source pixel: smooths the pixel steps without washing out the grain
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) g.drawImage(c, dx * o.width, dy * o.height, o.width, o.height);   // tiled, so the blur wraps and the repeat stays seamless
     t.image = o; t.magFilter = THREE.LinearFilter; if (t.minFilter === THREE.NearestFilter) t.minFilter = THREE.LinearMipmapLinearFilter; t.needsUpdate = true;
   }

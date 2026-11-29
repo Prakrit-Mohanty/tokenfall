@@ -193,7 +193,7 @@ const LiftCar = (() => {
     for (let i = 1; i <= Math.abs(steps); i++) later(1100 + i * 750, () => { at += dir; disp.textContent = ORDER[at]; });
     const t = Math.max(3200, 1100 + Math.abs(steps) * 750 + 350);
     // behind the closed doors the game moves you to the new floor; once it has, the doors' view is taken there
-    later(1150, () => { if (!traveling) travel({ to: d.zone, zone: from, label: d.name, ...(d.at ? { at: d.at(), dir: f === 'G' ? 'left' : 'up' } : {}) }); from = d.zone; });
+    later(1150, () => { if (!traveling) travel({ to: d.zone, zone: from, label: d.name, kind: 'lift', ...(d.at ? { at: d.at(), dir: f === 'G' ? 'left' : 'up' } : {}) }); from = d.zone; });
     const ready = () => (traveling ? later(120, ready) : later(250, () => snapshot(f)));
     later(1300, ready);
     later(t, () => { arrow.textContent = ''; ding(); cur = f; lit(f, false); el.classList.add('opened'); });

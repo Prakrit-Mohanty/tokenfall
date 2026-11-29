@@ -310,7 +310,7 @@ function buildAirport(a) {
       g.fillStyle = '#2b48b4'; g.fillRect(30, 150, 80, 26); g.fillRect(146, 150, 80, 26); g.fillStyle = '#fff'; g.font = '700 18px "Fredoka", sans-serif'; g.fillText('GATE 7', 38, 169); g.fillText('GATE 7', 154, 169);
       const t = new THREE.CanvasTexture(cv), dm = new THREE.Mesh(new THREE.PlaneGeometry(2, 2.6), new THREE.MeshStandardMaterial({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: .35, roughness: .2 }));
       dm.position.set(X(gx), 1.4, Z(-hz) + .31); scene.add(dm); }
-    portal(X(gx), Z(gz), 0x2aa59a, 'airport', 'us', 'Board · Pleasanton');
+    portal(X(gx), Z(gz), 0x2aa59a, 'airport', 'us', 'Board · Pleasanton', { kind: 'flight' });
     gateSeven(X, Z, gx, gz, hz);
     // back to the lobby at the entrance
     box(5, 3, .2, MAT.glassLit, cx, 0, Z(hz) - .1, { cast: false }); ledSign(['EXIT · TokenFall'], '#d6ecff', cx, 3.4, Z(hz) - .2, 3.4, .5);
