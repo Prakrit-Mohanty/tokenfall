@@ -358,13 +358,19 @@ function skyPlane() {
     if (zone !== 'lobby') { P.g.visible = shadow.visible = false; return; }
     if (!P.run) {
       if ((P.t -= dt) > 0) return;
+      if (demo && P.flypast()) return;
       // a pass: in from one side of the island, out the other, 24-30 m up, on a heading of its own
       const a = Math.random() * Math.PI * 2, off = (Math.random() - .5) * 50, y = 24 + Math.random() * 6, dx = Math.cos(a), dz = Math.sin(a);
       P.from.set(-dx * 190 - dz * off, y, -dz * 190 + dx * off); P.to.set(dx * 190 - dz * off, y + 3, dz * 190 + dx * off);
       P.dur = 380 / 21; P.k = 0; P.run = true; P.g.visible = true; P.g.rotation.set(0, Math.atan2(-dz, dx), 0);
     }
     P.k += dt / P.dur;
-    if (P.k >= 1) { P.run = false; P.t = 50 + Math.random() * 25; P.g.visible = shadow.visible = false; return; }
+    const TF = window.TokenFall;
+    if (P.watch === 1 && P.k > .18 && TF && !TF.locked && !TF.cameraHeld) {   // the flypast: look up from beside the hero as it comes in
+      const e = P.eye; TF.cameraTo(new THREE.Vector3(e.x, e.y + 2.2, e.z + 5.5), new THREE.Vector3(e.x, 14.5, e.z - 38), 1400, 54); P.watch = 2;
+    }
+    if (P.watch === 2 && P.k > .8 && TF) { TF.cameraRestore(1300); P.watch = 0; }
+    if (P.k >= 1) { P.run = false; P.watch = 0; P.t = demo ? 20 : 50 + Math.random() * 25; P.g.visible = shadow.visible = false; return; }
     P.g.position.lerpVectors(P.from, P.to, P.k); P.g.position.y += Math.sin(t * .9) * .4; P.g.rotation.x = Math.sin(t * .7) * .06;   // a gentle bob and rock
     prop.rotation.x = t * 40;
     for (let i = 0; i < bp.count; i++) { const x = b0[i * 3]; bp.setZ(i, Math.sin(t * 6 + x * .9) * .25 * (5 - x) / 10); } bp.needsUpdate = true;   // the banner ripples, more at its tail
@@ -373,6 +379,19 @@ function skyPlane() {
     shadow.visible = Math.abs(q.x) < 60 && Math.abs(q.z) < 60; shadow.position.copy(q); shadow.rotation.y = P.g.rotation.y;
     if (sun.intensity < .35) shadow.visible = false;   // no sun, no shadow
   });
+  // a flypast to show it off: the follow camera looks down and never sees the sky, so TokenFall.flypast() (from the console) sends the plane
+  // across 38 m in front of the hero and tilts the camera up to watch it go by, then hands the camera back. ?plane on the URL does it 3 s
+  // after load and every 20 s or so after that. Normal play is unchanged: the plane passes on its own and only its shadow is seen.
+  const demo = new URLSearchParams(location.search).has('plane');
+  if (demo) P.t = 3;
+  P.flypast = () => {
+    if (zone !== 'lobby' || typeof hero === 'undefined' || !hero) return false;
+    const x = hero.x, z = hero.y, y = 19;
+    P.eye = new THREE.Vector3(x, (typeof floorAt === 'function' ? Math.max(0, floorAt(x, z)) : 0) + 1.35, z);
+    P.from.set(x - 130, y, z - 38); P.to.set(x + 130, y + 1, z - 38); P.dur = 260 / 21; P.k = 0; P.run = true; P.g.visible = true; P.g.rotation.set(0, 0, 0);
+    P.watch = 1; return true;
+  };
+  const tf = () => { if (window.TokenFall) window.TokenFall.flypast = P.flypast; else setTimeout(tf, 300); }; tf();
   window.skyPlaneState = P;
   return P;
 }
