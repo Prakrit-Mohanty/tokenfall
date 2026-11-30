@@ -436,6 +436,38 @@ function buildApron(cx, cz) {
     AP_FLASH.beacon.emissiveIntensity = .4 + 1.8 * Math.max(0, Math.sin(t * 5));
   });
 
+  // the second runway, parallel behind the first, and a plane flying circuits round it, touch-and-go: down on final from the west, a few
+  // seconds' roll, off again to the east, a climbing turn and back along the downwind leg high over the concourse, where you see it from
+  // the window seats, then round onto final again. A landing and a takeoff every half minute, on top of the gate planes' longer loop.
+  const RW2 = RW - 31;
+  { gp(260, 12, asphalt, X(0), Z(RW2), .002);
+    for (let x = -125; x < 125; x += 8) gp(4, .35, white, X(x), Z(RW2), .006);
+    for (const sd of [-1, 1]) gp(250, .4, white, X(0), Z(RW2 + sd * 5.6), .006);
+    for (const e of [-118, 112]) for (let k = -4; k <= 4; k++) gp(5, .5, white, X(e), Z(RW2 + k * 1.2), .006);
+    for (const [x0, dir] of [[-104, 1], [98, -1]]) for (const sd of [-1, 1]) gp(14, 1.5, white, X(x0 + dir * 50), Z(RW2 + sd * 3), .006); }
+  const circuit = new THREE.CatmullRomCurve3([   // a tight circuit on the terminal's side, its downwind leg 20 m short of the runway: in front of the drifting clouds and in the window's view over the concourse
+    [-40, 0, RW2], [40, 0, RW2], [95, 4, RW2], [175, 13, RW2 + 1], [232, 17, RW2 + 6], [246, 19, RW2 + 14], [205, 20, RW2 + 20],   // touch-and-go, climb out, crosswind
+    [0, 20, RW2 + 21], [-205, 20, RW2 + 20], [-248, 18, RW2 + 14], [-240, 15, RW2 + 5], [-190, 10, RW2], [-125, 6, RW2], [-80, 2.5, RW2],   // downwind, base, final
+].map(([x, y, z]) => new THREE.Vector3(x, y, z)), true, 'centripetal');
+  const CIRC_LEN = circuit.getLength(), CIRC_V = 44;
+  const shuttle = (() => { const p = apPlane(AP_LIVERY[3], true); p.g.userData.dyn = true; p.g.rotation.order = 'YZX'; dynRoot.add(p.g); return { ...p, bank: 0, yaw: 0 }; })();
+  // its paint takes only a little of the airport's haze (it flies 170 m out, where the fog would leave a grey ghost): its own copies of the materials
+  const unfog = (g) => g.traverse((o) => { if (!o.isMesh) return; const one = (m) => { if (m.userData.unfogged) return m; const c = m.clone(); c.fog = false; c.userData.unfogged = true; return c; }; o.material = Array.isArray(o.material) ? o.material.map(one) : one(o.material); });
+  unfog(shuttle.g); shuttle.unfog = unfog;
+  window.__apron.shuttle = { plane: shuttle, circuit, T: CIRC_LEN / CIRC_V };
+  const cp = new THREE.Vector3(), ct = new THREE.Vector3();
+  anim.push((t) => {
+    if (typeof zone !== 'undefined' && zone !== 'airport') return;
+    const m = shuttle, u = ((t * CIRC_V / CIRC_LEN) % 1 + 1) % 1;
+    circuit.getPointAt(u, cp); circuit.getTangentAt(u, ct);
+    const y = Math.max(0, cp.y), yaw = Math.atan2(-ct.z, ct.x);
+    let dYaw = yaw - m.yaw; dYaw = Math.atan2(Math.sin(dYaw), Math.cos(dYaw)); m.yaw = yaw;
+    m.bank += (Math.max(-.6, Math.min(.6, dYaw * 22)) - m.bank) * .08;          // banks into the turns
+    m.g.position.set(X(cp.x), y, Z(cp.z)); m.g.rotation.y = yaw; m.g.rotation.z = y > .3 ? Math.asin(Math.max(-1, Math.min(1, ct.y))) + .04 : 0; m.g.rotation.x = -m.bank;
+    for (const gg of m.gear) gg.visible = y < 14;
+    for (const f of m.fans) f.rotation.x = t * 14;
+  });
+
   // a baggage train looping round our plane's rear: a tug and three carts on a rounded rectangle
   const loop = [[-1, -12], [-1, -33], [-6, -33], [-6, -12]], segs = []; let LL = 0;
   for (let i = 0; i < 4; i++) { const a = loop[i], b = loop[(i + 1) % 4], l = Math.hypot(b[0] - a[0], b[1] - a[1]); segs.push({ a, b, l, s0: LL }); LL += l; }
@@ -467,7 +499,7 @@ function buildApron(cx, cz) {
     if (swap.done) return; swap.done = true;
     swap(ours, 'a320', 21);                                                        // the A320 at Gate 7
     [['183Airplane', 22], ['181Airplane', 21], ['182Airplane', 25]].forEach(([n, l], i) => parked[i] && swap(parked[i], n, l));
-    swap(movers[0], '184Airplane', 19); swap(movers[1], '181Airplane', 21);
+    swap(movers[0], '184Airplane', 19); swap(movers[1], '181Airplane', 21); swap(shuttle, '183Airplane', 22); shuttle.unfog(shuttle.g);
     for (const c of [...towerG.children]) towerG.remove(c); towerG.userData.hangar.visible = false;
     apPlace('02ControlTower', X(72), Z(-96), 0, null, .32); apPlace('04Hangar', X(-78), Z(-100), 0, 40);
     apApronKit(X, Z);

@@ -239,7 +239,8 @@ function farCountry() {
   const bm = new THREE.PointsMaterial({ map: puffTex, size: 16, transparent: true, opacity: .85, depthWrite: false });
   const clouds = new THREE.Points(bg, bm); clouds.frustumCulled = false; g.add(clouds);
 
-  farTrain(g);
+  try { farTrain(g); } catch (e) { console.warn('far country: the goods train', e); }   // a moving extra never stops the lobby from building
+  try { skyPlane(); } catch (e) { console.warn('far country: the sky plane', e); }
 
   life.push(() => {
     const here = zone === 'lobby'; if (g.visible !== here) g.visible = here; if (!here) return;
@@ -315,5 +316,66 @@ function farTrain(parent) {
   return T;
 }
 const tmp0 = new THREE.Color();
+// ---- the sky plane: every minute or so a little pastel prop plane flies over the lobby trailing a TOKENFALL banner, its propeller a blur,
+// and its shadow sweeps across the ground (from the player's camera the sky is mostly out of view, the shadow is how you notice it).
+// Built from simple shapes, one mesh per paint (compact), hidden between passes and outside the lobby ----
+function skyPlane() {
+  const P = { g: new THREE.Group(), t: 14, run: false, from: new THREE.Vector3(), to: new THREE.Vector3(), dur: 1, k: 0 };
+  P.g.visible = false; P.g.userData.dyn = true; scene.add(P.g);
+  const body = new THREE.Group(); P.g.add(body);
+  const mat = (c, o) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: .55 }, o));
+  const coral = mat(PAL.coral), cream = mat(PAL.cream), plum = mat(PAL.plum, { roughness: .7 }), sky = mat(PAL.sky, { roughness: .2 });
+  const add = (geo, m, x, y, z, rx = 0, ry = 0, rz = 0) => { const k = new THREE.Mesh(geo, m); k.position.set(x, y, z); k.rotation.set(rx, ry, rz); body.add(k); return k; };
+  // nose along +x: a rounded fuselage, a high wing with struts, a tailplane and fin, wheels, a cockpit window
+  add(new THREE.CylinderGeometry(.55, .5, 3.2, 16), coral, 0, 0, 0, 0, 0, Math.PI / 2); add(new THREE.SphereGeometry(.55, 16, 12), coral, 1.6, 0, 0);
+  add(new THREE.ConeGeometry(.5, 1.6, 14), coral, -2.6, .12, 0, 0, 0, Math.PI / 2);
+  add(new THREE.BoxGeometry(1.5, .14, 9.5), cream, .3, .62, 0);
+  for (const s of [-1, 1]) add(new THREE.BoxGeometry(.08, 1, .08), plum, .3, .1, s * 2.4, s * .5, 0, 0);
+  add(new THREE.BoxGeometry(.8, .1, 3.2), cream, -3.1, .2, 0); add(new THREE.BoxGeometry(.9, 1.1, .1), cream, -3.2, .7, 0, 0, 0, -.2);
+  add(new THREE.BoxGeometry(.7, .45, 1.02), sky, .9, .45, 0);
+  for (const s of [-1, 1]) { add(new THREE.BoxGeometry(.06, .7, .06), plum, .6, -.6, s * .6, s * .4); add(new THREE.CylinderGeometry(.2, .2, .12, 16), plum, .6, -.95, s * .78, Math.PI / 2); }
+  add(new THREE.CylinderGeometry(.18, .18, .25, 16), plum, 2.15, 0, 0, 0, 0, Math.PI / 2);
+  compact(body);
+  const prop = new THREE.Mesh(new THREE.BoxGeometry(.08, 2, .18), plum); prop.position.set(2.3, 0, 0); P.g.add(prop);
+  const blur = new THREE.Mesh(new THREE.CircleGeometry(1, 24), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .18, depthWrite: false, side: THREE.DoubleSide })); blur.rotation.y = Math.PI / 2; blur.position.set(2.32, 0, 0); P.g.add(blur);
+  // the banner on its towline
+  const bannerTex = canvasTex(512, 96, (c) => {
+    c.fillStyle = PAL.cream; c.fillRect(0, 0, 512, 96); c.strokeStyle = PAL.coral; c.lineWidth = 8; c.strokeRect(4, 4, 504, 88);
+    c.fillStyle = PAL.plum; c.font = '700 58px "Baloo 2", "Poppins", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('TOKENFALL  \u2726', 256, 52);
+  }, { keep: true, smooth: true });
+  const banner = new THREE.Mesh(new THREE.PlaneGeometry(10, 1.9, 12, 1), new THREE.MeshStandardMaterial({ map: bannerTex, side: THREE.DoubleSide, roughness: .9 }));
+  banner.position.set(-12, -.6, 0); P.g.add(banner);
+  const rope = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-3.4, 0, 0), new THREE.Vector3(-7, -.6, 0)]), new THREE.LineBasicMaterial({ color: 0x5a4256 })); P.g.add(rope);
+  const bp = banner.geometry.attributes.position, b0 = Float32Array.from(bp.array);
+  // its shadow: a soft plum smudge on the ground under the sun
+  // drawn as the contact shadows are (grounding.js): white with a plum smudge, multiplied onto whatever is under it (a normal see-through
+  // layer writes alpha into the frame, which the post pass reads as something else)
+  const shTex = canvasTex(128, 64, (c) => { c.fillStyle = '#fff'; c.fillRect(0, 0, 128, 64); const gr = c.createRadialGradient(64, 32, 2, 64, 32, 31); gr.addColorStop(0, '#9a88a0'); gr.addColorStop(.55, '#c9bccb'); gr.addColorStop(1, '#ffffff'); c.save(); c.translate(64, 32); c.scale(2, 1); c.translate(-64, -32); c.fillStyle = gr; c.fillRect(0, 0, 128, 64); c.restore(); }, { keep: true, smooth: true });
+  const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: shTex, transparent: true, depthWrite: false, fog: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.DstColorFactor, blendDst: THREE.ZeroFactor, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
+  shadow.scale.set(11, 1, 8); shadow.visible = false; shadow.renderOrder = 3; shadow.userData.dyn = true; scene.add(shadow);
+  const sunD = new THREE.Vector3(), q = new THREE.Vector3();
+  life.push((t, dt) => {
+    if (zone !== 'lobby') { P.g.visible = shadow.visible = false; return; }
+    if (!P.run) {
+      if ((P.t -= dt) > 0) return;
+      // a pass: in from one side of the island, out the other, 24-30 m up, on a heading of its own
+      const a = Math.random() * Math.PI * 2, off = (Math.random() - .5) * 50, y = 24 + Math.random() * 6, dx = Math.cos(a), dz = Math.sin(a);
+      P.from.set(-dx * 190 - dz * off, y, -dz * 190 + dx * off); P.to.set(dx * 190 - dz * off, y + 3, dz * 190 + dx * off);
+      P.dur = 380 / 21; P.k = 0; P.run = true; P.g.visible = true; P.g.rotation.set(0, Math.atan2(-dz, dx), 0);
+    }
+    P.k += dt / P.dur;
+    if (P.k >= 1) { P.run = false; P.t = 50 + Math.random() * 25; P.g.visible = shadow.visible = false; return; }
+    P.g.position.lerpVectors(P.from, P.to, P.k); P.g.position.y += Math.sin(t * .9) * .4; P.g.rotation.x = Math.sin(t * .7) * .06;   // a gentle bob and rock
+    prop.rotation.x = t * 40;
+    for (let i = 0; i < bp.count; i++) { const x = b0[i * 3]; bp.setZ(i, Math.sin(t * 6 + x * .9) * .25 * (5 - x) / 10); } bp.needsUpdate = true;   // the banner ripples, more at its tail
+    // the shadow: straight down the sun's rays onto the ground
+    sunD.copy(SUN_DIR).normalize(); const p = P.g.position, s = p.y / sunD.y; q.set(p.x - sunD.x * s, 0, p.z - sunD.z * s); q.y = (typeof floorAt === 'function' ? Math.max(0, floorAt(q.x, q.z)) : 0) + .14;   // just above the paving (its stones stand proud of 0)
+    shadow.visible = Math.abs(q.x) < 60 && Math.abs(q.z) < 60; shadow.position.copy(q); shadow.rotation.y = P.g.rotation.y;
+    if (sun.intensity < .35) shadow.visible = false;   // no sun, no shadow
+  });
+  window.skyPlaneState = P;
+  return P;
+}
+
 
 if (typeof module === 'object' && module.exports) module.exports = { FC, fcHeight };
