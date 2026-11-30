@@ -134,6 +134,43 @@ function sportsCar(kind, x, z, ry, o = {}) {
   });
   return g;
 }
+// Kenney's Car Kit (CC0: assets/models/kenney-cars.glb, tools/kenney-pack.mjs): ten everyday models (sedan, sedan-sports, suv, suv-luxury,
+// hatchback-sports, van, taxi, delivery, truck, ambulance) for Pune's traffic and kerbs. Each is one mesh on the kit's one swatch texture, so a
+// car is one draw. Its paint is respread by moving the UVs of its paint swatch to another swatch of the same 16 x 4 colormap (the pack records
+// which swatch: extras.paint), one geometry per model and colour, shared by every car of that kind. Made long and low (KENNEY_CAR_K): the kit's
+// toys are tall for their length. Facing +z like sportsCar; returns the group at once and fills it in when the model has arrived.
+const KENNEY_PAINT = { white: [13, 2], silver: [11, 2], red: [5, 3], blue: [7, 3], teal: [9, 3], yellow: [3, 3], cream: [5, 1], maroon: [1, 1], lilac: [11, 3], orange: [11, 1], green: [7, 1], sky: [15, 1] };
+const KENNEY_CAR_K = [1.25, 1.3, 1.55];
+const KENNEY_CARS = { lib: null, geo: {} };
+function kenneyCar(kind, colour, x, z, ry, o = {}) {
+  const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; scene.add(g);
+  const load = () => KENNEY_CARS.lib || (KENNEY_CARS.lib = ModelFiles.parse('kenney-cars', window.KENNEY_MODELS && window.KENNEY_MODELS['kenney-cars']).then((gl) => {
+    const lib = {}; for (const c of gl.scene.children) { let mesh = null; c.traverse((k) => { if (k.isMesh && !mesh) mesh = k; }); if (mesh) { c.updateMatrixWorld(true); lib[c.name] = { mesh, paint: c.userData.paint, m: new THREE.Matrix4().copy(c.matrixWorld).invert().multiply(mesh.matrixWorld) }; } }
+    for (const k in lib) kenneyLook(lib[k].mesh.material);
+    return lib;
+  }, (e) => { console.warn('kenney cars', e); return new Promise(() => {}); }));
+  ModelFiles.when(g).then(load).then((lib) => {
+    const src = lib[kind] || lib.sedan; if (!src) return;
+    const key = kind + ':' + colour;
+    let geo = KENNEY_CARS.geo[key];
+    if (!geo) {
+      geo = floatAttributes(src.mesh.geometry.clone()); geo.applyMatrix4(src.m);   // into the model's own frame, its parts' offsets baked in
+      const to = KENNEY_PAINT[colour], from = src.paint;
+      if (to && from && (to[0] !== from[0] || to[1] !== from[1])) {
+        const uv = geo.attributes.uv, du = (to[0] - from[0]) / 16, dv = (to[1] - from[1]) / 4;
+        for (let i = 0; i < uv.count; i++) { const u = uv.getX(i), v = uv.getY(i); if (Math.floor(u * 16) === from[0] && Math.floor(v * 4) === from[1]) uv.setXY(i, u + du, v + dv); }
+        uv.needsUpdate = true;
+      }
+      geo.scale(...KENNEY_CAR_K); geo.computeBoundingBox(); geo.computeBoundingSphere();
+      KENNEY_CARS.geo[key] = geo;
+    }
+    const m = new THREE.Mesh(geo, src.mesh.material); m.castShadow = m.receiveShadow = true; g.add(m);
+    const b = geo.boundingBox;
+    if (o.onSize) o.onSize(b.max.z - b.min.z, b.max.x - b.min.x);
+    if (o.collide !== false) { g.updateMatrixWorld(true); const w = new THREE.Box3().setFromObject(m); colBox(w.min.x + .05, w.min.z + .05, w.max.x - .05, w.max.z - .05); }
+  });
+  return g;
+}
 // the modelled motorbikes (js/models/bikes.js, tools/bikes-pack.py): 'avenger' (Bajaj Avenger), 'gsxr' (Suzuki GSX-R 750), 'evel' (Evel Knievel on his Triumph),
 // front at +z; o.lean tips it onto its side stand. Parsed once each with GLTFLoader, lit like the rest of the game
 const BIKE_MODEL = {};

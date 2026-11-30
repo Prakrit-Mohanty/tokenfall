@@ -286,6 +286,11 @@ function puneStreet(cx, cz) {
   const parked = (x, z, ry, c) => { const a = autoRickshaw(c); a.position.set(x, 0, z); a.rotation.y = ry; colBox(x - 1.5, z - .75, x + 1.5, z + .75); };
   for (const x of [26, 29.3, 44, 47.3]) parked(cx + x, cz + PUNE_MZ - 5.35, Math.PI / 2, rnd() < .85 ? PAL.gold : PAL.sage);
   for (const x of [-36, -32.7, -20, -16.7, 70, 73.3, 92]) parked(cx + x, cz + PUNE_MZ + 5.35, -Math.PI / 2, rnd() < .85 ? PAL.gold : PAL.sage);
+  // cars parked along both kerbs, parallel, between the autos, clear of the junctions, crossings, taxi stands, the bus stop and Crescent Bay's drive
+  { const KP = [['sedan', 'white'], ['suv', 'silver'], ['hatchback-sports', 'red'], ['sedan', 'blue'], ['van', 'white'], ['suv-luxury', 'cream'], ['sedan-sports', 'silver'], ['hatchback-sports', 'teal'], ['suv', 'white'], ['sedan', 'maroon'], ['delivery', 'white'], ['sedan', 'silver'], ['hatchback-sports', 'white'], ['suv', 'blue']];
+    let k = 0; const park = (x, side) => { const [m, c] = KP[k++ % KP.length]; kenneyCar(m, c, cx + x, cz + PUNE_MZ + side * 5.3, side < 0 ? Math.PI / 2 : -Math.PI / 2); };
+    for (const x of [-30, -23.5, 88, 94.5, 128, 134.5, 147]) park(x, -1);
+    for (const x of [-6, .5, 30, 36.5, 125, 131.5, 141]) park(x, 1); }
   bins(cx + 104, nz - .9); bins(cx - 6, sz + 1);
   for (const [x, z] of [[cx + 106.4, nz - .9], [cx - 3.6, sz + 1]]) { streetProp('hydrant', x, 0, z, 0); colCirc(x, z, .25); }   // a fire hydrant by each pair of bins
   const M = cz + PUNE_MZ, J1 = cx + PUNE_RX, J2 = cx + PUNE_RX2, [x0, x1] = PUNE_LANE_X, L = PUNE_LANES;
@@ -294,13 +299,17 @@ function puneStreet(cx, cz) {
   // the cars in traffic take turns from one fixed rotation, so every model shows up as often as the others (two each), spread out instead of bunched
   const ROTA = ['creta', 'm4', 'scorpio', 'eeco', 'omni', 'bmw', 'jesko', 'cybertruck'];
   let rota = 0; const nextCar = () => ROTA[rota++ % ROTA.length];
-  lane('x', cz + L.eastOuter, 1, cx + x0, cx + x1, eastStops, 'ew', [[cx - 30, nextCar()], [cx + 40, 'auto', PAL.gold], [cx + 100, nextCar()], [cx + 10, 'scooter', 0xe8e6e0], [cx + 72, nextCar()], [cx + 130, 'evel']]);
-  lane('x', cz + L.eastInner, 1, cx + x0, cx + x1, eastStops, 'ew', [[cx - 10, nextCar()], [cx + 70, nextCar()], [cx + 125, 'auto', PAL.sage], [cx + 30, 'scooter', PAL.coral], [cx + 100, nextCar()], [cx - 40, 'evel']]);
-  lane('x', cz + L.westInner, -1, cx + x1, cx + x0, westStops, 'ew', [[cx + 120, nextCar()], [cx + 20, 'auto', PAL.gold], [cx + 80, nextCar()], [cx + 50, 'scooter', 0x1c1c20], [cx - 20, nextCar()], [cx + 60, 'evel']]);
-  lane('x', cz + L.westOuter, -1, cx + x1, cx + x0, westStops, 'ew', [[cx + 95, 'auto', PAL.sage], [cx - 20, nextCar()], [cx + 50, nextCar()], [cx + 130, nextCar()], [cx + 15, 'scooter', 0x3f8a4a], [cx + 160, 'evel']]);   // Evel Knievel, riding the main road
-  for (const [J, cars] of [[J1, [[cz - 40, nextCar()], [cz + 40, 'auto', PAL.gold]]], [J2, [[cz - 20, 'auto', PAL.gold], [cz + 55, nextCar()]]]]) {
+  // and Kenney's everyday cars (kenneyCar, buildings.js) in Pune's own mix of colours: mostly white and silver, then red, blue, the odd teal or cream
+  const KROTA = [['sedan', 'white'], ['suv', 'silver'], ['hatchback-sports', 'red'], ['van', 'white'], ['sedan', 'silver'], ['suv-luxury', 'white'], ['taxi', 'yellow'], ['hatchback-sports', 'blue'],
+    ['delivery', 'white'], ['sedan-sports', 'maroon'], ['suv', 'white'], ['sedan', 'teal'], ['truck', 'orange'], ['hatchback-sports', 'white'], ['van', 'cream'], ['sedan', 'red'], ['suv-luxury', 'silver'], ['ambulance', 'white']];
+  let krota = 0; const kCar = () => { const [m, c] = KROTA[krota++ % KROTA.length]; return `k:${m}:${c}`; };
+  lane('x', cz + L.eastOuter, 1, cx + x0, cx + x1, eastStops, 'ew', [[cx - 30, nextCar()], [cx + 40, 'auto', PAL.gold], [cx + 100, nextCar()], [cx + 10, 'scooter', 0xe8e6e0], [cx + 72, nextCar()], [cx + 130, 'evel'], [cx - 55, kCar()], [cx + 55, kCar()], [cx + 115, kCar()]]);
+  lane('x', cz + L.eastInner, 1, cx + x0, cx + x1, eastStops, 'ew', [[cx - 10, nextCar()], [cx + 70, nextCar()], [cx + 125, 'auto', PAL.sage], [cx + 30, 'scooter', PAL.coral], [cx + 100, nextCar()], [cx - 40, 'evel'], [cx + 10, kCar()], [cx + 50, kCar()], [cx + 148, kCar()]]);
+  lane('x', cz + L.westInner, -1, cx + x1, cx + x0, westStops, 'ew', [[cx + 120, nextCar()], [cx + 20, 'auto', PAL.gold], [cx + 80, nextCar()], [cx + 50, 'scooter', 0x1c1c20], [cx - 20, nextCar()], [cx + 60, 'evel'], [cx, kCar()], [cx + 100, kCar()], [cx - 50, kCar()], [cx + 140, kCar()]]);
+  lane('x', cz + L.westOuter, -1, cx + x1, cx + x0, westStops, 'ew', [[cx + 95, 'auto', PAL.sage], [cx - 20, nextCar()], [cx + 50, nextCar()], [cx + 130, nextCar()], [cx + 15, 'scooter', 0x3f8a4a], [cx + 160, 'evel'], [cx + 70, kCar()], [cx + 110, kCar()], [cx - 45, kCar()]]);   // Evel Knievel, riding the main road
+  for (const [J, cars] of [[J1, [[cz - 40, nextCar()], [cz + 40, 'auto', PAL.gold], [cz + 5, kCar()]]], [J2, [[cz - 20, 'auto', PAL.gold], [cz + 55, nextCar()], [cz - 55, kCar()]]]]) {
     lane('z', J - 1.5, 1, cz - 70, cz + 80, M - 6.8, 'ns', cars);
-    lane('z', J + 1.5, -1, cz + 80, cz - 70, M + 6.8, 'ns', cars.map(([s, k, c]) => [s + 30, ROTA.includes(k) ? nextCar() : k, c ^ 0x202020]));   // the other way: its own cars from the rotation
+    lane('z', J + 1.5, -1, cz + 80, cz - 70, M + 6.8, 'ns', cars.map(([s, k, c]) => [s + 30, ROTA.includes(k) ? nextCar() : k.startsWith('k:') ? kCar() : k, c ^ 0x202020]));   // the other way: its own cars from the rotation
   }
   life.push((t, dt) => { if (zone === 'pune') stepTraffic(t, dt); });   // only while you are in Pune: the roads are 300 m from anywhere else, and the cars wait where they were
 }

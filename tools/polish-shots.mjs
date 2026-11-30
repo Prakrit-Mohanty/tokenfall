@@ -37,6 +37,9 @@ const VIEWS = [
   { name: 'airport-downwind', zone: 'airport', cam: [-297.9, 2.35, -3.3, -299.5, 6, -60], focus: 60, setup: 'T = 10;' },
   { name: 'airport-takeoff', zone: 'airport', cam: [-297.9, 2.35, -3.3, -299.5, 6, -60], focus: 60, setup: 'T = 1.5;' },
   { name: 'pune', zone: 'pune' },
+  { name: 'pune-street', zone: 'pune', cam: [328, 8, 17, 372, 0, 15], focus: 25, wait: 4000 },        // the main road east of Crescent Bay: traffic and parked cars
+  { name: 'pune-kerb', zone: 'pune', cam: [419, 2.6, 17.5, 427, .6, 21.3], focus: 9, wait: 4000 },         // a close look at the kerbside cars near the bus stop
+  { name: 'pune-junction', zone: 'pune', cam: [348, 13, 9, 362, 0, 18], focus: 18, wait: 6000 },
 ];
 
 const browser = await puppeteer.launch({ executablePath: CHROME, headless: 'new', args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--window-size=1280,720'] });
