@@ -18,7 +18,8 @@
 
 // Plan, in metres. x runs east from the upper floors' west edge, z runs south (toward the lane) from the facade line, y up from the paving.
 const CB = {
-  X0: -23.9, Z0: -.76,               // where that corner stands, from the Pune zone's centre (set 2.5 m back from the street; STRIP grows to match)
+  X0: -24.9, Z0: -.76,    /* 1 m west of the original spot: a 3 m stone strip on the east side, up to the side street's footpath (SIDE_FOOT) */
+  SIDE_FOOT: 9.54,                   // where the side street's footpath starts, from the zone's centre (fixed: the street does not move with the building)               // where that corner stands, from the Pune zone's centre (set 2.5 m back from the street; STRIP grows to match)
   M: 1.24, N: 21.6, D: 13,           // the module, the front in modules (21 and a 0.6 end strip), the depth
   SOFFIT: 4.3, LOUV: [2.95, 4.2], BAND: [4.3, 4.86, 5.25], FLOOR: 3.6, FLOORS: 3,   // the stilt's ceiling, the louvre band, the grey band's two rows, the glass floors
   GATE: 2.5, STRIP: 7.6,             // the gate line (the sliding gates' rail) and where the paved strip outside meets the zone's footpath
@@ -161,14 +162,10 @@ function crescentBay(cx, cz) {
   // ---- the ground: pavers over the plot and the strip outside, concrete under the stilts, marble in the lobby ----
   flat(CB.WEST, CB.BACK, CB.EAST, CB.GATE, PAVE, .018, 0);
   flat(CB.WEST, CB.GATE, CB.EAST, CB.STRIP, cbStone(), .02, 2);   // the strip outside the gates in the same sandy stone tiles as the forecourt next door (cbStone, pune.js)
-  // the 2 m between the east compound wall and the side street's footpath: stone along the frontage, then a kerbed planting bed running back
-  // along the wall (an open stone lane here led nowhere, dead-ending at the neighbour's plinth)
-  flat(CB.EAST, CB.GATE - .4, CB.EAST + 2.04, CB.STRIP, cbStone(), .02, 2);
-  WALK.push([X(CB.EAST), Z(CB.GATE - .4), X(CB.EAST + 2.04), Z(CB.STRIP)]);
-  slab(CB.EAST, CB.BACK, CB.EAST + 2.04, CB.GATE - .4, .18, P.stone, 0, { s: 1 });
-  flat(CB.EAST + .1, CB.BACK + .1, CB.EAST + 1.94, CB.GATE - .5, MAT.dirt, .19);
-  for (let z = CB.GATE - 1.2; z > CB.BACK + .6; z -= 1.1) bush(X(CB.EAST + 1.02), Z(z), .55 + ((z * 7.3) % 1 + 1) % 1 * .25, [MAT.leafA, MAT.leafC][Math.round(Math.abs(z)) % 2]);
-  block(CB.EAST, CB.BACK, CB.EAST + 2.04, CB.GATE - .4);
+  // the east side: an open stone strip from the compound wall to the side street's footpath, from the compound wall to the side street's footpath, the whole depth of the plot
+  const EW = CB.SIDE_FOOT - CB.X0 - CB.EAST;   // all the way to the footpath, whatever X0 is: no strip of the old ground left showing
+  flat(CB.EAST, CB.BACK, CB.EAST + EW, CB.STRIP, cbStone(), .02, 2);
+  WALK.push([X(CB.EAST), Z(CB.BACK), X(CB.EAST + EW), Z(CB.STRIP)]);
   flat(CB.COLX[0] - .2, -D, CB.EV[1], -.35, P.concrete, .024, 2);   // the stilt car park's concrete floor, from just inside the facade line
   flat(CB.LOB[0] + .25, CB.LOB[3], CB.LOB[1] - .25, CB.LOB[2], P.marble, .03);
   // the rail the sliding gates run on, across the whole frontage and the drive

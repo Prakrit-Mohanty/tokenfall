@@ -255,7 +255,7 @@
     inputs.map((x, i) => [x, i]).sort((a, b) => a[0].t - b[0].t || a[1] - b[1]).forEach(([x]) => {
       const hit = hitTest(sched, x.t, rayFromNdc(o.cam, o.aspect, x.nx, x.ny), skip);
       if (x.kind === 'shoot') {
-        if (log.ammoLeft <= 0) { log.dry++; return; }
+        // unlimited shots (gallery-play.js): the count runs below zero instead of running dry
         log.ammoLeft--; log.shots.push({ t: x.t, uid: hit ? hit.uid : null });
         if (hit) { shotAt[hit.uid] = x.t; skip.add(hit.uid); }
       } else if (x.kind === 'inspect' && hit && !inspected.has(hit.uid) && log.charges > 0) { log.charges--; inspected.add(hit.uid); log.inspects.push({ t: x.t, uid: hit.uid }); }

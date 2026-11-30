@@ -285,7 +285,9 @@ function tokenFountain(fx, fz) {
   fountainWater(root, { basin: [.47, 3.13], low: [1.19, 1.28], up: [1.63, .78] });
 
   const coinFace = std(TX.coin, 0, { emissive: 0xffffff, emissiveMap: TX.coin, emissiveIntensity: .35, roughness: .5, metalness: .3 });
-  const coin = add(new THREE.Mesh(new THREE.CylinderGeometry(1, 1, .18, 96), [MAT.gold, coinFace, coinFace])); coin.rotation.x = Math.PI / 2;
+  // the coin casts no shadow: hovering over the fountain, its spinning disc threw a dark band down across the bowls and through the falling water
+  // (a black edge with a grey sheet under it, like a curtain), so it is cut out of the sun's shadow pass for good, and asks no contact shade either
+  const coin = add(new THREE.Mesh(new THREE.CylinderGeometry(1, 1, .18, 96), [MAT.gold, coinFace, coinFace]), null, false); coin.rotation.x = Math.PI / 2; coin.receiveShadow = false; coin.userData.noContact = true;
   const coinG = new THREE.Group(); coinG.add(coin); coinG.scale.setScalar(.88); scene.add(coinG); coinG.userData.dyn = true;
   anim.push(t => { coinG.position.set(fx, 2.95 + Math.sin(t * 1.4) * .12, fz); coinG.rotation.y = t * .7; });
   colCirc(fx, fz, 3.75);
@@ -599,7 +601,7 @@ function vLobbyMap(x, z, ry) {
   const grp = vGroup(x, z, ry), W = 2.2, H = 1.375;
   for (const dx of [-W / 2 + .2, W / 2 - .2]) gbox(grp, .08, 1.05, .08, MAT.metal, dx, 0, 0);                  // the two legs
   const board = new THREE.Mesh(new THREE.BoxGeometry(W + .06, H + .06, .06), [MAT.darkWood, MAT.darkWood, MAT.darkWood, MAT.darkWood, new THREE.MeshStandardMaterial({ map: t, roughness: .75, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: .15 }), MAT.darkWood]);
-  board.position.set(0, 1.05 + Math.sin(.5) * H / 2 - .1, .2); board.rotation.x = -.5; board.castShadow = true; grp.add(board);   // tilted back, like a park board
+  board.position.set(0, 1.05 + Math.sin(.5) * H / 2 - .1, .2); board.rotation.x = -.5; board.castShadow = true; board.userData.dyn = true; board.userData.click = () => WorldMap.open(); grp.add(board);   // dyn: kept out of the static merge, so a click can find it (walk-to.js)   // tilted back, like a park board
   colBox(x - W / 2, z - .4, x + W / 2, z + .4); contact(x, z, 1.3, .5);
   INTER.push({ x, z: z + 1.3, r: 1.5, label: 'Lobby map', verb: 'Open map', act: () => WorldMap.open() });   // the full-screen isometric map (world-map.js)
 }

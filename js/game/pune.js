@@ -199,7 +199,7 @@ function puneSouthRow(cx, cz) {
 }
 
 function puneNorthBlocks(cx, cz) {
-  for (const [x, z, w, d, h, o] of [[-38, -6, 10, 14, 16, { side: MAT.cladding }], [-14, -22, 14, 8, 14, { floors: 4, fins: 2.5 }], [4, -24, 12, 7, 18, { floors: 5 }], [42, -26, 14, 8, 24, { floors: 7, fins: 3 }], [74, -24, 12, 8, 20, {}], [114, -10, 14, 12, 22, { fins: 2.5 }], [134, -10, 12, 12, 16, { side: MAT.cladding }], [114, -32, 16, 10, 30, { floors: 8 }], [138, -30, 14, 10, 26, {}]])
+  for (const [x, z, w, d, h, o] of [[-38, -6, 10, 14, 16, { side: MAT.cladding }], [-14, -22, 14, 8, 14, { floors: 4, fins: 2.5 }], [2.5, -24, 11, 7, 18, { floors: 5 }], [42, -26, 14, 8, 24, { floors: 7, fins: 3 }], [74, -24, 12, 8, 20, {}], [114, -10, 14, 12, 22, { fins: 2.5 }], [134, -10, 12, 12, 16, { side: MAT.cladding }], [114, -32, 16, 10, 30, { floors: 8 }], [138, -30, 14, 10, 26, {}]])
     officeBlock(cx + x, cz + z, w, d, h, { ...o, front: rnd() < .5 ? MAT.glass : MAT.glassLit });
 }
 
@@ -443,6 +443,8 @@ function bikeTaxi(cx, cz) {
   const park = (k) => { const [x] = stands[k]; g.position.set(x, 0, cz + PUNE_TAXI_BAY); g.rotation.y = k === 'cb' ? Math.PI / 2 : -Math.PI / 2; face(false); };
   park('cb');
   traffic.blockers.push(() => (S.mode === 'idle' ? null : { x: g.position.x, z: g.position.z }));
+  // Prakrit and his bike are solid: nobody walks through him, parked or riding (except you, sitting on the back)
+  const body = { x: 1e9, z: 1e9, r: .75 }; COL.push(body);
 
   // out into the lane for your direction. Eastbound is the near side: out, along, back in. Westbound is across the divider, so no cutting over
   // diagonally: out into the near lane heading east, a U-turn into the far side, along it past the stand, a second U-turn back, and in
@@ -486,7 +488,7 @@ function bikeTaxi(cx, cz) {
     // Prakrit rides flat out: well over the limit, no braking for the car ahead or the lights (he weaves past instead, see the lane swerve below)
     let cap = S.mode === 'ride' ? 22 : 26;
     cap = Math.min(cap, Math.max(1.2, Math.sqrt(2 * 10 * (P.total - S.s))));
-    if (p.seg === 0 && S.s < .5 && laneTraffic(P.crossed, P.segs[0].b[0], 14, 6, null)) return 0;
+    if (p.seg === 0 && S.s < .5 && (S.wait || 0) < (S.mode === 'ride' ? 1 : 3) && laneTraffic(P.crossed, P.segs[0].b[0], 14, 6, null)) return 0;   // a moment's look before pulling out; with you aboard he waits a second at most (the cars yield to him: waiting for them to clear could mean waiting forever)
     if (p.seg === P.main && !RECKLESS) {
       for (const c of P.own.cars) { const gap = (c.s - x) * d - c.len / 2 - .9; if (gap > -1 && gap < 30) cap = Math.min(cap, Math.max(0, gap - 2) * 1.2); }
       const st = lightState('ew', t), toStop = Math.min(...[].concat(P.own.stopAt).map((s) => (s - x) * d).filter((q) => q > 0), Infinity);
@@ -494,14 +496,32 @@ function bikeTaxi(cx, cz) {
       const exitX = P.segs[P.main + 1].a[0];
       if ((exitX - x) * d < 3 && laneTraffic(P.crossed.filter((L) => L !== P.own), exitX, 12, 5, null)) cap = Math.min(cap, Math.max(0, (exitX - x) * d - .2) * 1.5);
     }
+    // never through a vehicle: he weaves round cars when the next lane is clear (the swerve below), but any car in the strip of road the bike
+    // actually occupies right now (its lane, or both while it is changing lanes) holds him back behind its bumper until he can get round it
+    if (p.seg === P.main) {
+      const bz = g.position.z;
+      for (const L of traffic.lanes) {
+        if (L.axis !== 'x') continue;
+        for (const c of L.cars) {
+          const cz2 = L.fixed + (c.lat || 0), half = (c.wide || .9) + .55;   // the car's half width plus the bike's
+          if (Math.abs(cz2 - bz) > half) continue;
+          const gap = (c.s - x) * d - c.len / 2 - .9;
+          if (gap > -1.2 && gap < 24) cap = Math.min(cap, Math.max(0, gap - .4) * 2.2);
+        }
+      }
+    }
     return cap;
   };
 
   life.push((t, dt) => {
     if (drvP && S.mode === 'ride') drvP.t += dt * 1000;   // nothing else steps this sprite's clock
+    { const inside = Math.hypot(hero.x - g.position.x, hero.y - g.position.z) < body.r + .36;   // you are standing where he stops (just dropped off): he goes solid once you step clear, so you are never trapped inside him
+      if (S.mode === 'ride' || (inside && body.x > 1e8)) { body.x = body.z = 1e9; } else { body.x = g.position.x; body.z = g.position.z; } }
     if (S.mode === 'idle') { TF.ambience?.engine(0, 0); return; }
     const here = at(S.path, S.s), cap = allowed(t, here);
     S.v = cap < S.v ? Math.max(cap, S.v - 14 * dt) : Math.min(cap, S.v + (RECKLESS ? 11 : 3.5) * dt);
+    if (here.seg === 0 && S.s < .5) S.wait = (S.wait || 0) + dt; else S.wait = 0;
+    S.stuck = S.v < .3 && S.s < S.path.total - .5 ? (S.stuck || 0) + dt : 0;   // held up behind something: after a moment he picks any lane that is open and goes round
     S.s = Math.min(S.path.total, S.s + S.v * dt);
     const p = at(S.path, S.s);
     // the swerve: on the straight, a car close ahead in his lane sends him into the next lane over (the inner one), and back out past it
@@ -510,8 +530,19 @@ function bikeTaxi(cx, cz) {
       const P = S.path, d = P.dir, other = P.laneZ === cz + PUNE_LANES.eastOuter ? cz + PUNE_LANES.eastInner : cz + PUNE_LANES.westInner, off = other - P.laneZ;
       const close = (L) => L && L.cars.some((c) => { const gap = (c.s - p.x) * d; return gap > -3 && gap < 16; });
       const ownL = P.own, innerL = traffic.lanes.find((L) => L.axis === 'x' && Math.abs(L.fixed - other) < .01);
-      S.weave = close(ownL) && !close(innerL) ? 1 : close(innerL) && !close(ownL) ? 0 : (S.weave ?? 0);
-      wantLat = S.weave * off;
+      // and when both his lanes are jammed, he takes the wrong side: across into the oncoming inner lane, if nothing is coming at him for a good stretch
+      const east = P.laneZ < cz + (PUNE_LANES.eastInner + PUNE_LANES.westInner) / 2, wrong = cz + (east ? PUNE_LANES.westInner : PUNE_LANES.eastInner);
+      const wrongL = traffic.lanes.find((L) => L.axis === 'x' && Math.abs(L.fixed - wrong) < .01);
+      const coming = (L) => L && L.cars.some((c) => { const gap = (c.s - p.x) * d; return gap > -3 && gap < 40; });   // oncoming: they close fast, so look much further
+      const prev = S.weave ?? 0;
+      S.weave = !close(ownL) && prev !== 2 ? 0 : !close(innerL) ? 1 : !coming(wrongL) ? 2 : prev === 2 && coming(wrongL) ? 1 : prev;
+      if (prev === 2 && !close(ownL)) S.weave = 0;   // back to his own side as soon as it clears
+      if (S.stuck > .8) {   // stopped behind a car: whichever of his lane, the inner lane or the wrong side has nothing right in front of him, he takes it
+        const near = (L) => L && L.cars.some((c) => { const gap = (c.s - p.x) * d; return gap > -2.5 && gap < 7; });
+        const pick = [[0, ownL], [1, innerL], [2, wrongL]].find(([, L]) => !near(L));
+        if (pick) S.weave = pick[0];
+      }
+      wantLat = S.weave === 2 ? wrong - P.laneZ : S.weave * off;
     }
     S.lat = (S.lat || 0) + (wantLat - (S.lat || 0)) * Math.min(1, dt * 6);
     g.position.set(p.x, 0, p.z + S.lat); g.rotation.y += Math.atan2(Math.sin(p.ry - g.rotation.y), Math.cos(p.ry - g.rotation.y)) * Math.min(1, dt * 8);

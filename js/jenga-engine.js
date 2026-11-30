@@ -231,6 +231,24 @@
     return HX * Math.abs(cy * a - sy * d) + HY * Math.abs(bb) + HZ * Math.abs(sy * a + cy * d);
   }
   const flat = (a) => { const q = Math.PI / 2; return Math.round(a / q) * q; };
+  function extents(b) {   // the body's axis-aligned half size [x, y, z]: R = Rz(tz) Rx(tx) Ry(yaw) applied to the block's half extents
+    const sx = Math.sin(b.tx), cx = Math.cos(b.tx), sz = Math.sin(b.tz), cz = Math.cos(b.tz), sy = Math.sin(b.yaw), cy = Math.cos(b.yaw);
+    const Rxy = [[cy, 0, sy], [sx * sy, cx, -sx * cy], [-cx * sy, sx, cx * cy]];   // Rx * Ry
+    const R = [0, 1, 2].map((i) => [0, 1, 2].map((j) => (i === 0 ? cz * Rxy[0][j] - sz * Rxy[1][j] : i === 1 ? sz * Rxy[0][j] + cz * Rxy[1][j] : Rxy[2][j])));
+    return R.map((r) => Math.abs(r[0]) * HX + Math.abs(r[1]) * HY + Math.abs(r[2]) * HZ);
+  }
+  // blocks pile up instead of sinking into one another: a falling body rests on the highest top of any body under it that is already lying still
+  // (or still standing in the tower). Each body is a box in the air; a pile is good enough as boxes.
+  function supportUnder(S, b, eb) {
+    let top = -Infinity;
+    for (const o of S.bodies) {
+      if (o === b || !(o.settled || S.t < o.released)) continue;
+      const eo = o.ext || extents(o);
+      if (Math.abs(o.pos[0] - b.pos[0]) >= eo[0] + eb[0] - 0.08 || Math.abs(o.pos[2] - b.pos[2]) >= eo[2] + eb[2] - 0.08) continue;
+      const t = o.pos[1] + eo[1]; if (t <= b.pos[1] + 0.05) top = Math.max(top, t);
+    }
+    return top;
+  }
   function collapseStep(S, dt) {
     const sub = Math.max(1, Math.ceil(dt / (1 / 120))), h = dt / sub, { g, floorY, tableHalf } = S.opt;
     for (let s = 0; s < sub; s++) {
@@ -240,7 +258,7 @@
         b.vel[1] -= g * h;
         for (let i = 0; i < 3; i++) b.pos[i] += b.vel[i] * h;
         b.tx += b.wx * h; b.tz += b.wz * h; b.yaw += b.wy * h;
-        const onTable = Math.abs(b.pos[0]) <= tableHalf && Math.abs(b.pos[2]) <= tableHalf, surface = onTable ? 0 : floorY, gap = b.pos[1] - lowest(b) - surface;
+        const eb = extents(b), onTable = Math.abs(b.pos[0]) <= tableHalf && Math.abs(b.pos[2]) <= tableHalf, surface = Math.max(onTable ? 0 : floorY, supportUnder(S, b, eb)), gap = b.pos[1] - lowest(b) - surface;
         if (gap < 0) {
           b.pos[1] -= gap;
           if (b.vel[1] < 0) b.vel[1] = -b.vel[1] * 0.22;
@@ -249,6 +267,7 @@
           b.tx += (flat(b.tx) - b.tx) * 0.2; b.tz += (flat(b.tz) - b.tz) * 0.2;   // lie down flat
         }
         b.settled = b.vel[1] === 0 && Math.hypot(b.vel[0], b.vel[2]) < 0.05 && Math.abs(b.wx) + Math.abs(b.wz) + Math.abs(b.wy) < 0.1 && gap < 0.02;
+        b.ext = b.settled ? extents(b) : null;   // a still body's box, cached for the ones landing on it
       }
     }
     return S;

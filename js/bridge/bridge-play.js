@@ -238,6 +238,16 @@
         .bc h3 { margin: 0 0 8px; font-family: var(--font-secondary); font-size: 16px; letter-spacing: .16em; color: var(--gold); font-weight: 700; }
         .bc p { margin: 7px 0; } .bc .w { color: #ff9d8a; } .bc .tk { color: #9dffc0; font-size: 24px; line-height: 1.3; margin: 0 0 10px; } .bc .go { text-align: right; font-size: 16px; color: var(--gold); margin: 12px 0 0; animation: bob 1s infinite; }
         .bc kbd { font: inherit; padding: 0 6px; color: #3B2A14; background: var(--gold); }
+        .bc .cb { display: inline-block; font-family: var(--font-secondary); font-size: 15px; letter-spacing: .1em; text-transform: uppercase; padding: 4px 12px; border-radius: 999px; margin-bottom: 12px; font-weight: 700; }
+        .bc .cb.x { background: #e5534b; color: #fff; } .bc .cb.a { background: #f0a030; color: #2a1a08; } .bc .cb.n { background: var(--gold); color: #2a1a08; }
+        .bc .cx { border-radius: 12px; padding: 12px 16px; margin: 0 0 10px; border: 2px solid; }
+        .bc .cx.x { background: rgba(229,83,75,.14); border-color: rgba(229,83,75,.7); } .bc .cx.a { background: rgba(240,160,48,.14); border-color: rgba(240,160,48,.7); }
+        .bc .cx.n { background: rgba(255,255,255,.05); border-color: rgba(217,180,106,.45); } .bc .cx.g { background: rgba(80,200,120,.14); border-color: rgba(110,220,150,.75); }
+        .bc .cl { font-size: 14px; letter-spacing: .08em; text-transform: uppercase; opacity: .85; font-weight: 700; margin-bottom: 2px; }
+        .bc .cx.g .cl { color: #9dffc0; opacity: 1; } .bc .cx.x .cl { color: #ffb3aa; }
+        .bc .ct { font-size: 22px; font-weight: 700; line-height: 1.3; } .bc .cx.x .ct { text-decoration: line-through; text-decoration-color: rgba(255,120,110,.8); text-decoration-thickness: 2px; }
+        .bc .cw { margin-top: 8px; font-size: 18px; color: #ffd2cc; line-height: 1.4; } .bc .cw b { color: #ff9d8a; }
+        .bc .ci { font-size: 21px; font-weight: 700; color: #d8ffe6; line-height: 1.35; }
         .bs .pl { font-size: 16px; line-height: 1.2; margin: 0 0 3px; } .bs .pips { display: flex; gap: 3px; justify-content: flex-end; margin: 0 0 5px; }
         .bs .pips i { width: 13px; height: 8px; border: 1px solid rgba(243,234,214,.45); } .bs .pips i.done { border-color: transparent; background: var(--c, #ffd27a); } .bs .pips i.cur { border-color: #ffe39a; box-shadow: 0 0 0 1px #ffe39a; }
         .bk { position: absolute; left: 50%; bottom: 76px;   /* above the lobby's key strip, which the bridge keeps */ transform: translateX(-50%); max-width: min(640px, calc(100vw - 420px)); padding: 9px 18px; text-align: center; display: none; font-size: clamp(17px, 1.6vw, 21px); line-height: 1.3; background: rgba(32, 22, 19, .93); }
@@ -304,7 +314,15 @@
       show(o) {
         hud = hud || makeHud();
         // the idea is the one-sentence takeaway and comes first; what you chose and why it breaks follow (ideaLabel is no longer shown: the headline is the idea)
-        hud.c.innerHTML = `<h3>CONCEPT CARD</h3>` + (o.idea ? `<p class="tk"><b>${esc(o.idea)}</b></p>` : '') + (o.line ? `<p><b>${esc(o.line)}</b></p>` : `<p>${esc(o.lead || 'You chose:')} <b>“${esc(o.text)}”</b></p>`) + (o.breaks ? `<p class="w">${esc(o.breaksLabel || 'Why it breaks:')} ${esc(o.breaks)}</p>` : '')
+        // read top to bottom like a verdict: what happened (a red "Not quite" or an amber line), what you picked and WHY IT'S WRONG in a red box,
+        // then THE RIGHT IDEA in a green box. A card without a wrong pick (an answer reveal) shows the answer neutrally, then the key idea.
+        const wrong = !!o.breaks;
+        const badge = wrong ? '<span class="cb x">✕ Not quite</span>' : o.line ? '<span class="cb a">⚠ What happened</span>' : '<span class="cb n">💡 The answer</span>';
+        const pick = o.line ? `<div class="cx a"><div class="ct">${esc(o.line)}</div></div>`
+          : o.text ? `<div class="cx ${wrong ? 'x' : 'n'}"><div class="cl">${esc(o.lead || 'You chose:')}</div><div class="ct">“${esc(o.text)}”</div>`
+            + (wrong ? `<div class="cw"><b>${esc((o.breaksLabel || 'Why it’s wrong:').replace(/^Why it breaks:?$/, 'Why it’s wrong:'))}</b> ${esc(o.breaks)}</div>` : '') + '</div>' : '';
+        const idea = o.idea ? `<div class="cx g"><div class="cl">${wrong || o.line ? '✓ The right idea' : '✓ Key idea'}</div><div class="ci">${esc(o.idea)}</div></div>` : '';
+        hud.c.innerHTML = badge + pick + idea
           + `<p class="go"><kbd>Enter</kbd> ${esc(o.hint || 'Continue')} ▼${o.skippable ? ' · <kbd>Esc</kbd> skip' : ''}</p>`;
         hud.c.style.display = 'block';
       },

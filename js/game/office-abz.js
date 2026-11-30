@@ -24,7 +24,6 @@ function buildABZ(a) {
   const wallM = std(TX.plaster, 1); wallM.color.setRGB(.82, .82, .8);
   const black = new THREE.MeshStandardMaterial({ color: 0x18191c, roughness: .35 });
   const cream = new THREE.MeshStandardMaterial({ color: 0xe9e1cd, roughness: .6 });
-  const chairM = new THREE.MeshStandardMaterial({ color: 0xa3a7ad, roughness: .7 });
   const brown = new THREE.MeshStandardMaterial({ color: 0x6b2e1c, roughness: .55, side: THREE.DoubleSide });
   const leaf = new THREE.MeshStandardMaterial({ color: 0x2f6b2a, roughness: .8, side: THREE.DoubleSide });
   const H = 3.2;
@@ -97,7 +96,8 @@ function buildABZ(a) {
       const [x0, z0] = at(t0), [x1, z1] = at(t1); colBox(Math.min(x0, x1) - .08, Math.min(z0, z1) - .08, Math.max(x0, x1) + .08, Math.max(z0, z1) + .08);
     }
     seg(0, len, GH - .06, .08, black, .08);
-    const posts = new Set([0, len]); for (let u = 1.4; u < len - .4; u += 1.4) posts.add(u);
+    const inDoor = (u) => doors.some(([d0, d1]) => u > d0 - .35 && u < d1 + .35);   // a mullion never stands in a doorway (Half Dome's had one dead centre) or crowds its posts
+    const posts = new Set([0, len]); for (let u = 1.4; u < len - .4; u += 1.4) if (!inDoor(u)) posts.add(u);
     for (const [d0, d1] of doors) { posts.add(d0); posts.add(d1); }
     for (const u of posts) { const [x, z] = at(u); box(.07, GH, .07, black, x, 0, z); }
     for (const [d0, d1] of doors) for (const u of [d0, d1]) { const [x, z] = at(u); garlandV(x + (horiz ? 0 : -.07), z + (horiz ? .07 : 0), .1, GH - .1); }
@@ -108,7 +108,9 @@ function buildABZ(a) {
     gwall(X(x0), Z(y0), X(x1), Z(y1), dc == null ? [] : [[dc - .6, dc + .6]]);
   };
   const plate = (name, x, y, z, ry) => signBoard(name, x, y, z, 1.3, .32, ry, { size: 16, bg: PAL.plum, w: 170, h: 42 });
-  const sitAt = (x, z, ry, m = chairM) => { const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; scene.add(g); chair(0, 0, 1, g, m); };
+  // the chairs, from the office photos: CB's mesh task chair in white, a white frame and mesh with a warm beige seat
+  const whiteChair = meshTaskChair({ frame: 0xf2f1ee, seat: 0xcdb99a, mesh: 0xf4f3f0, meshBg: '#f4f3f0', meshDot: '#c9c6c0' });
+  const sitAt = (x, z, ry) => { const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; scene.add(g); whiteChair(0, 0, 1, g); };
   // meeting table: long (along z or x) with chairs down both sides, or round with four chairs
   const mtable = (x, z, len, alongZ, per) => {
     alongZ ? box(1.1, .05, len, cream, x, .72, z) : box(len, .05, 1.1, cream, x, .72, z);
@@ -142,11 +144,69 @@ function buildABZ(a) {
   // the pantry is glass on the workspace side, with its door there, and glass on the entrance side too
   glass(4.29, 8.35, 4.29, 11.48, 9.9);
   glass(0, 11.48, 4.32, 11.48);
-  const PZ = Z(5.16) + .32;
-  box(X(2.8) - X(.05), .9, .6, MAT.walnut, (X(.05) + X(2.8)) / 2, 0, PZ); box(X(2.8) - X(.05), .05, .64, MAT.white, (X(.05) + X(2.8)) / 2, .9, PZ);
-  box(X(2.8) - X(.05), .7, .36, MAT.cabinet, (X(.05) + X(2.8)) / 2, 1.6, Z(5.16) + .2);
-  box(.5, .3, .38, black, X(.8), .95, PZ); const kettle = add(new THREE.Mesh(new THREE.CylinderGeometry(.09, .1, .22, 10), MAT.steel)); kettle.position.set(X(1.6), 1.06, PZ);
-  colBox(X(0), Z(5.16), X(2.8), PZ + .32);
+  // the kitchenette, from the photos: an L of beige base cabinets (doors and a bank of three drawers, steel bar handles) under a black granite top,
+  // the tall steel fridge-freezer at the left end, white wall cabinets above, the return on the right with a steel sink and a mixer tap; on the
+  // counter a white microwave with the green tea box on it, a toaster, a steel kettle, the Tata coffee machine and a stack of paper cups;
+  // a split AC high on the back wall with a pendant lamp in front of it, a black towel dispenser on the right wall, a steel pedal bin by the return
+  {
+    const WZ = Z(5.16), xa = X(.05), xb = X(2.8), D = .6, TOPY = .9, pfx = 'abzK';
+    const cabM = pOnce(pfx + 'cab', () => new THREE.MeshStandardMaterial({ color: 0xd8ccae, roughness: .55 }));
+    const granite = pOnce(pfx + 'gran', () => new THREE.MeshStandardMaterial({ color: 0x121214, roughness: .22, metalness: .1 }));
+    const wcab = pOnce(pfx + 'wcab', () => new THREE.MeshStandardMaterial({ color: 0xf2f1ec, roughness: .28 }));
+    const steel = pOnce(pfx + 'steel', () => new THREE.MeshStandardMaterial({ color: 0xb9bcc0, metalness: .75, roughness: .32 }));
+    const gap = pOnce(pfx + 'gap', () => new THREE.MeshStandardMaterial({ color: 0x8a8070, roughness: .8 }));
+    const handle = (x, y, z, vert, alongZ) => box(vert ? .02 : (alongZ ? .02 : .14), vert ? .14 : .02, alongZ ? (vert ? .02 : .14) : .02, MAT.chrome, x, y, z, { cast: false });
+    // fronts on the face of a run: kinds 'door' (a vertical handle by its edge) or 'drawers' (three drawers, horizontal handles)
+    const fronts = (x0, x1, z, kinds, alongZ = false, fz = 1) => {
+      const n = kinds.length, w = (x1 - x0) / n;
+      kinds.forEach((k, i) => {
+        const c = x0 + w * (i + .5);
+        const at = (u, y, h, ww) => alongZ ? box(.02, h, ww, cabM, z + fz * .01, y, u, { cast: false }) : box(ww, h, .02, cabM, u, y, z + fz * .01, { cast: false });
+        if (k === 'door') { at(c, .1, .72, w - .03); const hx = c + (i % 2 ? -1 : 1) * (w / 2 - .07); alongZ ? handle(z + fz * .03, .62, hx, true, true) : handle(hx, .62, z + fz * .03, true, false); }
+        else for (const [y, h] of [[.1, .3], [.43, .2], [.66, .16]]) { at(c, y, h - .025, w - .03); alongZ ? handle(z + fz * .03, y + h - .1, c, false, true) : handle(c, y + h - .1, z + fz * .03, false, false); }
+      });
+    };
+    // the fridge at the left end, then the main run
+    const FW = .74, fx = xa + FW / 2, k0 = xa + FW + .03;
+    box(FW, 1.85, .7, steel, fx, 0, WZ + .36); box(FW + .004, .012, .704, gap, fx, 1.18, WZ + .36, { cast: false });   // its freezer-line
+    box(.02, .34, .03, MAT.chrome, fx + FW / 2 - .08, 1.3, WZ + .72, { cast: false }); box(.02, .5, .03, MAT.chrome, fx + FW / 2 - .08, .55, WZ + .72, { cast: false });
+    box(.14, .2, .01, black, fx + .12, 1.42, WZ + .715, { cast: false });   // the water dispenser panel in the door
+    const RW = 1.25, xr = xb - D;   // the return: 1.25 m out from the wall along the right end
+    box(xb - k0, TOPY - .04, D, cabM, (k0 + xb) / 2, 0, WZ + D / 2); box(xb - k0 + .02, .04, D + .03, granite, (k0 + xb) / 2, TOPY - .04, WZ + D / 2 + .01);
+    fronts(k0, xr, WZ + D, ['door', 'drawers', 'door', 'door', 'drawers', 'door'].slice(0, Math.max(2, Math.round((xr - k0) / .45))));
+    box(D, TOPY - .04, RW - D, cabM, xr + D / 2, 0, WZ + D + (RW - D) / 2); box(D + .03, .04, RW - D + .02, granite, xr + D / 2, TOPY - .04, WZ + D + (RW - D) / 2);
+    fronts(WZ + D, WZ + RW, xr, ['door', 'door'], true, -1);
+    box(.06, TOPY - .04, .04, cabM, xr, 0, WZ + RW - .02, { cast: false });   // its end panel
+    // the sink in the return and its tap
+    box(.4, .015, .44, steel, xr + D / 2, TOPY - .005, WZ + D + .35, { cast: false }); box(.36, .02, .4, pOnce(pfx + 'basin', () => new THREE.MeshStandardMaterial({ color: 0x6d7074, metalness: .7, roughness: .4 })), xr + D / 2, TOPY - .01, WZ + D + .35, { cast: false });
+    box(.03, .3, .03, MAT.chrome, xb - .1, TOPY, WZ + D + .35); box(.2, .025, .025, MAT.chrome, xb - .2, TOPY + .28, WZ + D + .35);
+    // wall cabinets: four white doors over the run (not over the fridge), handles at the bottom inside edges
+    const wy = 1.55, wh = .72, wd = .34, wn = 4, ww = (xb - k0) / wn;
+    box(xb - k0, wh, wd, wcab, (k0 + xb) / 2, wy, WZ + wd / 2);
+    for (let i = 0; i < wn; i++) { const c = k0 + ww * (i + .5); box(.006, wh - .02, .005, gap, k0 + ww * i, wy + .01, WZ + wd + .002, { cast: false }); box(.02, .13, .02, MAT.chrome, c + (i % 2 ? -1 : 1) * (ww / 2 - .06), wy + .06, WZ + wd + .02, { cast: false }); }
+    // on the counter
+    const cy = TOPY, cz = WZ + .32;
+    box(.48, .28, .36, MAT.white, k0 + .4, cy, cz); box(.3, .2, .01, black, k0 + .34, cy + .04, cz + .181, { cast: false }); box(.06, .2, .01, pOnce(pfx + 'dial', () => new THREE.MeshStandardMaterial({ color: 0xd9d9d6 })), k0 + .58, cy + .04, cz + .181, { cast: false });   // the microwave, door and dial panel
+    const tea = pOnce(pfx + 'tea', () => new THREE.MeshStandardMaterial({ color: 0x3f9a3c, roughness: .6 }));
+    box(.36, .1, .26, tea, k0 + .4, cy + .28, cz); box(.36, .2, .02, tea, k0 + .4, cy + .38, cz - .12);   // the tea box, lid up
+    box(.2, .17, .14, black, k0 + .85, cy, cz + .02);   // the toaster
+    const kt = add(new THREE.Mesh(new THREE.CylinderGeometry(.08, .1, .22, 14), steel)); kt.position.set(k0 + 1.1, cy + .11, cz + .04);
+    const cmx = Math.min(xr - .3, k0 + 1.5);
+    box(.32, .42, .38, black, cmx, cy, cz - .02); box(.12, .07, .01, pOnce(pfx + 'scr', () => new THREE.MeshBasicMaterial({ color: 0xd8463a })), cmx + .06, cy + .3, cz + .171, { cast: false }); box(.2, .05, .16, black, cmx, cy + .42, cz - .02);   // the coffee machine, its little red screen
+    const cups = add(new THREE.Mesh(new THREE.CylinderGeometry(.04, .035, .26, 10), MAT.white)); cups.position.set(cmx + .26, cy + .13, cz + .08);
+    const jar = add(new THREE.Mesh(new THREE.CylinderGeometry(.09, .09, .22, 12), pOnce(pfx + 'jar', () => new THREE.MeshStandardMaterial({ color: 0xe8ecef, transparent: true, opacity: .75, roughness: .2 })))); jar.position.set(xr + .25, cy + .11, WZ + .25);
+    // up on the wall: the split AC, and a pendant lamp hanging in front of it
+    box(1.0, .3, .22, MAT.white, (k0 + xb) / 2 - .2, 2.5, WZ + .11); box(.9, .02, .02, pOnce(pfx + 'vent', () => new THREE.MeshStandardMaterial({ color: 0xc9cbcd })), (k0 + xb) / 2 - .2, 2.53, WZ + .225, { cast: false });
+    const lx = (k0 + xb) / 2 + .1;
+    box(.012, .5, .012, black, lx, H - .5, WZ + .7, { cast: false });
+    const shade = add(new THREE.Mesh(new THREE.CylinderGeometry(.06, .13, .2, 16, 1, true), black)); shade.position.set(lx, H - .6, WZ + .7);
+    const bulb = add(new THREE.Mesh(new THREE.SphereGeometry(.06, 12, 8), new THREE.MeshBasicMaterial({ color: 0xfff1cc }))); bulb.position.set(lx, H - .68, WZ + .7);
+    // the black towel dispenser on the right wall, and the steel pedal bin by the return
+    box(.1, .4, .3, black, X(2.84) - .05, 1.5, WZ + RW + .5);   // on the face of the wall block beside the nook
+    const bin = add(new THREE.Mesh(new THREE.CylinderGeometry(.16, .15, .6, 18), steel)); bin.position.set(xb - .2, .3, WZ + RW + .35); colCirc(xb - .2, WZ + RW + .35, .2);
+    const lid = add(new THREE.Mesh(new THREE.SphereGeometry(.16, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2), steel)); lid.position.set(xb - .2, .6, WZ + RW + .35); lid.scale.y = .35;
+    colBox(xa, WZ, xb, WZ + D + .05); colBox(xr, WZ, xb, WZ + RW + .05);
+  }
   const plank = new THREE.MeshStandardMaterial({ color: 0xc08a4c, roughness: .7 });
   for (const tx of [.75, 2.8]) {
     const x = X(tx), z = Z(9.95);
@@ -159,7 +219,7 @@ function buildABZ(a) {
   const artM = new THREE.MeshStandardMaterial({ map: art });
   const pic = new THREE.Mesh(new THREE.BoxGeometry(.04, 1.1, .9), [artM, black, black, black, black, black]); pic.position.set(X(0) + .04, 1.8, Z(9.6)); add(pic);
   plate('Pantry', X(4.29) + .1, 2.6, Z(9.9), Math.PI / 2);
-  INTER.push({ x: X(1.8), z: Z(8), r: 1.6, label: 'Pantry', verb: 'Look', act: () => talk('Pantry', ['The ABZ pantry: a counter, two wooden tables, and the water dispenser by the wall.']) });
+  INTER.push({ x: X(1.8), z: Z(8), r: 1.6, label: 'Pantry', verb: 'Look', act: () => talk('Pantry', ['The ABZ pantry: the fridge, the coffee machine, a kettle and a stack of paper cups, the tea box on the microwave.', 'Someone has labelled the milk. Twice.']) });
 
   // egg chairs (brown shells on thin legs), used in the entrance and the lounge
   const egg = (x, z, ry) => {

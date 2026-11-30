@@ -19,35 +19,8 @@ function buildCB3(a) {
   // the workspace chairs, from the photos: a black mesh task chair. A fabric seat with a rounded front, a tall mesh back in a black frame that
   // curves in at the waist and leans back a little, the back's spine down to the seat, T-shaped armrests on tall posts, a gas column, a
   // five-star nylon base on twin-wheel casters. Swapped in for the kit's chair while this floor builds, so every desk here gets it.
-  const kitChair = chair, frameK = new THREE.MeshStandardMaterial({ color: 0x1a1b1e, roughness: .55 }), seatK = new THREE.MeshStandardMaterial({ color: 0x202124, roughness: .9 });
-  const meshK = new THREE.MeshStandardMaterial({ color: 0x16171a, roughness: .8, transparent: true, opacity: .88, map: canvasTex(32, 32, (g) => { g.fillStyle = '#2a2b2f'; g.fillRect(0, 0, 32, 32); g.fillStyle = '#0c0d0f'; for (let y = 0; y < 32; y += 3) for (let x = (y / 3 % 2) * 1.5; x < 32; x += 3) g.fillRect(x, y, 1.6, 1.6); }, { keep: true }) });
-  meshK.map.wrapS = meshK.map.wrapT = THREE.RepeatWrapping; meshK.map.repeat.set(4, 5);
-  const seatGeo = (() => { const sh = new THREE.Shape(); sh.moveTo(-.25, -.22); sh.lineTo(.25, -.22); sh.quadraticCurveTo(.27, .2, .2, .26); sh.lineTo(-.2, .26); sh.quadraticCurveTo(-.27, .2, -.25, -.22); const g = new THREE.ExtrudeGeometry(sh, { depth: .07, bevelEnabled: true, bevelThickness: .025, bevelSize: .025, bevelSegments: 3 }); g.rotateX(Math.PI / 2); return g; })();
-  const casterGeo = new THREE.CylinderGeometry(.03, .03, .035, 10);
-  chair = (x, z, side, p, m) => {
-    const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = side > 0 ? 0 : Math.PI; (p || scene).add(g);   // built with its back on +z, like the kit chair at side +1
-    // the base: five legs, twin-wheel casters, the gas column
-    for (let i = 0; i < 5; i++) { const a = i * 1.2566, leg = new THREE.Mesh(new THREE.BoxGeometry(.04, .035, .3), frameK); leg.rotation.y = a; leg.position.set(Math.sin(a) * .15, .07, Math.cos(a) * .15); g.add(leg);
-      for (const o of [-.012, .012]) { const c = new THREE.Mesh(casterGeo, frameK); c.rotation.z = Math.PI / 2; c.position.set(Math.sin(a) * .3 + o, .03, Math.cos(a) * .3); g.add(c); } }
-    const col = new THREE.Mesh(new THREE.CylinderGeometry(.025, .03, .34, 8), frameK); col.position.y = .24; g.add(col);
-    // the seat, soft black fabric
-    const st = new THREE.Mesh(seatGeo, seatK); st.position.set(0, .5, -.02); g.add(st);
-    // the back: two black side rails pinched at the waist, a top bar and a lumbar bar, the mesh between them, leaning back
-    const bk = new THREE.Group(); bk.position.set(0, .5, .24); bk.rotation.x = .16; g.add(bk);
-    for (const sx of [-1, 1]) {
-      const lo = new THREE.Mesh(new THREE.BoxGeometry(.035, .3, .04), frameK); lo.position.set(sx * .2, .2, .02); lo.rotation.z = sx * -.12; bk.add(lo);
-      const hi = new THREE.Mesh(new THREE.BoxGeometry(.035, .42, .04), frameK); hi.position.set(sx * .23, .55, 0); hi.rotation.z = sx * .06; bk.add(hi);
-    }
-    const top = new THREE.Mesh(new THREE.BoxGeometry(.5, .045, .045), frameK); top.position.set(0, .77, 0); bk.add(top);
-    const lum = new THREE.Mesh(new THREE.BoxGeometry(.38, .04, .04), frameK); lum.position.set(0, .08, .03); bk.add(lum);
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(.44, .66, .012), meshK); mesh.position.set(0, .44, 0); bk.add(mesh);
-    const spine = new THREE.Mesh(new THREE.BoxGeometry(.08, .2, .05), frameK); spine.position.set(0, .45, .2); spine.rotation.x = .5; g.add(spine);
-    // T armrests on tall posts
-    for (const sx of [-1, 1]) {
-      const post = new THREE.Mesh(new THREE.BoxGeometry(.04, .22, .07), frameK); post.position.set(sx * .27, .63, .02); g.add(post);
-      const pad = new THREE.Mesh(new THREE.BoxGeometry(.08, .03, .26), frameK); pad.position.set(sx * .27, .75, -.02); g.add(pad);
-    }
-  };
+  const kitChair = chair;
+  chair = meshTaskChair({ frame: 0x1a1b1e, seat: 0x202124, mesh: 0x16171a, meshBg: '#2a2b2f', meshDot: '#0c0d0f' });   // the black one (office-kit.js)
   // the third floor's chandeliers, from the photos: a champagne-gold rod and stem, two tiers of curved crystal arms, each ending in a cup with a
   // candle bulb, and strings of crystal drops hanging below; it lights the floor round it
   const crystal = new THREE.MeshStandardMaterial({ color: 0xf6efe2, roughness: .15, metalness: .2, transparent: true, opacity: .85 }), champ = new THREE.MeshStandardMaterial({ color: 0xc8a96a, metalness: .7, roughness: .3 });

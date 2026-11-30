@@ -193,11 +193,77 @@ function build(THREE) {
   box(beyond2, M('#EFE7DA'), 160, 4, 90, 2, 0, 74, 0);
   box(beyond2, M('#FAF7F0'), 46, 8, 46, 4, -30, 46, 60); box(beyond2, M('#F3E6CF'), 44, 46, 8, 4, -30, 74, 82);
   box(beyond2, M('#FAF7F0'), 46, 8, 46, 4, 30, 46, 60); box(beyond2, M('#F3E6CF'), 44, 46, 8, 4, 30, 74, 82);
-  // a coffee mug on the desk, steam rising
-  var mug = new THREE.Group(); mug.position.set(44, 0, 8); group.add(mug);
-  add(mug, new THREE.CylinderGeometry(4, 3.7, 9, 24), M('#F5EFE4', { roughness: 0.35 }), 0, 4.5, 0);
-  add(mug, new THREE.CylinderGeometry(3.5, 3.5, 0.4, 20), M('#6B4026', { roughness: 0.2 }), 0, 8.4, 0);
-  add(mug, new THREE.TorusGeometry(2.4, 0.8, 8, 16), M('#F5EFE4', { roughness: 0.35 }), 4.2, 4.6, 0);
+  // ---- the Calfus mug, a hand-thrown studio piece: a squared cup in cream glaze flecked with confetti speckles, "alfus" brushed across its flat front in
+  // thick dark glaze, and the handle IS the C: a big chunky loop, taller than the cup, glazed dark and glossy, the brand's teal dot on its
+  // upper end. From the desk it reads "Calfus". The letters sit on the flat front face. ----
+  var mug = new THREE.Group(); mug.position.set(-37, 0, 2); group.add(mug);   // on the left of the desk, beside the keyboard (its left edge is x -26), the C handle facing outward
+  var MW = 10.5, MD = 6.8, MH = 6.6, MRAD = 1.3, WALL = 0.45, BEV = 0.18;   // a squared cup: a soft-cornered box, wider than deep, so the word gets a flat front to itself
+  var speckle = canvasTex(THREE, 1024, 256, function (g, w, h) {   // cream glaze, confetti and iron specks
+    var sd = 99, rn = function () { return (sd = (sd * 16807) % 2147483647) / 2147483647; };
+    g.fillStyle = '#F3EADB'; g.fillRect(0, 0, w, h);
+    var conf = ['#F27BA0', '#F6C243', '#5FC6E8', '#8BD27A', '#F59A4A', '#B78CE6', '#40C2B1'];
+    for (var i = 0; i < 900; i++) { g.fillStyle = conf[(rn() * conf.length) | 0]; g.globalAlpha = .55 + rn() * .4; g.save(); g.translate(rn() * w, rn() * h); g.rotate(rn() * 3.14); g.fillRect(-1, -1, 2 + rn() * 6, 1.5 + rn() * 2); g.restore(); }
+    g.globalAlpha = 1; for (var j = 0; j < 1400; j++) { g.fillStyle = 'rgba(70,45,30,' + (.3 + rn() * .5) + ')'; g.beginPath(); g.arc(rn() * w, rn() * h, .5 + rn() * 1.3, 0, 7); g.fill(); }
+  });
+  speckle.wrapS = speckle.wrapT = THREE.RepeatWrapping; speckle.repeat.set(0.08, 0.3); textures.push(speckle);   // the extruded walls' UVs run in world units
+  var glaze = M('#FFFFFF', { map: speckle, roughness: 0.22 });
+  var darkGlaze = M('#0E0C0B', { roughness: 0.32, metalness: 0 });   // near-black glaze: no emissive lift and no metal sheen, which had washed the handle out to grey in the window light
+  var rrShape = function (w, d, r, path) {   // a rounded rectangle centred on the origin
+    var x0 = -w / 2, y0 = -d / 2; path.moveTo(x0 + r, y0); path.lineTo(-x0 - r, y0); path.quadraticCurveTo(-x0, y0, -x0, y0 + r); path.lineTo(-x0, -y0 - r);
+    path.quadraticCurveTo(-x0, -y0, -x0 - r, -y0); path.lineTo(x0 + r, -y0); path.quadraticCurveTo(x0, -y0, x0, -y0 - r); path.lineTo(x0, y0 + r); path.quadraticCurveTo(x0, y0, x0 + r, y0); return path;
+  };
+  // the walls: a rounded-rectangle ring pulled straight up, with a soft bevel on the rim and the foot, so it is a real hollow cup you can see into
+  var ring = rrShape(MW - 2 * BEV, MD - 2 * BEV, MRAD, new THREE.Shape()); ring.holes.push(rrShape(MW - 2 * BEV - 2 * WALL, MD - 2 * BEV - 2 * WALL, MRAD - WALL * .7, new THREE.Path()));
+  var wallG = new THREE.ExtrudeGeometry(ring, { depth: MH - 2 * BEV, bevelEnabled: true, bevelThickness: BEV, bevelSize: BEV, bevelSegments: 4, curveSegments: 16 });
+  wallG.rotateX(-Math.PI / 2); wallG.translate(0, BEV, 0); wallG.computeVertexNormals();
+  add(mug, wallG, glaze, 0, 0, 0);
+  var floorG = new THREE.ShapeGeometry(rrShape(MW - 2 * BEV - 2 * WALL + .1, MD - 2 * BEV - 2 * WALL + .1, MRAD - WALL * .7, new THREE.Shape()), 16); floorG.rotateX(-Math.PI / 2);
+  add(mug, floorG, glaze, 0, 0.4, 0);
+  var coffee = add(mug, floorG.clone(), M('#5A3520', { roughness: 0.1 }), 0, MH - 1.1, 0); coffee.castShadow = false;
+  var footG = new THREE.ShapeGeometry(rrShape(MW - .3, MD - .3, MRAD, new THREE.Shape()), 16); footG.rotateX(-Math.PI / 2);
+  add(mug, footG, M('#D9C3A5', { roughness: 0.8 }), 0, 0.01, 0);   // the unglazed clay foot
+  // the C handle: a fat loop of clay, taller than the cup, pinched a little unevenly by hand, its open side pressed into the wall
+  var CT = 0.78, CH = 7.6, CRr = CH / 2 - CT, GAP = 1.25, cy = 0.35 + CH / 2;
+  var wallX = MW / 2;
+  var cx = -(wallX + CRr * Math.cos(GAP / 2) - 0.45);
+  var cg = new THREE.TorusGeometry(CRr, CT, 24, 96, Math.PI * 2 - GAP), cp = cg.attributes.position;
+  for (var vi = 0; vi < cp.count; vi++) {   // hand-made: the tube swells and thins round the loop
+    var vx = cp.getX(vi), vy = cp.getY(vi), ang = Math.atan2(vy, vx), rad = Math.hypot(vx, vy), k = 1 + 0.09 * Math.sin(ang * 3 + 1) + 0.05 * Math.sin(ang * 7);
+    var off = (rad - CRr) * k + CRr; cp.setXYZ(vi, Math.cos(ang) * off, Math.sin(ang) * off, cp.getZ(vi) * k);
+  }
+  cg.computeVertexNormals();
+  var handle = add(mug, cg, darkGlaze, cx, cy, 0); handle.rotation.z = GAP / 2;
+  for (var e = -1; e <= 1; e += 2) add(mug, new THREE.SphereGeometry(CT * 1.02, 24, 16), darkGlaze, cx + CRr * Math.cos(GAP / 2), cy + e * CRr * Math.sin(GAP / 2), 0);   // the ends, smoothed into the wall
+  add(mug, new THREE.SphereGeometry(CT * 1.25, 32, 20), M('#40C2B1', { roughness: 0.18, emissive: '#40C2B1', emissiveIntensity: 0.2 }),
+    cx + CRr * Math.cos(GAP / 2) + 0.15, cy + CRr * Math.sin(GAP / 2) + 0.55, 0.55);   // the brand's teal dot, perched on the C's upper end
+
+  // "alfus": brushed on in dark glaze, thick strokes with streaks where the brush ran dry, each letter a touch off true
+  var FS = 400, WORD = 'alfus', FONT = '700 ' + FS + 'px "Helvetica Neue", Helvetica, Arial, sans-serif', meas = document.createElement('canvas').getContext('2d'); meas.font = FONT;
+  var TW = Math.ceil(meas.measureText(WORD).width * 1.06) + 40, TH = Math.round(FS * 0.9), BL = TH - FS * 0.08;
+  var word = canvasTex(THREE, TW, TH, function (g, w, h) {
+    var sd = 5, rn = function () { return (sd = (sd * 16807) % 2147483647) / 2147483647; };
+    g.font = FONT; g.textBaseline = 'alphabetic'; g.lineJoin = 'round';
+    var x = 20;
+    for (var i = 0; i < WORD.length; i++) {
+      var ch = WORD[i], cw = g.measureText(ch).width;
+      g.save(); g.translate(x + cw / 2, BL); g.rotate((rn() - .5) * .07); g.translate(-cw / 2, (rn() - .5) * 8);
+      g.fillStyle = '#24201C'; g.strokeStyle = '#24201C'; g.lineWidth = 10;
+      for (var k = 0; k < 4; k++) { g.globalAlpha = .55; g.fillText(ch, (rn() - .5) * 6, (rn() - .5) * 6); }   // a few dabs, so the edge is soft and uneven like a brush
+      g.globalAlpha = 1; g.strokeText(ch, 0, 0); g.fillText(ch, 0, 0);
+      g.globalCompositeOperation = 'source-atop';
+      for (var sI = 0; sI < 26; sI++) { g.strokeStyle = 'rgba(150,135,115,' + (.12 + rn() * .2) + ')'; g.lineWidth = 2 + rn() * 5; var sx = rn() * cw; g.beginPath(); g.moveTo(sx, -FS * .8); g.lineTo(sx + (rn() - .5) * 30, 10); g.stroke(); }   // dry-brush streaks
+      g.globalCompositeOperation = 'source-over'; g.restore();
+      x += cw * 1.06;
+    }
+  });
+  textures.push(word);
+  var ASC = 0.72, LYmax = MH - 0.75, BASE = 0.7, FACE = MW - 2 * MRAD + 0.6;   // the word fills the flat front between the rounded corners
+  var LH = (LYmax - BASE) * TH / (FS * ASC), LW = LH * TW / TH;
+  if (LW > FACE) { LH *= FACE / LW; LW = FACE; }
+  BASE = MH / 2 + 0.1 - (LH * FS * ASC / TH) / 2;                       // centre the letters (baseline to the tops of l and f) on the front face, a hair above middle
+  var LY = BASE - LH * (TH - BL) / TH + LH / 2;
+  var sleeve = new THREE.Mesh(new THREE.PlaneGeometry(LW, LH), new THREE.MeshStandardMaterial({ map: word, transparent: true, roughness: 0.16, metalness: 0.1, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+  sleeve.position.set(0.25, LY, MD / 2 + 0.03); sleeve.renderOrder = 2; mug.add(sleeve);   // on the front face, nudged right, away from the C
   var steam = [];
   var oakTex = tex(512, 256, drawOak);
   oakTex.wrapS = THREE.RepeatWrapping; oakTex.repeat.set(4, 1);

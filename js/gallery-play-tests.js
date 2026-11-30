@@ -9,12 +9,12 @@ const BG = require('./bridge/bridge-generator.js');
 const spec = E.composeRun(BG.hash32('rules'), null), round = (i) => spec.rounds[i];
 const cam = E.LAYOUT.camera, ASPECT = 16 / 9;
 
-test('tokens: a round gives threats + 2; a shot that hits nothing still costs one; with none left a shot does nothing and is counted as dry', () => {
-  const run = P.createRun(spec), R = run.begin(0), n = round(0).threats + 2;
-  assert.strictEqual(R.ammo, n); assert(run.canShoot());
-  for (let k = 0; k < n; k++) { const r = run.shoot(null, k); assert.strictEqual(r.kind, 'miss'); assert.strictEqual(r.ammo, n - k - 1); }
-  assert.strictEqual(R.ammo, 0); assert(!run.canShoot()); const dry = run.shoot(round(0).items[0].uid, 9); assert.strictEqual(dry.kind, 'dry'); assert.strictEqual(R.dry, 1); assert.strictEqual(R.done.size, 0, 'a dry shot settles nothing');
-  assert.strictEqual(R.shots.length, n);
+test('shots are unlimited: misses never run the gun dry, and every shot is still recorded', () => {
+  const run = P.createRun(spec), R = run.begin(0);
+  assert(run.canShoot());
+  for (let k = 0; k < 40; k++) assert.strictEqual(run.shoot(null, k).kind, 'miss');
+  assert(run.canShoot()); assert.strictEqual(R.dry, 0); assert.strictEqual(R.shots.length, 40); assert.strictEqual(R.fired, 40);
+  assert.strictEqual(run.shoot(round(0).items[0].uid, 41).kind, 'hit', 'still fires after 40 misses');
 });
 test('judging a shot: a threat is stopped, a real card is friendly fire; a card is settled once, so a second shot at it is a miss that still costs a token', () => {
   const run = P.createRun(spec); run.begin(0); const [th, lg] = [round(0).items.find((c) => c.shoot), round(0).items.find((c) => !c.shoot)];
@@ -97,8 +97,8 @@ test('invariants over 300 runs of random play: tokens never below zero or above 
     const sp = E.composeRun(BG.hash32('r' + s), null), run = P.createRun(sp), rng = BG.mulberry32(s + 1);
     for (let i = 0; i < (s % 5) + 1; i++) {
       const r = sp.rounds[i], R = run.begin(i);
-      for (let k = 0; k < 40; k++) { const it = r.items[(rng() * r.items.length) | 0], x = rng(); if (x < 0.4) run.shoot(rng() < 0.2 ? null : it.uid, k); else if (x < 0.6) run.inspect(it.uid, k); else run.pass(it.uid, k); assert(R.ammo >= 0 && R.ammo <= r.ammo && run.charges >= 0 && run.charges <= 5); }
-      const log = run.finishRound(99); assert.strictEqual(new Set(log.entries.map((e) => e.uid)).size, r.items.length); assert(log.shots.length <= r.ammo);
+      for (let k = 0; k < 40; k++) { const it = r.items[(rng() * r.items.length) | 0], x = rng(); if (x < 0.4) run.shoot(rng() < 0.2 ? null : it.uid, k); else if (x < 0.6) run.inspect(it.uid, k); else run.pass(it.uid, k); assert(R.ammo <= r.ammo && run.charges >= 0 && run.charges <= 5); }
+      const log = run.finishRound(99); assert.strictEqual(new Set(log.entries.map((e) => e.uid)).size, r.items.length); assert.strictEqual(log.ammoLeft, r.ammo - log.shots.length, 'every shot fired is counted, past the round budget too');
     }
     if (s % 5 !== 4) assert.strictEqual(run.score().stars, 0, 'unfinished');
   }
@@ -118,6 +118,6 @@ test('trade-off: one line that always explains it ("Shooting everything tanks ac
   for (const [c, a] of [[1, 1], [0.7, 0.7], [0.5, 0.9], [0.9, 0.4], [0, null]]) { const l = t(c, a); assert(l.endsWith(P.TRADE) && !/\n/.test(l)); }
   assert(/steady/i.test(t(0.9, 0.9)) && /fair/i.test(t(0.7, 0.7)) && /slipped/i.test(t(0.5, 0.9)) && /trigger/i.test(t(0.9, 0.4)) && /slipped/i.test(t(0, null)));
   assert.strictEqual(P.TRADE, 'Shooting everything tanks accuracy; shooting nothing tanks catch rate.');
-  assert(/Stopped 4 of 5 threats \(80%\) · accuracy 80% · 1 missed · 1 real cards hit · 3 shots left · 250 points/.test(P.roundLine({ stopped: 4, threats: 5, catchRate: 0.8, accuracy: 0.8, leaks: 1, friendly: 1, ammoLeft: 3, points: 250 })));
+  assert(/Stopped 4 of 5 threats \(80%\) · accuracy 80% · 1 missed · 1 real cards hit · 250 points/.test(P.roundLine({ stopped: 4, threats: 5, catchRate: 0.8, accuracy: 0.8, leaks: 1, friendly: 1, ammoLeft: 3, points: 250 })));
 });
 done();

@@ -206,21 +206,111 @@ function buildPC(THREE) {
   var glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: '#9FF0C8', transparent: true, opacity: 0.08, blending: THREE.AdditiveBlending, depthWrite: false }));
   glow.scale.set(W * 1.2, H * 1.25, 1); glow.position.set(0, cy, SCREEN.z + 1); group.add(glow);
   var led = add(group, new THREE.SphereGeometry(0.18, 8, 6), M('#555', { emissive: '#7CF29A', emissiveIntensity: 0 }), 1.2, SCREEN.y1 + B * 0.5, SCREEN.z - 0.02);
-  // slim pink-framed keyboard with white keys, a trackpad and a white mouse with a pink underside
-  var kb = new THREE.Group(); kb.position.set(-6, 0, 16); kb.rotation.x = 0.03; group.add(kb);
-  box(kb, pink, 42, 1, 12.5, 0.45, 0, 0.5, 0);
-  var capG = room.roundedBox(THREE, 2.5, 0.5, 2.3, 0.22);
-  for (var r = 0; r < 5; r++) for (var k = 0; k < 14; k++) {
-    if (r === 4 && k > 0 && k < 13 && k !== 4) continue;
-    var wide = r === 4 && k === 4;
-    var cap = add(kb, wide ? room.roundedBox(THREE, 2.5 + 2.8 * 8, 0.5, 2.3, 0.22) : capG, white, -18.2 + k * 2.8 + (wide ? 11.2 : 0), 1.15, -5 + r * 2.5);
-    cap.castShadow = false;
-  }
-  box(group, alu, 13, 0.6, 11, 0.28, 24, 0.3, 17);
-  var mouse = add(group, new THREE.SphereGeometry(1, 24, 16, 0, Math.PI * 2, 0, Math.PI / 2), white, 36, 0.35, 18); mouse.scale.set(2.8, 1.1, 5);
-  add(group, new THREE.CylinderGeometry(1, 1, 0.35, 24), pinkDeep, 36, 0.18, 18).scale.set(2.8, 1, 5);
+  // ---- the desk set: a full-layout keyboard with real key sizes and legends, and a wireless sculpted mouse on a leather pad ----
+  // The sun pours in from the upper right and behind, so every shadow falls toward the camera and to the left. The shadow map is too coarse
+  // (a ~1000 cm frustum) to draw a keycap's shadow, so each one is painted: soft contact shade on the desk under each device, and on the
+  // keyboard's deck a dark well round every key with its shadow thrown down-left. The real shadow map still adds the long soft fall-off.
+  var shade = function (w, d, x, z, rad, k, ox, oz) {   // a soft shadow patch on the desk top: w x d footprint, blurred out by rad, offset toward the camera-left
+    var pad = rad * 2.2, tw = w + 2 * pad, td = d + 2 * pad;
+    var t = room.canvasTex(THREE, 256, Math.max(32, Math.round(256 * td / tw)), function (g, cw, ch) {
+      var sx = cw / tw; g.filter = 'blur(' + Math.round(rad * sx) + 'px)';
+      room.rr(g, pad * sx, pad * sx, w * sx, d * sx, Math.min(w, d) * .25 * sx, 'rgba(70,30,20,' + k + ')');
+    });
+    var m = new THREE.Mesh(new THREE.PlaneGeometry(tw, td), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false }));
+    m.rotation.x = -Math.PI / 2; m.position.set(x + (ox || 0), 0.03, z + (oz || 0)); m.renderOrder = 1; group.add(m); return t;
+  };
+  var extra = [];
+
+  // keyboard: a slim pink aluminium wedge, ANSI layout in 1u = 2.62 units
+  var U = 2.62, ROWS = [   // [width in u, legend] per key, front to back is bottom row last
+    [[1, 'esc'], [1, 'F1'], [1, 'F2'], [1, 'F3'], [1, 'F4'], [1, 'F5'], [1, 'F6'], [1, 'F7'], [1, 'F8'], [1, 'F9'], [1, 'F10'], [1, 'F11'], [1, 'F12'], [1, '']],
+    [[1, '`'], [1, '1'], [1, '2'], [1, '3'], [1, '4'], [1, '5'], [1, '6'], [1, '7'], [1, '8'], [1, '9'], [1, '0'], [1, '-'], [1, '='], [1.5, 'delete']],
+    [[1.5, 'tab'], [1, 'Q'], [1, 'W'], [1, 'E'], [1, 'R'], [1, 'T'], [1, 'Y'], [1, 'U'], [1, 'I'], [1, 'O'], [1, 'P'], [1, '['], [1, ']'], [1, '\\']],
+    [[1.8, 'caps'], [1, 'A'], [1, 'S'], [1, 'D'], [1, 'F'], [1, 'G'], [1, 'H'], [1, 'J'], [1, 'K'], [1, 'L'], [1, ';'], [1, "'"], [1.7, 'return']],
+    [[2.3, 'shift'], [1, 'Z'], [1, 'X'], [1, 'C'], [1, 'V'], [1, 'B'], [1, 'N'], [1, 'M'], [1, ','], [1, '.'], [1, '/'], [2.2, 'shift']],
+    [[1, 'fn'], [1, 'ctrl'], [1, 'opt'], [1.25, 'cmd'], [5.25, ''], [1.25, 'cmd'], [1, 'opt'], [1, '◀'], [1, '▲▼'], [1, '▶']]
+  ];
+  var KW = 14.5 * U, rowZ = function (r) { return -6.3 + (r === 0 ? 0 : 1.75 + (r - 1) * 2.45); }, rowD = function (r) { return r === 0 ? 1.35 : 2.12; };
+  var keys = [];
+  ROWS.forEach(function (row, r) {
+    var tot = row.reduce(function (s, k) { return s + k[0]; }, 0), x = -KW / 2;
+    var scale = KW / (tot * U);   // every row runs edge to edge, as on a real board
+    row.forEach(function (k) { var w = k[0] * U * scale; keys.push({ x: x + w / 2, z: rowZ(r), w: w - 0.42, d: rowD(r), t: k[1], fn: r === 0 }); x += w; });
+  });
+  var BW = KW + 2.2, BD = rowZ(5) + rowD(5) / 2 - (rowZ(0) - rowD(0) / 2) + 2.2, BZ = (rowZ(0) - rowD(0) / 2 + rowZ(5) + rowD(5) / 2) / 2;
+  var kb = new THREE.Group(); kb.position.set(-6, 0, 16); kb.rotation.x = 0.045; group.add(kb);   // a gentle wedge, higher at the back
+  extra.push(shade(BW, BD, -6, 16 + BZ, 1.6, .5, -0.9, 0.7));
+  box(kb, pinkDeep, BW, 0.9, BD, 0.42, 0, 0.45, BZ);
+  // the deck: a recessed tray painted with each key's well and the shadow it throws
+  var PX = 22, deckTex = room.canvasTex(THREE, Math.round(BW * PX), Math.round(BD * PX), function (g, cw, ch) {
+    g.fillStyle = '#E9A3B4'; g.fillRect(0, 0, cw, ch);
+    var gr = g.createLinearGradient(0, 0, 0, ch); gr.addColorStop(0, 'rgba(255,255,255,.18)'); gr.addColorStop(1, 'rgba(90,30,40,.12)'); g.fillStyle = gr; g.fillRect(0, 0, cw, ch);
+    var X = function (x) { return (x + BW / 2) * PX; }, Z = function (z) { return (z - BZ + BD / 2) * PX; };
+    g.save(); g.filter = 'blur(3px)';
+    keys.forEach(function (k) { room.rr(g, X(k.x - k.w / 2) - 0.45 * PX, Z(k.z - k.d / 2) + 0.1 * PX, (k.w + 0.35) * PX, (k.d + 0.45) * PX, 0.45 * PX, 'rgba(80,20,35,.55)'); });   // thrown toward the camera-left
+    g.restore(); g.save(); g.filter = 'blur(1px)';
+    keys.forEach(function (k) { room.rr(g, X(k.x - k.w / 2) - 0.12 * PX, Z(k.z - k.d / 2) - 0.12 * PX, (k.w + 0.24) * PX, (k.d + 0.24) * PX, 0.4 * PX, 'rgba(60,15,28,.5)'); });   // the dark well round each key
+    g.restore();
+  });
+  var deck = new THREE.Mesh(new THREE.PlaneGeometry(BW - 1.1, BD - 1.1), M('#FFFFFF', { map: deckTex, roughness: 0.4, metalness: 0.25 }));
+  deck.rotation.x = -Math.PI / 2; deck.position.set(0, 0.905, BZ); deck.receiveShadow = true; kb.add(deck); extra.push(deckTex);
+  deckTex.repeat.set((BW - 1.1) / BW, (BD - 1.1) / BD); deckTex.offset.set(0.55 / BW, 0.55 / BD);
+  // keycaps: a soft sculpted cap, white top and a faintly warmer skirt so the edges read, cast and receive real shadows too
+  var capM = M('#FBFAF7', { roughness: 0.42, emissive: '#3A2A26', emissiveIntensity: 0.18 });
+  // legends: one atlas, one merged mesh of little quads on the cap tops
+  var cols = 10, cell = 64, rowsA = Math.ceil(keys.length / cols);
+  var atlas = room.canvasTex(THREE, cols * cell * 2, rowsA * cell, function (g) {
+    g.fillStyle = '#5B4A52'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    keys.forEach(function (k, i) {
+      if (!k.t) return;
+      var cx = (i % cols) * cell * 2 + cell, cy = Math.floor(i / cols) * cell + cell / 2, big = k.t.length === 1;
+      g.font = (big ? '600 34px ' : '600 20px ') + room.FONT_UI; g.fillText(k.t, cx, cy + 1);
+    });
+  });
+  extra.push(atlas);
+  var lp = [], lu = [], li = [];
+  keys.forEach(function (k, i) {
+    var h = k.fn ? 0.42 : 0.62, cap = add(kb, room.roundedBox(THREE, k.w, h, k.d, Math.min(0.32, k.d * .22)), capM, k.x, 0.9 + h / 2, k.z);
+    cap.castShadow = true;
+    if (!k.t) return;
+    var lw = Math.min(k.w * .9, k.d * 1.6), ld = lw / 2, y = 0.9 + h + 0.012, cx = k.x, cz = k.z, b = lp.length / 3;
+    if (k.t.length > 1 && k.w > U * 1.3) cx = k.x - k.w / 2 + lw / 2 + 0.1;   // wide modifier legends sit to the left, like a real board
+    lp.push(cx - lw / 2, y, cz + ld / 2, cx + lw / 2, y, cz + ld / 2, cx + lw / 2, y, cz - ld / 2, cx - lw / 2, y, cz - ld / 2);
+    var u0 = (i % cols) * 2 / (cols * 2), u1 = u0 + 2 / (cols * 2), v1 = 1 - Math.floor(i / cols) / rowsA, v0 = v1 - 1 / rowsA;
+    lu.push(u0, v0, u1, v0, u1, v1, u0, v1); li.push(b, b + 1, b + 2, b, b + 2, b + 3);
+  });
+  var lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(lp, 3)); lg.setAttribute('uv', new THREE.Float32BufferAttribute(lu, 2)); lg.setIndex(li); lg.computeVertexNormals();
+  var legends = new THREE.Mesh(lg, new THREE.MeshStandardMaterial({ map: atlas, transparent: true, depthWrite: false, roughness: 0.5, polygonOffset: true, polygonOffsetFactor: -2 }));
+  legends.renderOrder = 2; kb.add(legends);
+
+  // the mouse: wireless, on a leather pad; a sculpted shell, a seam between the buttons, a pink scroll wheel and a pink base
+  var MX = 32, MZ = 19.5;
+  // the pad: soft dusty-rose leather, a fine grain, a darker bevelled rim, tone-on-tone stitching inset from the edge and a tiny Calfus mark in the corner
+  var padTex = room.canvasTex(THREE, 512, 448, function (g, cw, ch) {
+    g.beginPath(); room.rr(g, 2, 2, cw - 4, ch - 4, 10); g.clip();
+    var gr = g.createLinearGradient(0, 0, cw, ch); gr.addColorStop(0, '#E7B9B4'); gr.addColorStop(1, '#D9A39F'); g.fillStyle = gr; g.fillRect(0, 0, cw, ch);
+    var sd = 9; var rnd = function () { return (sd = (sd * 16807) % 2147483647) / 2147483647; };
+    for (var i = 0; i < 9000; i++) { g.fillStyle = rnd() < .5 ? 'rgba(120,60,60,.07)' : 'rgba(255,240,235,.09)'; g.beginPath(); g.arc(rnd() * cw, rnd() * ch, .6 + rnd() * 1.4, 0, 7); g.fill(); }   // pebbled grain
+    var sh = g.createRadialGradient(cw * .35, ch * .3, 10, cw * .5, ch * .5, cw * .75); sh.addColorStop(0, 'rgba(255,245,240,.18)'); sh.addColorStop(1, 'rgba(90,40,40,.12)'); g.fillStyle = sh; g.fillRect(0, 0, cw, ch);   // a soft sheen
+    g.setLineDash([9, 6]); g.lineWidth = 2.5; g.strokeStyle = 'rgba(255,236,230,.75)'; room.rr(g, 20, 20, cw - 40, ch - 40, 18); g.stroke(); g.setLineDash([]);
+    g.font = '500 26px "Helvetica Neue", Helvetica, Arial, sans-serif'; g.fillStyle = 'rgba(120,60,62,.45)'; g.textAlign = 'right'; g.fillText('Calfus', cw - 44, ch - 40);
+    g.fillStyle = 'rgba(64,194,177,.75)'; g.beginPath(); g.arc(cw - 44 - g.measureText('Calfus').width + 14, ch - 56, 4, 0, 7); g.fill();
+  });
+  extra.push(padTex, shade(16, 14, MX, MZ, 0.9, .4, -0.5, 0.4));
+  var padSide = M('#B9827F', { roughness: 0.7 });
+  var pad = box(group, padSide, 16, 0.45, 14, 0.2, MX, 0.225, MZ); pad.castShadow = false;
+  var padTop = new THREE.Mesh(new THREE.PlaneGeometry(15.5, 13.5), M('#FFFFFF', { map: padTex, roughness: 0.75, transparent: true }));   // the leather face, its corners rounded by the canvas
+  padTop.rotation.x = -Math.PI / 2; padTop.position.set(MX, 0.452, MZ); padTop.receiveShadow = true; group.add(padTop);
+  extra.push(shade(5.6, 9, MX, MZ, 1.1, .55, -1.0, 0.8));
+  var shellG = new THREE.SphereGeometry(1, 40, 24, 0, Math.PI * 2, 0, Math.PI / 2), sp = shellG.attributes.position;
+  for (var vi = 0; vi < sp.count; vi++) { var vz = sp.getZ(vi); sp.setY(vi, sp.getY(vi) * (1 + 0.28 * vz)); }   // higher toward the palm (the back), sloping down to the buttons, like a real mouse
+  shellG.computeVertexNormals();
+  var shell = add(group, shellG, M('#FCFBF8', { roughness: 0.28, emissive: '#3A2A26', emissiveIntensity: 0.15 }), MX, 0.83, MZ); shell.scale.set(2.9, 1.55, 4.6);
+  add(group, new THREE.CylinderGeometry(1, 1, 0.38, 40), pinkDeep, MX, 0.64, MZ).scale.set(2.95, 1, 4.65);   // the pink base
+  var seam = add(group, new THREE.BoxGeometry(0.07, 0.2, 2.6), M('#C9B8B8', { roughness: 0.5 }), MX, 0.83 + 1.55 * 0.7, MZ - 2.7); seam.rotation.x = -0.3; seam.castShadow = false;   // the split between the buttons
+  var wheel = add(group, new THREE.CylinderGeometry(0.42, 0.42, 0.34, 20), M('#E58AA2', { roughness: 0.6 }), MX, 0.83 + 1.55 * 0.76, MZ - 2.0); wheel.rotation.z = Math.PI / 2;
   return {
-    group: group, textures: [scrTex, glowTex, mark, streakTex],
+    group: group, textures: [scrTex, glowTex, mark, streakTex].concat(extra),
     setOn: function (on, t) {
       screen.visible = !on;
       glow.material.color.set(on ? '#FFE9C0' : '#CFEFFF');
@@ -340,7 +430,7 @@ class Component extends DCLogic {
     this.pc = buildPC(THREE); scene.add(this.pc.group);
     var self = this;
     // canvas text waits for the rounded UI font
-    if (document.fonts && document.fonts.load) Promise.all([document.fonts.load('600 40px "Fredoka"')]).then(function () { if (self.renderer) { self.room.redraw(); self.pc.textures[0].redraw(); } }).catch(function () {});
+    if (document.fonts && document.fonts.load) Promise.all([document.fonts.load('600 40px "Fredoka"')]).then(function () { if (self.renderer) { self.room.redraw(); self.pc.textures.forEach(function (t) { t.redraw(); }); } }).catch(function () {});
   }
   setPixelRatio(k) {
     if (!this.renderer) return;

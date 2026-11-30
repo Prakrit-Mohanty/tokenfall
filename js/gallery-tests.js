@@ -248,12 +248,12 @@ for (const mode of ['verify', 'perfect', 'all', 'none']) results[mode] = botRuns
 test('play: almost every card gets a clear moment to shoot (the front card never hides all of another)', () => {
   console.log(`   ${noWindow} of ${cards} scripted cards had no clear moment`); assert(noWindow / cards < 0.01);
 });
-test('play: a shot that hits nothing still costs a token; at zero tokens a shot does nothing; ammo is threats + 2', () => {
+test('play: shots are unlimited; the count runs past the round budget (threats + 2) instead of running dry', () => {
   const r = runs[3].rounds[0], e = r.schedule[0], t = window_(r.schedule, e), a = aim(r.schedule, e, t), miss = { kind: 'shoot', nx: -0.95, ny: -0.9 };
   const spray = Array.from({ length: r.ammo }, (_, i) => Object.assign({ t: 0.1 + i * 0.01 }, miss));
   const log = E.playRound(r, spray.concat([{ t, kind: 'shoot', nx: a.x, ny: a.y }]));
-  assert.strictEqual(log.ammoLeft, 0); assert.strictEqual(log.shots.length, r.ammo); assert(log.shots.every((s) => s.uid === null)); assert.strictEqual(log.dry, 1);
-  assert(log.entries.every((x) => x.action !== 'shot'), 'with no token left the card is not hit');
+  assert.strictEqual(log.ammoLeft, -1); assert.strictEqual(log.shots.length, r.ammo + 1); assert.strictEqual(log.dry, 0);   // unlimited shots: past the budget the gun still fires
+  assert(log.entries.some((x) => x.action === 'shot'), 'the aimed shot after the spray still hits');
   const one = E.playRound(r, [{ t, kind: 'shoot', nx: a.x, ny: a.y }]); assert.strictEqual(one.ammoLeft, r.ammo - 1); assert.strictEqual(one.entries.find((x) => x.uid === e.uid).action, 'shot');
   assert.strictEqual(E.scoreRound(log).emptyShots, r.ammo);
 });
@@ -270,7 +270,7 @@ test('scoring: a careful player (shoot the threats, inspect the traps) earns 3 s
   console.log(`   perfect, no inspecting: stars ${mean(p.stars).toFixed(2)}, lucky shots ${p.lucky.toFixed(1)}   shoot everything: catch ${(100 * a.catchRate).toFixed(0)}% accuracy ${(100 * a.accuracy).toFixed(0)}% stars ${mean(a.stars).toFixed(2)}   shoot nothing: catch ${(100 * n.catchRate).toFixed(0)}% stars ${mean(n.stars).toFixed(2)}`);
   assert(v.catchRate > 0.97 && v.accuracy > 0.97 && v.stars.every((s) => s === 3), 'careful play'); assert(v.tr >= 3);
   assert(p.stars.every((s) => s === 2) && p.lucky > 5, 'right every time but never verified: 2 stars (lucky shots)');
-  assert(a.stars.every((s) => s === 1) && a.catchRate < 0.85 && a.accuracy < 0.65, 'spraying: out of tokens, many friendly hits');
+  assert(a.stars.every((s) => s === 1) && a.accuracy < 0.65, 'spraying: with unlimited shots it catches the threats, but the real cards it hits keep it at 1 star');
   assert(n.stars.every((s) => s === 1) && n.catchRate === 0, 'shooting nothing: every threat leaks');
   // mastery: a variant with a lucky trap is not clean; the same run with the inspections is
   for (const s of results.perfect) for (const c of Object.values(s.perConcept)) assert(c.luckyShots === 0 || c.cleanVariants.length < c.variantsSeen.length);

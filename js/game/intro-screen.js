@@ -31,7 +31,8 @@
 
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const CSS = `
-    .gintro { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(1140px, calc(100vw - 32px)); max-height: calc(100vh - 24px); overflow: auto; box-sizing: border-box; padding: 26px 32px 24px; display: none; color: #f3ead6; background: rgba(32, 22, 19, .97); font-size: 19px; line-height: 1.4; z-index: 60; font-variant-ligatures: none; }
+    .gintro { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(1140px, calc(100vw - 32px)); max-height: calc(100vh - 24px); overflow: auto; box-sizing: border-box; padding: 26px 32px 24px; display: none; color: #f3ead6; background: rgba(32, 22, 19, .97); font-size: 19px; line-height: 1.4; z-index: 60; font-variant-ligatures: none; pointer-events: auto; }
+    .gintro .k[data-k="ret"], .gintro .gi-go { cursor: pointer; } .gintro .gi-go:hover { color: #ffe39a; text-decoration: underline; }
     .panel.gintro h2 { margin: 0 0 6px; font-family: var(--font-secondary); font-size: 34px; line-height: 1.2; text-transform: none; letter-spacing: .04em; color: #ffd27a; font-weight: 700; }
     .gintro .goal { margin: 0 0 20px; color: #fff3d0; font-size: 21px; }
     .gintro .gi-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: 34px; align-items: stretch; }
@@ -127,10 +128,12 @@
         + `<p class="meta">${esc(lineText(cfg))}</p>`
         + `<div class="gi-act">` + (help
           ? `<div class="row"><span class="hint">Press H or Esc to close</span><button type="button" data-a="close">Back to game</button></div>`
-          : `<div class="row"><label><input type="checkbox" data-a="skip"${skipped() ? ' checked' : ''}> Don't show again</label><button type="button" data-a="start">Start</button></div><p class="hint" style="margin:8px 0 0;text-align:right">Press Enter to start</p>`)
+          : `<div class="row"><label><input type="checkbox" data-a="skip"${skipped() ? ' checked' : ''}> Don't show again</label><button type="button" data-a="start">Start</button></div><p class="hint gi-go" data-a="go" style="margin:8px 0 0;text-align:right">Press Enter to start</p>`)
         + `</div></div><div class="gi-r"><div class="gi-lab">Controls</div>` + keyboardHTML(cfg.controls)
         + `<div class="ctl">${cfg.controls.map(([k, a], i) => `<div class="row-c" data-c="${i}" style="--c:${KC[i % 4]}"><span class="kc">${esc(k)}</span><span class="act">${esc(a)}</span></div>`).join('')}</div></div></div>`;
       el.querySelector('button').onclick = (e) => { e.currentTarget.blur(); help ? close() : start(); };
+      // the mouse works as well as the keys: the Start button, the "Press Enter to start" line and the Enter key on the keyboard picture all start the game
+      if (!help) { const go = () => start(); const hint = el.querySelector('[data-a="go"]'); if (hint) hint.onclick = go; el.querySelectorAll('.k[data-k="ret"]').forEach((k) => { k.onclick = go; k.title = 'Click to start'; }); }
       const box = el.querySelector('[data-a="skip"]'); if (box) box.onchange = () => setSkip(box.checked);
       // light one control at a time (its keys and its legend row); hovering a row holds it on that one
       let i = 0, held = null; const n = cfg.controls.length;

@@ -182,3 +182,18 @@ setInterval(() => {
 const locPanel = document.getElementById('loc');
 locPanel.title = 'Open the lobby map';
 locPanel.addEventListener('click', () => { if (zone === 'lobby' && !dialog && !traveling && !playerLocked) WorldMap.open(); });
+// clickable things in the world (userData.click, e.g. the lobby map board): a click on one runs it, and the cursor turns into a hand over it
+{
+  const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), cv = renderer.domElement;
+  const clickables = () => { const out = []; scene.traverseVisible((o) => { if (o.userData.click) out.push(o); }); return out; };
+  let list = null, lastHover = 0;
+  const pick = (e) => {
+    if (zone !== 'lobby' || dialog || traveling || playerLocked) return null;
+    if (!list) list = clickables();
+    const r = cv.getBoundingClientRect(); ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(ndc, camera); ray.far = 40;
+    const hit = ray.intersectObjects(list, false)[0]; return hit ? hit.object : null;
+  };
+  cv.addEventListener('click', (e) => { const o = pick(e); if (o) { e.stopPropagation(); o.userData.click(); } });
+  cv.addEventListener('mousemove', (e) => { const t = performance.now(); if (t - lastHover < 80) return; lastHover = t; cv.style.cursor = pick(e) ? 'pointer' : ''; });
+}

@@ -32,14 +32,13 @@
       run.round = { r, ammo: r.ammo, ammoStart: r.ammo, shots: [], inspects: [], inspected: new Set(), done: new Map(), combo: 0, bestCombo: 0, dry: 0, closed: false, byUid: Object.fromEntries(r.items.map((it) => [it.uid, it])) };
       return run.round;
     };
-    run.canShoot = () => !!run.round && !run.round.closed && run.round.ammo > 0;
+    run.canShoot = () => !!run.round && !run.round.closed;   // unlimited shots: firing for fun is half the point of a shooting gallery
     run.canInspect = () => !!run.round && !run.round.closed && run.charges > 0;
     const settle = (R, entry) => { R.done.set(entry.uid, entry); R.combo = entry.correct ? R.combo + 1 : 0; R.bestCombo = Math.max(R.bestCombo, R.combo); return entry.correct && R.combo % RULES.COMBO === 0; };   // the ribbon: 3 right calls in a row
     // uid: the card the shot hit (the world's hit test decides), or null. A shot that hits nothing still costs a token; with none left it does nothing.
     run.shoot = (uid, t, off) => {
       const R = run.round; if (!R || R.closed) return { kind: 'none' };
-      if (R.ammo <= 0) { R.dry++; return { kind: 'dry' }; }
-      R.ammo--; const hit = uid && R.byUid[uid] && !R.done.has(uid) ? uid : null; R.shots.push({ t, uid: hit });
+      R.ammo--; R.fired = (R.fired || 0) + 1; const hit = uid && R.byUid[uid] && !R.done.has(uid) ? uid : null; R.shots.push({ t, uid: hit });
       if (!hit) return { kind: 'miss', ammo: R.ammo };
       const entry = E.entryFor(R.byUid[hit], 'shot', R.inspected.has(hit), t), ribbon = settle(R, entry), ring = E.ringFor(off ? off.dx : 0, off ? off.dy : 0);
       entry.ring = ring.name; entry.points = entry.shoot ? ring.points : 0;   // dead centre scores most; a real card shot scores nothing
@@ -86,7 +85,7 @@
     const verdict = s.accuracy != null && s.accuracy < 0.65 ? 'Quick on the trigger.' : s.catchRate < 0.65 ? 'Too many slipped through.' : s.catchRate >= 0.85 && s.accuracy != null && s.accuracy >= 0.85 ? 'A steady balance.' : 'A fair balance.';
     return `${verdict} ${TRADE}`;
   }
-  const roundLine = (s) => `Stopped ${s.stopped} of ${s.threats} threats (${Math.round(100 * s.catchRate)}%) · accuracy ${s.accuracy == null ? '–' : Math.round(100 * s.accuracy) + '%'} · ${s.leaks} missed · ${s.friendly} real cards hit · ${s.ammoLeft} shots left · ${s.points || 0} points`;
+  const roundLine = (s) => `Stopped ${s.stopped} of ${s.threats} threats (${Math.round(100 * s.catchRate)}%) · accuracy ${s.accuracy == null ? '–' : Math.round(100 * s.accuracy) + '%'} · ${s.leaks} missed · ${s.friendly} real cards hit · ${s.points || 0} points`;
 
   // ================================================================ the browser game
   function create(TF, world, opts = {}) {
@@ -197,7 +196,7 @@
           round: S.tutorial ? { n: 1, total: 1, label: 'Practice' } : { n: run.i + 1, total: run.spec.rounds.length, label: 'Round' },
           time: S.tutorial || S.phase !== 'play' ? null : { secs: Math.max(0, r.playSec - S.world.t), countdown: true },
           mistakes: { n: bad }, score: pts,
-          extras: [{ label: 'Shots', value: `${R.ammo} left` }, { label: 'Inspections', value: `${run.charges} left` }],
+          extras: [{ label: 'Shots', value: '∞' }, { label: 'Inspections', value: `${run.charges} left` }],
           controls: [['H', 'Help'], ['M', muted() ? 'Unmute' : 'Mute'], ['Esc', 'Leave']],
         });
       }
@@ -235,7 +234,7 @@
       if (!S.tutorial) emit('round', { index: i, items: r.items.map((c) => c.itemId) });
       if (S.tutorial) { hud.brief.innerHTML = '<div class="k">PRACTICE DUCK</div><div class="t">One slow duck. Read it, inspect it, decide.</div><div class="m">No timer and nothing is scored.</div><p class="go"><kbd>Enter</kbd> Start ▼</p>'; hud.brief.style.display = 'block'; S.briefT = 8; return; }
       if (r.kind === 'finale') { TF.banner(r.banner[0], r.banner[1]); hud.brief.style.display = 'none'; S.briefT = 3; return; }
-      hud.brief.innerHTML = `<div class="k">ROUND ${i + 1} OF ${run.spec.rounds.length} · ${esc(sideName(r.side).toUpperCase())}</div><div class="t">${esc(r.brief)}</div>${S.oneLine ? '' : `<div class="m">${R.ammoStart} shots this round · ${run.charges} inspection${run.charges === 1 ? '' : 's'} left</div>`}<p class="go"><kbd>Enter</kbd> Start ▼</p>`;
+      hud.brief.innerHTML = `<div class="k">ROUND ${i + 1} OF ${run.spec.rounds.length} · ${esc(sideName(r.side).toUpperCase())}</div><div class="t">${esc(r.brief)}</div>${S.oneLine ? '' : `<div class="m">Unlimited shots · ${run.charges} inspection${run.charges === 1 ? '' : 's'} left</div>`}<p class="go"><kbd>Enter</kbd> Start ▼</p>`;
       hud.brief.style.display = 'block'; S.briefT = 8;
     }
     function startPlay() {
@@ -283,11 +282,12 @@
     // the round's summary card: a header pill, six stat tiles (a ring for threats stopped), a one-line verdict, the mistakes as rows, the two keys as buttons
     function roundHTML(i, name, sc, entries, cards) {
       const pct = Math.round(100 * sc.catchRate), acc = sc.accuracy == null ? '–' : Math.round(100 * sc.accuracy) + '%';
+      const R0fired = (sc) => sc.ammoStart - sc.ammoLeft;
       const tile = (v, label, cls = '') => `<div class="tile ${cls}"><b>${v}</b><span>${label}</span></div>`;
       const tiles = `<div class="tile"><div class="ring" style="--p:${pct}"><i>${pct}%</i></div><span>${sc.stopped} of ${sc.threats} stopped</span></div>`
         + tile(acc, 'accuracy', sc.accuracy == null ? '' : sc.accuracy >= .8 ? 'good' : sc.accuracy < .6 ? 'bad' : '')
         + tile(sc.leaks, 'missed', sc.leaks ? 'bad' : 'good') + tile(sc.friendly, 'real cards hit', sc.friendly ? 'bad' : 'good')
-        + tile(sc.ammoLeft, 'shots left') + tile(sc.points || 0, 'points', 'gold');
+        + tile(R0fired(sc), 'shots fired') + tile(sc.points || 0, 'points', 'gold');
       const bad = entries.filter((e) => e.event === 'leak' || e.event === 'friendly');
       const rows = bad.length ? bad.slice(0, 4).map((e) => `<div class="mi"><span class="tag">${e.event === 'leak' ? 'Missed' : 'Real card hit'}</span><b>${cardName(e)}</b><span class="why">${esc(e.reason)}</span></div>`).join('')
         + (bad.length > 4 ? `<div class="mi ok" style="background:none;box-shadow:none"><span class="why">…and ${bad.length - 4} more.</span></div>` : '')
@@ -319,6 +319,7 @@
       const e = S.queue.shift();
       if (!e) { hud.rs.style.display = 'none'; const run = S.run; if (run.i >= run.spec.rounds.length - 1) finish(); else beginRound(run.i + 1); return; }
       const d = describe(e, C.byId[e.conceptId].idea); d.hint = S.queue.length ? 'Next card' : 'Continue';
+      hud.rs.style.display = 'none';   // the round summary steps aside while the concept cards play: one panel at a time
       bridge.card.show(d);
     }
     function closeCard() {
