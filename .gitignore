@@ -8,3 +8,6 @@ node_modules/
 
 # reference photos of the real office (not loaded by the game; the repo is public)
 Cb 4th/
+kenney/
+perf/demo-polish/**/*.png
+perf/demo-polish/*.png

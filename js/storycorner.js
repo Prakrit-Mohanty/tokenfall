@@ -88,6 +88,8 @@
         mesh(cyl(0.012, 0.012, h, 5), M.leaf, g, x, h / 2, z, { cast: false }); mesh(sph(0.055), bloom[(i + k) % 5], g, x, h + 0.02, z, { cast: false }); } });
       if (TF.sparkles) TF.sparkles(O.x, O.z, 0xffe6a0, 22, 3.4, 2.4);   // the corner twinkles, so it gets found
       TF.INTER.push({ x: O.x + 2.5, z: O.z + 2.7, r: 2, label: 'Sleepy pup', verb: 'Say hello', act: () => TF.talk('Sleepy pup', ['Zzz... zzz...', 'Mmm. Even asleep, I read every word you gave me. Every single token.', 'Short, clear asks keep the nap cosy. Long rambles make me restless. Zzz...']) });
+      // nothing in a group moves apart from it (the pup breathes as a whole, the wagons roll as wholes): one mesh per material in each (about 210 draws down to 50)
+      if (typeof mergeSiblings === 'function') mergeSiblings(g);
       S.group = g;
     }
 

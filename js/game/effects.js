@@ -43,6 +43,26 @@ function mergeStatic(root = scene) {   // the root is optional: a module that bu
   }
 }
 
+// a box with a picture on one face and plain paint on the other five (signs, boards, screens) is six draws, in the shadow pass too: three
+// draws a group. Its faces are regrouped by material, so it costs one draw per distinct material (two, for a sign). Meshes whose materials a
+// fader swaps by index (makeFader) are left alone; nothing else writes into a material array after boot.
+function collapseMaterialGroups(root = scene) {
+  let saved = 0;
+  root.traverse((o) => {
+    if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || !Array.isArray(o.material) || o.userData.fade) return;
+    const g0 = o.geometry, groups = g0.groups; if (groups.length < 2) return;
+    const D = []; const di = groups.map((gr) => { const m = o.material[gr.materialIndex]; let k = D.indexOf(m); if (k < 0) { k = D.length; D.push(m); } return k; });
+    if (D.length === groups.length) return;
+    const g = g0.clone(), src = g.index ? g.index.array : null, out = [];
+    for (let k = 0; k < D.length; k++) groups.forEach((gr, i) => { if (di[i] !== k) return; for (let j = gr.start; j < gr.start + gr.count; j++) out.push(src ? src[j] : j); });
+    g.setIndex(out); g.clearGroups();
+    let at = 0; for (let k = 0; k < D.length; k++) { let n = 0; groups.forEach((gr, i) => { if (di[i] === k) n += gr.count; }); g.addGroup(at, n, k); at += n; }
+    o.geometry = g; o.material = D.length === 1 ? D[0] : D; if (D.length === 1) g.clearGroups();
+    saved += groups.length - D.length;
+  });
+  return saved;
+}
+
 // low tier: tiny things (cups, pens, bolts) stop casting shadows; each one is a draw in the shadow pass. Run before mergeStatic so it sees single meshes.
 function trimCasters(root = scene) {
   if (!Q.smallCast) return;

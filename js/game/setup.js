@@ -20,8 +20,8 @@ if (MOBILE) { const gp = gl.getParameter.bind(gl); gl.getParameter = p => p === 
 const BENCH_MS = (() => { const t = performance.now(); let s = 0; for (let i = 0; i < 2e6; i++) s += Math.sqrt(i) * Math.sin(i); return performance.now() - t + s * 0; })();   // s * 0 keeps the loop from being optimised away
 const QUALITY = [
   { name: 'low', shadow: 1024, dofTaps: 12, aoTaps: 5, bloomWide: false, lamps: 4, smallCast: .35 },
-  { name: 'mid', shadow: 2048, dofTaps: 24, aoTaps: 8, bloomWide: true, lamps: 99, smallCast: 0 },
-  { name: 'high', shadow: 2048, dofTaps: 36, aoTaps: 10, bloomWide: true, lamps: 99, smallCast: 0 },
+  { name: 'mid', shadow: 2048, dofTaps: 24, aoTaps: 8, bloomWide: true, lamps: 99, smallCast: .1 },   // smallCast: below this radius (m) a thing casts no shadow (a 20 cm cup's shadow is a few blurred texels; each caster is a draw in the shadow pass)
+  { name: 'high', shadow: 2048, dofTaps: 36, aoTaps: 10, bloomWide: true, lamps: 99, smallCast: .1 },
 ];
 const cores = navigator.hardwareConcurrency || 4;
 let tier = MOBILE ? (cores >= 8 && GPU_MAX_TEX >= 8192 && BENCH_MS < 25 ? 1 : 0) : (cores >= 4 && GPU_MAX_TEX >= 8192 && BENCH_MS < 30 ? 2 : 1);

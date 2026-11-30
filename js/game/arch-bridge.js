@@ -110,6 +110,8 @@ function archBridge() {
   // ---- walking: the deck in thin slices of height for floorAt; the parapets are walls ----
   for (let z = zN; z < zS - 1e-6; z += .25) FLOORS.push([x0, z, x1, Math.min(zS, z + .25), archDeck(z + .125)]);
   for (const s of [-1, 1]) colBox(s > 0 ? x1 - .02 : -out - .05, zN, s > 0 ? out + .05 : x0 + .02, zS);
+  // nothing here moves: baked to one mesh per material (about fifty draws down to six); the deck and the lanterns cast no shadow, as before
+  for (const m of compact(g)) if (m.material === DECK || m.material.emissive && m.material.emissiveIntensity > 0 && !m.material.map) m.castShadow = false;
   return g;
 }
 

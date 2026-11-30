@@ -67,6 +67,7 @@ const CARRIAGE = (() => {
           if (!o.isMesh) return;
           const geo = o.geometry = o.geometry.clone(), n = geo.attributes.normal;
           if (n && n.normalized) { const f = new Float32Array(n.count * 3); for (let i = 0; i < n.count; i++) { f[i * 3] = n.getX(i) / 127; f[i * 3 + 1] = n.getY(i) / 127; f[i * 3 + 2] = n.getZ(i) / 127; } geo.setAttribute('normal', new THREE.BufferAttribute(f, 3)); }
+          if (!geo.attributes.uv) geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(geo.attributes.position.count * 2), 2));   // the untextured parts (brass, glass, trim) too: compact merges only what has UVs, and left out they cost a draw per coach
         });
         m.scale.setScalar(k); m.rotation.y = -Math.PI / 2; m.position.set(x - k * YC, rail + k * WHEEL, nearZ - k * 1.24);
         g.add(m);

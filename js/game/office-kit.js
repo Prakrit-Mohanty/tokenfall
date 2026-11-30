@@ -52,6 +52,39 @@ function compact(g) {
   return keep;
 }
 
+// for a figure with moving parts (a robot, a toy train): within each group, the plain meshes that hang directly off it and share a material
+// become one mesh, in that group's own space, so they still move with it. Meshes that move, swap material or blink by themselves go in
+// `keep`; transparent ones and anything with children of its own are left as they are. Returns how many meshes were folded away.
+function mergeSiblings(root, keep = new Set()) {
+  const parents = []; root.traverse((o) => { if (o.children.length) parents.push(o); });
+  let saved = 0;
+  for (const P of parents) {
+    const groups = new Map();
+    for (const o of P.children) {
+      if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || o.children.length || keep.has(o) || Array.isArray(o.material) || o.material.transparent || !o.visible || o.userData.click || o.userData.dyn) continue;
+      const k = o.material.uuid + (o.castShadow ? 'c' : '') + (o.receiveShadow ? 'r' : '') + o.renderOrder;
+      if (!groups.has(k)) groups.set(k, []); groups.get(k).push(o);
+    }
+    for (const list of groups.values()) {
+      if (list.length < 2) continue;
+      const parts = list.map((o) => { o.updateMatrix(); const q = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(); q.applyMatrix4(o.matrix); return q; });
+      let n = 0; for (const q of parts) n += q.attributes.position.count;
+      const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uv = new Float32Array(n * 2); let k = 0;
+      for (const q of parts) {
+        const c = q.attributes.position.count; pos.set(q.attributes.position.array, k * 3);
+        if (q.attributes.normal) nor.set(q.attributes.normal.array, k * 3);
+        if (q.attributes.uv) uv.set(q.attributes.uv.array, k * 2);
+        k += c;
+      }
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.computeBoundingSphere();
+      const m = new THREE.Mesh(geo, list[0].material); m.castShadow = list[0].castShadow; m.receiveShadow = list[0].receiveShadow; m.renderOrder = list[0].renderOrder;
+      for (const o of list) P.remove(o);
+      P.add(m); saved += list.length - 1;
+    }
+  }
+  return saved;
+}
+
 function officeMaterials() {
   const TAU = Math.PI * 2;
   const T = {};

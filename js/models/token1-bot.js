@@ -187,5 +187,8 @@ function token1Bot(x, z) {
     spark.visible = glitching;
     if (glitching) { const k = (glitchEnd - t) / .35; spark.position.set(-.2 + Math.sin(t * 40) * .03, HY + .42 + (1 - k) * .1, .1); spark.scale.setScalar(.12 + k * .16); spark.material.rotation = t * 6; }
   });
+  // the parts that hang together become one mesh per material in each group (74 draws down to about forty): the eyes, their shines, the meter
+  // lights, the flame and the bulb are left alone, they blink, scale and change colour by themselves
+  if (typeof mergeSiblings === 'function') mergeSiblings(g, new Set([...eyes.flatMap(({ e, hi }) => [e, hi]), ...leds, flame, tip, jetGlow]));
   return { g, body, head, arms, tip };
 }

@@ -145,7 +145,7 @@ Promise.all([fontsReady, sheetReady]).then(() => {
   }
   LOBBY.build(); buildAreas();
   groundContacts(scene, (x, z) => Math.abs(x) < 70 && Math.abs(z) < 70);   // contact shadows under everything that stands on a floor (grounding.js); the lobby has its own
-  trimCasters(); mergeStatic(); buildDust(); buildLife();
+  trimCasters(); mergeStatic(); collapseMaterialGroups(); buildDust(); buildLife();
   applyTextureRefines(); softenTextures();
   // the world is built behind the launcher; the hero and the NPCs wait for the player's pick (the picker saves it, see launcher/char-select-screen.js)
   return window.TokenFallStart || Promise.resolve();

@@ -118,6 +118,16 @@ function stationLocoLook(mat) {
   return stGloss(mat, 1, p.lift || 0, p.rough || 0);
 }
 
+// the coaches' insides, by the names the carriage's materials and groups carry (tools/carriage-export.py): collected again until both the first
+// coach and the merged rake have loaded (carriage.js fills them in when their model arrives)
+const STATION_LOD_FAR = 30;
+const STATION_INSIDE = /^(partition|bodyArt_|bodyPagesPaper|bodyWand|bodySuitcaseLeather|bodySconceShade|bodyGreenLatch|bodySteelCaps|bodyIronPipe|bodySeatDot|bodyCurtain|bodyFloorGrey|roofCeilingCream|roofLampGlow)/;
+const STATION_INSIDE_MAT = /^(Art_|PagesPaper|Wand|SuitcaseLeather|SconceShade|GreenLatch|SteelCaps|IronPipe|SeatDot|Curtain|FloorGrey|CeilingCream|LampGlow|DoorPaleBlue)/;
+function stationInterior(train, out) {
+  out.length = 0;
+  train.traverse((o) => { if (o.isMesh && (STATION_INSIDE.test(o.name) || STATION_INSIDE.test(o.parent && o.parent.name || '') || !o.name && STATION_INSIDE_MAT.test(o.material.name || ''))) out.push(o); });
+}
+
 function stationBuild() {
   const { z: Z, rail: RAIL, plat: [px0, pz0, px1, pz1], top: TOP } = STATION, zc = (pz0 + pz1) / 2;
   const stone = stOnce('stone', () => stoneRoundMaterial({ c: [0, 0], n: 0 }));
@@ -394,12 +404,18 @@ function stationBuild() {
   const CH = { x: locoAt + (1785 + 1990) * locoK, y: RAIL + 885 * locoK - .2 }, CY = { x: CH.x - 1.5, y: .8 };   // the chimney's top and the cylinders, in the train's frame (the model's own units: tools/train-pack.mjs)
   const light = new THREE.Color(), sunPart = new THREE.Color();
   let idle = 0, hiss = 3, beat = 0, gap = .42;
+  const interior = []; let interiorT = 0, interiorFar = null;
   life.push((t, dt) => {
     if (zone !== 'lobby' && !S.phase) return;
     { const dl = window.daylight && window.daylight.state.p, u = Math.min(1, Math.max(0, ((dl ? dl.eLamp : 0) - .45) / .85)); ST_LAMPS.k.value = 1.1 * u * u * (3 - 2 * u); }   // the lamps' light on the train: none by day, full by night
     light.copy(hemi.color).multiplyScalar(hemi.intensity * .75).add(sunPart.copy(sun.color).multiplyScalar(sun.intensity * .55)).multiplyScalar(1 / .9);
     steam.material.color.copy(light);   // white by day, a moonlit grey-blue at night
     const tx = train.position.x, e = t - S.t0, rnd2 = Math.random;
+    // the coaches' insides (pictures, books, lamps, latches, compartment partitions) are only worth drawing from close by: from the plaza
+    // they are a few pixels behind glass, and some thirty draws. Seen from further than LOD_FAR they are hidden.
+    { const cx = camera.position.x, cz = camera.position.z, dx = Math.max(0, tx - 46 - cx, cx - tx - 22), far = Math.hypot(dx, cz - STATION.z) > STATION_LOD_FAR;
+      if ((interiorT -= dt) <= 0) { interiorT = interior.length ? 9 : 1.5; stationInterior(train, interior); interiorFar = null; }   // (re-applied below: the models may have just arrived)
+      if (far !== interiorFar) { interiorFar = far; for (const o of interior) o.visible = !far; } }
     if (!REDUCED_MOTION) {
       if (S.phase < 2) {   // waiting at the platform: a soft plume, and every so often the cylinders hiss
         if ((idle -= dt) <= 0) { idle = .18 + rnd2() * .16; steam.emit(tx + CH.x + (rnd2() - .5) * .1, CH.y, STATION.z + (rnd2() - .5) * .1, .12 + rnd2() * .14, .55 + rnd2() * .3, (rnd2() - .5) * .15, 3.6 + rnd2(), .75 + rnd2() * .5, 0); }
@@ -417,6 +433,7 @@ function stationBuild() {
 function vStation() {
   const s0 = seed, d0 = decorSeed;
   stationBuild();
+  if (typeof farCountry === 'function') farCountry();   // the countryside beyond the line (far-country.js): its own random numbers
   seed = s0; decorSeed = d0;
   for (let i = 0; i < 15; i++) rnd();             // HQ used fifteen of the layout's random draws and thirty-six of the decor's: use up the same,
   for (let i = 0; i < 36; i++) decorRandom();     // so everything after it in the lobby is built exactly as it was
