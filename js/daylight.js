@@ -96,13 +96,14 @@
   const clock = (hour) => { const m = Math.round((((hour % 24) + 24) % 24) * 60) % 1440, h = Math.floor(m / 60), mm = m % 60; return ((h + 11) % 12 + 1) + ':' + String(mm).padStart(2, '0') + ' ' + (h < 12 ? 'AM' : 'PM'); };
 
   // ---------------------------------------------------------------- the world (browser only)
-  const INDOOR = { lab: 1, abz: 1, kitchen: 1 };   // roofed places: their light comes from lamps; the sky only tints it
+  const INDOOR = { lab: 1, lab4: 1, abz: 1, kitchen: 1 };   // roofed places: their light comes from lamps; the sky only tints it
   const SPOT = { x: 20.9, z: -8.65 };              // the console, in front of the Token Brew wall just east of the robot barista's counter
 
   function install(TF) {
     const { THREE, scene, sun, hemi, MAT, post, skyU, SUN_DIR } = TF;
     const S = { hour: 15, bright: 0, warm: 0, sketch: 0.7, auto: false, open: false, zone: 'lobby', base: null, orb: null, face: null, drawn: '', acc: 0 };
     try { Object.assign(S, JSON.parse(localStorage.getItem('tokenfall.daylight') || '{}')); } catch (e) { /* private window: the default day */ }
+    { const h = parseFloat(new URLSearchParams(location.search).get('hour')); if (h >= 0 && h < 24) { S.hour = h; S.auto = false; } }   // ?hour=21 starts at that hour, held
     S.open = false;
     const save = () => { try { localStorage.setItem('tokenfall.daylight', JSON.stringify({ hour: S.hour, bright: S.bright, warm: S.warm, sketch: S.sketch, auto: S.auto })); } catch (e) { /* not saved */ } };
     // glare: strong emitters were set far too hot, so they are eased (SOFT), and the solid-colour ones (strips, lamps, lanterns) follow the day: dim by day, bright at night. The named
@@ -127,7 +128,7 @@
     const record = () => { S.base = { sun: sun.intensity, hemi: hemi.intensity, hemiColor: hemi.color.clone(), fog: scene.fog.color.clone(), near: scene.fog.near, far: scene.fog.far }; };
     // a game is open when it has put its '<name>-on' class on #ui, or in the bridge (a game you walk through); the interface hides its lobby furniture then (storybook.css, #ui[data-play])
     const uiEl = () => document.getElementById('ui');
-    const inPlay = (z) => { const u = uiEl(); const on = z === 'bridge' || (!!u && /-on\b/.test(u.className)); if (u) u.dataset.play = on ? '1' : ''; return on; };
+    const inPlay = (z) => { const u = uiEl(); const on = z === 'bridge' || (!!u && /-on\b/.test(u.className)); if (u) { u.dataset.play = on ? '1' : ''; u.dataset.walk = z === 'bridge' ? '1' : ''; } return on; };   // walk: a game you walk through keeps the key strip (storybook.css)
     // A look is everything the scene is shown with: the mood's parameters plus the "e..." values that depend on where the player is (roofed or open). It holds only numbers,
     // [numbers] and '#hex' strings, so blend() can ease between any two looks: moods, zones, a game opening.
     const hexOf = (c) => '#' + c.getHexString();
@@ -142,7 +143,7 @@
         eSun: inside ? b.sun * p.indoor : p.sunI, eHemi: inside ? b.hemi * p.indoor : p.hemiI,
         eHemiCol: inside ? hexOf(tint.copy(b.hemiColor).lerp(tint2.set(p.hemiSky), 0.3)) : p.hemiSky,
         eFog: z === 'kitchen' ? hexOf(tint.copy(b.fog).multiplyScalar(Math.min(1, p.indoor))) : p.fog,
-        eNear: inside ? b.near : p.fogNear, eFar: inside ? b.far : p.fogFar,
+        eNear: inside ? b.near : z === 'airport' ? Math.max(p.fogNear, 55) : p.fogNear, eFar: inside ? b.far : z === 'airport' ? Math.max(p.fogFar, 210) : p.fogFar,   // the airport looks out over a wide apron
         eExp,
         // bloomKnee is in on-screen brightness: divided by the exposure (without the player's brightness slider) it becomes the scene-value knee the bright pass uses
         eKnee: p.bloomKnee.map((v) => v * (1 + 0.3 * S.bright) / eExp),
@@ -273,14 +274,14 @@
     // ---- the panel ----
     const ui = document.createElement('div'); ui.style.cssText = 'position:fixed;inset:0;z-index:7;display:none;pointer-events:none;';
     ui.innerHTML = `<style>
-      .dl-box{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(430px,calc(100vw - 32px));padding:14px 18px 12px;pointer-events:auto;font-size:15px;color:var(--ink)}
+      .dl-box{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(430px,calc(100vw - 32px));padding:14px 18px 12px;pointer-events:auto;font-size: 16px;color:var(--ink)}
       .dl-box h3{margin:0;font-weight:600;font-size:17px;color:var(--gold);letter-spacing:.04em;display:flex;justify-content:space-between;align-items:center}
       .dl-box button{font:inherit;color:var(--ink);background:rgba(60,42,34,.9);border:1px solid var(--gold);padding:5px 8px;cursor:pointer}
       .dl-box button:hover,.dl-box button.on{background:var(--gold);color:#2a1c14}
       .dl-clock{margin:8px 0 10px;display:flex;align-items:baseline;gap:12px}.dl-clock b{font-size:34px;font-weight:600}.dl-clock i{font-style:normal;opacity:.8}
       .dl-pre{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin-bottom:10px}.dl-pre button{padding:7px 2px;line-height:1.25}.dl-pre span{display:block;font-size:20px}
       .dl-box label{display:grid;grid-template-columns:96px 1fr;gap:10px;align-items:center;margin:6px 0}.dl-box input[type=range]{width:100%;accent-color:var(--gold)}
-      .dl-box .chk{display:flex;gap:8px;align-items:center;margin-top:8px}.dl-box small{display:block;margin-top:8px;opacity:.65;font-size:12px}
+      .dl-box .chk{display:flex;gap:8px;align-items:center;margin-top:8px}.dl-box small{display:block;margin-top:8px;opacity:.65;font-size: 16px}
     </style>
     <div class="panel dl-box"><h3>Daylight Console <button data-x>✕</button></h3>
       <div class="dl-clock"><b data-t></b><i data-n></i></div>
@@ -300,7 +301,7 @@
     }
     function set(o, ms = 0) { const was = nameOf(S.hour); Object.assign(S, o); apply(ms); sync(); save(); if (o.hour != null && nameOf(S.hour) !== was && TF.ambience) TF.ambience.chime(); }
     function open() {
-      if (S.open || TF.talking || TF.traveling || TF.locked || TF.cameraHeld || TF.zone !== 'lobby') return false;
+      if (S.open || TF.talking || TF.traveling || TF.locked || TF.cameraHeld) return false;   // from the console in the lobby, or the sun button anywhere
       S.open = true; TF.lockPlayer(true); ui.style.display = 'block'; sync();
       TF.tween(ui, { opacity: [0, 1], translateY: [10, 0] }, 200, { ease: 'out(3)' });   // the console rises in, eased (and replaces a close still fading out)
       return true;
@@ -329,7 +330,15 @@
     });
     TF.on('boot', () => { hookKeys(); softDust(); build(); buildAir(); buildPools(); collectEmitters(); record(); apply(); });
     TF.on('enter', (prevZone, z) => { S.zone = z; record(); apply(S.live ? 900 : 0); });   // the first zone set while the world is still loading just lands
-    TF.on('boot', () => { const u = uiEl(); if (u && window.MutationObserver) new MutationObserver(() => apply(600)).observe(u, { attributes: true, attributeFilter: ['class'] }); });
+    TF.on('boot', () => { const u = uiEl(); if (u && window.MutationObserver) new MutationObserver(() => { if (S.open && inPlay(S.zone)) close(); apply(600); }).observe(u, { attributes: true, attributeFilter: ['class'] }); });
+    // a sun button at the top right, always there: opens the console from any zone
+    // (left of the party panel, which takes the top-right corner)
+    const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'panel dl-btn'; btn.setAttribute('aria-label', 'Time of day');
+    btn.style.cssText = 'position:absolute;top:18px;right:222px;z-index:5;pointer-events:auto;cursor:pointer;font:600 15px var(--font-secondary,inherit);color:var(--ink,#f3ead6);padding:8px 14px;display:flex;gap:8px;align-items:center';
+    const label = () => { btn.innerHTML = `<span style="font-size:20px">${(MOODS.find((m) => m[0] === nameOf(S.hour).toLowerCase()) || MOODS[1])[3]}</span>${clock(S.hour)}`; };
+    label(); setInterval(label, 1000);
+    btn.addEventListener('click', () => { S.open ? close() : open(); btn.blur(); });
+    document.getElementById('ui').appendChild(btn);
     TF.daylight = { state: S, apply, set, open, close };
     if (typeof window !== 'undefined') window.daylight = TF.daylight;
     return TF.daylight;

@@ -1,13 +1,25 @@
-// The four glitches as glossy toy models (the same vinyl look as the characters and TOKEN-1's body), and their still icons for the
-// "glitch logged" card and the Glitch Log. Browser only: window.ArenaModels (needs three.js, token1-body.js and model-snapshot.js).
+// The four glitches as glossy toy models (the same vinyl look as the characters), and their still icons for the
+// "glitch logged" card and the Glitch Log. Browser only: window.ArenaModels (needs three.js and model-snapshot.js).
 (function () {
   const ICON_BOX = { w: 30, h: 22 };
+  const TOY = { roughness: .42, clearcoat: .7, clearcoatRoughness: .25 };
+  const BEVEL = .7;
+
+  // a box with rounded edges: a rounded rectangle, extruded with a bevel of corner radius r
+  const roundedBox = (THREE, w, h, d, r) => {
+    const s = new THREE.Shape(), x = -w / 2 + r, y = -h / 2 + r, iw = w - 2 * r, ih = h - 2 * r;
+    s.moveTo(x, y - r); s.lineTo(x + iw, y - r); s.quadraticCurveTo(x + iw + r, y - r, x + iw + r, y); s.lineTo(x + iw + r, y + ih); s.quadraticCurveTo(x + iw + r, y + ih + r, x + iw, y + ih + r);
+    s.lineTo(x, y + ih + r); s.quadraticCurveTo(x - r, y + ih + r, x - r, y + ih); s.lineTo(x - r, y); s.quadraticCurveTo(x - r, y - r, x, y - r);
+    const g = new THREE.ExtrudeGeometry(s, { depth: Math.max(.01, d - 2 * r * BEVEL), bevelEnabled: true, bevelSize: r * BEVEL, bevelThickness: r * BEVEL, bevelSegments: 5, curveSegments: 10 });
+    g.center();
+    return g;
+  };
 
   const kit = (THREE) => {
-    const B = window.Token1Body, toy = (color, o = {}) => new THREE.MeshPhysicalMaterial({ ...B.TOY, color, metalness: 0, ...o });
+    const toy = (color, o = {}) => new THREE.MeshPhysicalMaterial({ ...TOY, color, metalness: 0, ...o });
     const mesh = (geo, mat, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; return m; };
     const sph = (r, mat, x, y, z, sx = 1, sy = 1, sz = 1) => { const m = mesh(new THREE.SphereGeometry(r, 32, 24), mat, x, y, z); m.scale.set(sx, sy, sz); return m; };
-    const rounded = (w, h, d, r, mat) => mesh(B.rounded(THREE, [w, h, d], r), mat);
+    const rounded = (w, h, d, r, mat) => mesh(roundedBox(THREE, w, h, d, r), mat);
     const eye = (x, y, z, s = 1) => {
       const g = new THREE.Group(); g.position.set(x, y, z);
       g.add(sph(.075 * s, toy(0x241a30, { roughness: .15, clearcoat: 1 }), 0, 0, 0, 1, 1.35, .6));

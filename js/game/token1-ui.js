@@ -11,20 +11,19 @@
 
   const FACE = [['#ff6a5a', false], ['#ff6a5a', false], ['#ffd27a', true], ['#ffd27a', true], ['#7ff0c0', true]];
 
-  const PORTRAIT = { size: 128, from: [.45, 1.62, 2.4], at: [0, 1.45, 0] };
-  const portraits = {};
-  let portraitWarned = false;
+  const PORTRAIT = { size: 128, from: [.5, 1.95, 2.7], at: [0, 1.72, 0] };
+  let portrait = null, portraitWarned = false;
 
-  // his 3D head (token1-body.js) with the stage's eye colour, rendered once per colour; the pixel face stands in if WebGL is unavailable
+  // his 3D head (js/models/token1-bot.js), rendered once from a copy taken out of the world; the pixel face stands in if WebGL is unavailable.
+  // The copy shares the lobby TOKEN-1's materials, so the snapshot keeps it.
   const face = (px, stage) => {
-    const [eye] = FACE[stage] || FACE[0];
     try {
-      if (!portraits[eye]) {
-        const THREE = window.THREE, g = new THREE.Group(), parts = window.Token1Body.build(THREE);
-        parts.eyes.color.set(eye); parts.eyes.emissive.set(eye); g.add(parts.body);
-        portraits[eye] = window.ModelSnapshot.take(THREE, g, { w: PORTRAIT.size, h: PORTRAIT.size, from: PORTRAIT.from, at: PORTRAIT.at });
+      if (!portrait) {
+        const parts = token1Bot(0, 0); parts.g.parent.remove(parts.g);
+        portrait = window.ModelSnapshot.take(window.THREE, parts.g, { w: PORTRAIT.size, h: PORTRAIT.size, from: PORTRAIT.from, at: PORTRAIT.at, keep: true });
+        parts.g.visible = false;
       }
-      const c = window.ModelSnapshot.copy(portraits[eye], px, px); c.style.imageRendering = 'auto';
+      const c = window.ModelSnapshot.copy(portrait, px, px); c.style.imageRendering = 'auto';
       return c;
     } catch (err) {
       if (!portraitWarned) console.warn('TOKEN-1 portrait: 3D picture unavailable, using the pixel face', err);
@@ -50,9 +49,10 @@
     hud.className = 't1-hud panel'; hud.tabIndex = 0; hud.setAttribute('role', 'button');
     root.append(layer, hud, bub); document.getElementById('ui').appendChild(root);
 
-    let onIcon = () => {}, card = null, cardClose = null, toastEl = null, toastDone = null, toastT = 0, bubT = 0;
-    hud.addEventListener('click', () => onIcon());
-    hud.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); onIcon(); } });
+    let onIcon = () => {}, card = null, cardClose = null, toastEl = null, toastT = 0, bubT = 0;
+    // a click lets go of focus straight away, and only Enter works it from the keyboard: Space is always the jump, never 'send TOKEN-1 away'
+    hud.addEventListener('click', () => { onIcon(); hud.blur(); });
+    hud.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); onIcon(); } });
 
     const setHud = ({ accuracy, stage, stageName, away }) => {
       hud.className = `t1-hud panel s${stage}${away ? ' t1-away' : ''}`;
@@ -73,9 +73,11 @@
       const hit = cardActions.find((a) => a.key === e.key);
       if (hit) closeCard(hit.act);
     };
+    // a card without buttons also closes on a left click anywhere (any key closes it too); one with buttons waits for a choice (Esc or Enter)
+    const onCardClick = (e) => { if (e.button !== 0 || cardActions) return; e.preventDefault(); e.stopPropagation(); closeCard(); };
     const closeCard = (then) => {
       if (!card) return;
-      removeEventListener('keydown', onCardKey, true);
+      removeEventListener('keydown', onCardKey, true); removeEventListener('mousedown', onCardClick, true);
       const el = card, done = cardClose; card = null; cardClose = null; cardActions = null;
       animate(el, { opacity: 0, duration: 160, ease: 'inQuad', onComplete: () => el.remove() });
       if (typeof then === 'function') then();
@@ -86,12 +88,11 @@
       card = document.createElement('div'); card.className = 't1-card panel'; card.setAttribute('role', 'dialog'); card.setAttribute('aria-label', title);
       const foot = actions
         ? `<div class="t1-btns">${actions.map((a, i) => `<button type="button" class="t1-btn${a.primary ? ' t1-primary' : ''}" data-i="${i}">${a.label} <kbd>${a.key === 'Enter' ? '⏎' : 'Esc'}</kbd></button>`).join('')}</div>`
-        : '<div class="t1-foot">press any key ▸</div>';
+        : '<div class="t1-foot">press any key or click ▸</div>';
       card.innerHTML = `${kicker ? `<div class="t1-kicker">${kicker}</div>` : ''}<h2>${title}</h2><div class="t1-line"></div><div class="t1-body">${html}</div>${foot}`;
       cardActions = actions || null; cardClose = onClose || null;
       if (actions) card.querySelectorAll('.t1-btn').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); closeCard(actions[+b.dataset.i].act); }));
-      else card.addEventListener('click', () => closeCard());
-      root.appendChild(card); addEventListener('keydown', onCardKey, true);
+      root.appendChild(card); addEventListener('keydown', onCardKey, true); addEventListener('mousedown', onCardClick, true);
       const primary = card.querySelector('.t1-primary'); if (primary) primary.focus({ preventScroll: true });
       animate(card, { opacity: [0, 1], scale: [.96, 1], duration: 260, ease: 'outQuad' });
     };
@@ -102,17 +103,15 @@
     const showHud = (on) => { hud.style.display = on ? '' : 'none'; };
 
     const closeToast = (fast) => {
-      const el = toastEl, done = toastDone;
+      const el = toastEl;
       if (!el) return;
 
-      toastEl = null; toastDone = null; clearTimeout(toastT);
+      toastEl = null; clearTimeout(toastT);
       if (fast) el.remove(); else animate(el, { opacity: 0, duration: 200, onComplete: () => el.remove() });
-      if (done) done();
     };
-    // onGone runs once the toast goes (timed out, closed with its button, or replaced)
-    const toast = (title, html, ms = 5200, onGone = null) => {
+    const toast = (title, html, ms = 5200) => {
       closeToast(true);
-      const el = toastEl = document.createElement('div'); el.className = 't1-toast panel'; el.setAttribute('role', 'status'); toastDone = onGone;
+      const el = toastEl = document.createElement('div'); el.className = 't1-toast panel'; el.setAttribute('role', 'status');
       el.innerHTML = `<button type="button" class="t1-x" aria-label="Close">✕</button><h2>${title}</h2><div class="t1-line"></div>${html}`; root.appendChild(el);
       el.querySelector('.t1-x').addEventListener('click', (e) => { e.stopPropagation(); closeToast(); });
       animate(el, { opacity: [0, 1], translateY: [-8, 0], duration: 260, ease: 'outQuad' });

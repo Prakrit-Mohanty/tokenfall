@@ -4,6 +4,8 @@
 // Uses Token1Meter, Token1Follow, Token1Lines, Token1UI, the 'game' events (game-events.js) and its body (village-ai.js).
 (function () {
   const STORE = { meter: 'tf.token1.meter', joined: 'tf.token1.joined', away: 'tf.token1.away' };
+  const HEAD = 2.25;
+  const LOBBY_SCALE = .8;
 
   const read = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
   const write = (k, v) => { try { localStorage.setItem(k, v); } catch (err) { console.warn('TOKEN-1 could not save', k, err); } };
@@ -28,13 +30,15 @@
     const slot = () => F.slotFor(TF.hero, heroFacing);
     const inter = { x: 0, z: 0, r: 0, label: 'TOKEN-1', verb: 'Talk', act: () => (joined ? guide() : startIntro()) };
     const stage = () => M.stage(meter);
+    // what other games may ask of TOKEN-1: is it with the player, how sure is it, and a toast to say a hint in (shown over a minigame, takes no keys)
+    TF.token1 = { get joined() { return joined; }, get accuracy() { return meter.accuracy; }, get unsure() { return M.isUnsure(meter.accuracy); }, misleads: (roll) => joined && M.hintMisleads(meter.accuracy, roll), say: (title, html, ms) => ui.toast(title, html, ms) };
     const stageLine = () => `${M.STAGES[stage()].line} ${tag(stage())}`;
 
     const screenAt = (x, y, z) => {
       const p = v3.set(x, y, z).project(TF.camera), r = TF.renderer.domElement.getBoundingClientRect();
       return { x: r.left + (p.x + 1) / 2 * r.width, y: r.top + (1 - p.y) / 2 * r.height, ok: p.z < 1 && Math.abs(p.x) < 1.1 && Math.abs(p.y) < 1.1 };
     };
-    const headPoint = () => (bot ? screenAt(bot.x, window.Token1Body.HEAD * window.Token1Body.LOBBY_SCALE * size * shown, bot.z) : ui.iconPoint());
+    const headPoint = () => (bot ? screenAt(bot.x, HEAD * LOBBY_SCALE * size * shown, bot.z) : ui.iconPoint());
     const present = () => !(joined && away) && !inGame && !(joined && TF.locked) && !TF.traveling;
     const refreshHud = () => { ui.showHud(joined); ui.setHud({ accuracy: meter.accuracy, stage: stage(), stageName: M.STAGES[stage()].name, away }); };
     const speak = (html, ms) => { if (present()) ui.say(html, ms); };
@@ -104,13 +108,7 @@
       if (!joined) return;
 
       run = { game, before: meter.accuracy, right: 0, wrong: 0, stageUp: null };
-      const g = L.GAMES[game];
-      if (!g) return;
-      TF.holdTalk(() => ui.closeToast());
-      ui.toast(`TOKEN-1 explains: ${g.name}`, `<ol class="t1-howto">${g.howto.map((s) => `<li>${s}</li>`).join('')}</ol>
-        <p><i>My tip:</i> "${g.predict}" ${tag(stage())}</p>
-        <div class="t1-steps"><div class="t1-step">Right<br><b class="t1-good">+${M.METER.up}%</b></div><div class="t1-step">Wrong<br><b class="t1-bad">−${M.METER.down}%</b></div><div class="t1-step">TOKEN-1 now<br><b class="t1-gold">${meter.accuracy}%</b></div></div>
-        <div class="t1-foot">Space or ✕ to close</div>`, 9500, () => TF.holdTalk(null));
+      // no how-to card here: each minigame's own intro card (js/game/intro-screen.js) explains the rules
     };
 
     const onEnd = () => {
@@ -173,12 +171,13 @@
       const want = present() ? 1 : 0, wantSize = joined ? F.sizeFor(still) : 1;
       shown += (want - shown) * Math.min(1, dt * 8); size += (wantSize - size) * Math.min(1, dt * 6);
       const { g, body, arms, tip } = parts;
-      g.visible = shown > .02; g.position.set(bot.x, (1 - shown) * 3, bot.z); g.scale.setScalar(Math.max(.02, shown * size * window.Token1Body.LOBBY_SCALE)); g.rotation.y = bot.heading;
+      g.visible = shown > .02; g.position.set(bot.x, (1 - shown) * 3, bot.z); g.scale.setScalar(Math.max(.02, shown * size * LOBBY_SCALE)); g.rotation.y = bot.heading;
       body.position.y = .12 + Math.sin(t * 2.2) * .06;
       const waving = !bot.moving && (!joined || still >= F.FOLLOW.growAfter);
       arms[1].rotation.z = waving ? .6 + Math.sin(t * 8) * .5 : -.12; arms[0].rotation.z = waving ? -.1 : .12;
       tip.visible = Math.sin(t * 5) > -.3;
-      inter.x = bot.x; inter.z = bot.z; inter.r = want && !intro ? 1.7 : 0;
+      const crowded = INTER.some((it) => it !== inter && it.r > 0 && Math.hypot(hero.x - it.x, hero.y - it.z) < it.r);   // another interactable is in reach: it gets the prompt
+      inter.x = bot.x; inter.z = bot.z; inter.r = want && !intro && F.promptOn({ joined, still, crowded }) ? 2.2 : 0;   // 2.2: it parks about 1.7 away (its follow slot), so a smaller reach would rarely show the prompt
       const head = headPoint(); ui.mark(!joined && !intro && want); ui.placeSay(head); ui.placeMark(head);
     });
   };

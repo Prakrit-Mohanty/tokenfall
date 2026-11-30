@@ -53,67 +53,6 @@ function hq(cx, cz) {
   for (const s of [-1, 1]) { pot(cx + s * 4.4, front + .7, 1.1); pot(cx + s * 5.4, front + .6, .9); }
   return front;
 }
-// the real Calfus building: a glass-fronted block with white cladding down its side, and a taller grey tower
-// with the Calfus logo, a column of windows with little awnings, and vertical louvres on the far edge
-function calfusHQ(cx, cz) {
-  const panel = (base, joints) => refineTexture(canvasTex(32, 32, (g, W, H) => {
-    noiseFill(g, W, H, base, .05);
-    g.fillStyle = rgb(base, .82); for (const [x, y, w, h] of joints) g.fillRect(x, y, w, h);
-  }), 70, 70, (g, W, H) => {
-    noiseFill(g, W, H, base, .05, 1, decorRandom);
-    const k = W / 32; g.fillStyle = rgb(base, .82);
-    for (const [x, y, w, h] of joints) g.fillRect(Math.round(x * k), Math.round(y * k), w > 1 ? Math.round(w * k) : 1, h > 1 ? Math.round(h * k) : 1);
-    g.fillStyle = rgb(base, 1.06); for (const [x, y, w, h] of joints) if (w > 1) g.fillRect(0, Math.round(y * k) + 1, W, 1);
-  });
-  const curtainDraw = (k) => (g, W, H) => {
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-      const t = y / H, sheen = ((x + y) % Math.round(23 * k) < 3 * k) ? 26 : 0;
-      let c = [150 - t * 22 + sheen, 200 - t * 28 + sheen, 226 - t * 24 + sheen];   // soft sky-blue glass
-      if (x % Math.round(16 * k) === 0 || y === 0) c = palRGB(PAL.cream); else if (y >= Math.round(25 * k) && y <= Math.round(26.5 * k)) c = palRGB(PAL.periwinkle);
-      P(g, x, y, c);
-    }
-  };
-  const curtain = std(refineTexture(canvasTex(32, 32, curtainDraw(1), { nearest: true }), 70, 70, curtainDraw(70 / 32)), 2.2, { roughness: .4, metalness: 0 });
-  const white = std(panel(palRGB(PAL.cream), [[0, 0, 32, 1], [0, 16, 32, 1], [0, 0, 1, 32], [16, 0, 1, 32]]), 2.2);
-  const grey = std(panel(palRGB(PAL.lilac, .88), [[0, 0, 32, 1], [0, 16, 32, 1], [0, 0, 1, 32]]), 2.2);
-  // squashed in height so the whole front, logo included, fits in the game camera's narrow view
-  const F = cz, D = 7, bz = F - D / 2, HM = 4.9, HT = 6.2;
-  box(15, .3, D + 1.4, MAT.concrete, cx + .5, 0, bz + .4);
-  // glass block on the left, white cladding on its side
-  faceBox(8, HM, D, [white, white, MAT.roofFlat, white, curtain, white], cx - 2.5, .3, bz);
-  box(8.3, .4, D + .3, MAT.concrete, cx - 2.5, HM + .3, bz);
-  for (const [y, z] of [[1.8, bz - 1.2], [3.3, bz + 1.6], [2.5, bz + 2.4]]) box(.06, .9, .7, MAT.charcoal, cx - 6.53, y, z);   // the little angled side windows
-  // grey tower on the right, a little proud of the glass
-  faceBox(4.6, HT, D + .6, [grey, grey, MAT.roofFlat, grey, grey, grey], cx + 3.8, .3, bz);
-  box(2, 1.2, 2.4, grey, cx + 3, HT + .3, bz - 1.4);
-  for (let i = 0; i < 2; i++) {
-    box(1.3, 1.25, .08, curtain, cx + 4.9, 1.1 + i * 1.95, F + .34, { cast: false });
-    const aw = add(new THREE.Mesh(boxGeo(1.5, .08, .45, 0), MAT.metal)); aw.position.set(cx + 4.9, 2.42 + i * 1.95, F + .5); aw.rotation.x = .35;
-  }
-  const logo = canvasTex(160, 40, (g, W, H) => {
-    g.fillStyle = rgb(palRGB(PAL.lilac, .88)); g.fillRect(0, 0, W, H);
-    g.font = '700 30px "Helvetica Neue", Arial, sans-serif'; g.textBaseline = 'middle';
-    const tw = g.measureText('Calfus').width, x0 = (W - tw) / 2, cw = g.measureText('C').width;
-    g.fillStyle = '#ffffff'; g.fillText('Calfus', x0, H / 2 + 2);
-    g.fillStyle = '#3fc6b8'; g.beginPath(); g.arc(x0 + cw * .78, H / 2 - 7, 3.6, 0, 6.3); g.fill();
-  });
-  logo.magFilter = THREE.LinearFilter;
-  const logoM = new THREE.MeshStandardMaterial({ map: logo, emissive: 0xffffff, emissiveMap: logo, emissiveIntensity: .45, roughness: .6 });
-  const sign = new THREE.Mesh(new THREE.BoxGeometry(4.4, 1.1, .06), [grey, grey, grey, grey, logoM, grey]); sign.position.set(cx + 3.8, HT - .5, F + .34); add(sign);
-  // vertical louvres down the far edge
-  box(1.4, HT - 1, D - .4, MAT.charcoal, cx + 6.8, .3, bz - .3);
-  for (let x = cx + 6.15; x < cx + 7.5; x += .2) box(.05, HT - 1.2, .3, MAT.metal, x, .4, F - .45);
-  // entrance: lit glass doors under a canopy
-  box(3.6, .16, 1.2, MAT.concrete, cx - 2.5, 0, F + .6, { cast: false });   // the door step
-  for (const dx of [-5.3, .3]) flowerBox(cx + dx, .32, F + .3, 1.5);
-  box(2.8, 2.6, .1, MAT.glassLit, cx - 2.5, .3, F + .06, { cast: false });
-  box(4.6, .22, 2.2, MAT.concrete, cx - 2.5, 2.95, F + 1.1);
-  for (const s of [-1, 1]) { box(.14, 2.95, .14, MAT.metal, cx - 2.5 + s * 2.1, 0, F + 2.05); colCirc(cx - 2.5 + s * 2.1, F + 2.05, .15); }
-  ledSign(['Crescent Bay'], '#8ff0e4', cx - 2.5, 3.2, F + 2.22, 2.6, .4, 0, undefined, PLAIN);
-  pointLight('pune', 0xffd090, 1.3, 7, cx - 2.5, 2.6, F + 2);
-  colBox(cx - 6.8, F - D - .2, cx + 7.7, F + .45);
-  return F;
-}
 // the office tower across the street from Calfus: lit shops on the ground floor, a white band above them,
 // then floors of glass behind close-set silver fins that rise past the roof as a crown with blue lights
 function finTower(cx, cz) {
@@ -170,6 +109,45 @@ function car(x, z, ry, color, o = {}) {
   const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; scene.add(g);
   carBody(g, color);
   if (o.collide !== false) { colCirc(x - Math.sin(ry), z - Math.cos(ry), 1); colCirc(x + Math.sin(ry), z + Math.cos(ry), 1); }
+  return g;
+}
+// the modelled sports cars (assets/models/car-*.glb, from js/models/cars.js via tools/models-pack.mjs; the .js packs from tools/cars-pack.py): 'bmw' (BMW M3 GTR), 'jesko' (Koenigsegg Jesko), 'creta' (Hyundai Creta), 'm4' (BMW M4 widebody), 'cybertruck' (Tesla Cybertruck), 'scorpio' (Mahindra Scorpio-N), 'eeco' (Maruti Suzuki Eeco) or 'omni' (Maruti Omni), 4.4 m like car(),
+// facing +z. Each model is parsed once (GLTFLoader, async) and every copy shares its geometry and materials; the group is returned at once and fills in
+const SPORTS = {};
+function sportsCar(kind, x, z, ry, o = {}) {
+  const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; scene.add(g);
+  // the model is fetched (assets/models/car-<kind>.glb, or the embedded pack from file://) once the zone this copy stands in is entered (js/model-files.js)
+  const load = () => SPORTS[kind] || (SPORTS[kind] = ModelFiles.parse('car-' + kind, window.CAR_MODELS && window.CAR_MODELS[kind]).then((gl) => { gl.scene.traverse((m) => {
+      if (!m.isMesh) return;
+      m.castShadow = !m.material.transparent; m.receiveShadow = true;
+      // lit like the rest of the game: its textures are plain (linear) colour, not sRGB, and nothing is metal (with no environment map metalness only darkens)
+      const mat = m.material; if (mat.map) { mat.map.encoding = THREE.LinearEncoding; mat.map.needsUpdate = true; }
+      mat.metalness = 0; mat.roughness = Math.max(mat.roughness, .45); mat.needsUpdate = true;
+    }); return gl.scene; }, (e) => { console.warn('car model', kind, e); return new Promise(() => {}); }));
+  // the collider is the model's own footprint, measured once it has loaded (so a long truck or a wide body is solid right to its edges); o.onSize(len, wide) gets its size
+  ModelFiles.when(g).then(load).then((model) => {
+    const m = model.clone(true), b = new THREE.Box3().setFromObject(m), len = b.max.z - b.min.z, wide = b.max.x - b.min.x;   // measured in the model's own frame, before it is turned
+    if (o.paint != null) m.traverse((k) => { if (k.isMesh && ['paint', 'car_paint', 'primary'].includes(k.material.name)) { k.material = k.material.clone(); k.material.color.setHex(o.paint); } });   // a respray: this copy's own body paint (the packed supercars name theirs 'paint')
+    g.add(m);
+    if (o.onSize) o.onSize(len, wide);
+    if (o.collide !== false) { g.updateMatrixWorld(true); const w = new THREE.Box3().setFromObject(m); colBox(w.min.x + .05, w.min.z + .05, w.max.x - .05, w.max.z - .05); }
+  });
+  return g;
+}
+// the modelled motorbikes (js/models/bikes.js, tools/bikes-pack.py): 'avenger' (Bajaj Avenger), 'gsxr' (Suzuki GSX-R 750), 'evel' (Evel Knievel on his Triumph),
+// front at +z; o.lean tips it onto its side stand. Parsed once each with GLTFLoader, lit like the rest of the game
+const BIKE_MODEL = {};
+function bikeModel(kind, x, z, ry, o = {}) {
+  const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.set(0, ry, o.lean || 0); scene.add(g);
+  if (ModelFiles.embedded && !(window.BIKE_MODELS && window.BIKE_MODELS[kind])) return g;
+  // fetched (assets/models/bike-<kind>.glb, or the embedded pack from file://) once the zone this copy stands in is entered (js/model-files.js)
+  const load = () => BIKE_MODEL[kind] || (BIKE_MODEL[kind] = ModelFiles.parse('bike-' + kind, window.BIKE_MODELS && window.BIKE_MODELS[kind]).then((gl) => {
+      gl.scene.traverse((m) => { if (!m.isMesh) return; m.castShadow = true; m.receiveShadow = true; const mt = m.material; if (mt.map) { mt.map.encoding = THREE.LinearEncoding; mt.map.needsUpdate = true; } mt.metalness = 0; mt.roughness = Math.max(mt.roughness, .4);
+        if (kind === 'evel') { mt.emissive = new THREE.Color(0xffffff); mt.emissiveMap = mt.map; mt.emissiveIntensity = .12; }   // his near-black leathers and bike: a touch of self-light so he is not a silhouette, but lit by the sun like the other bikes
+        mt.needsUpdate = true; });
+      return gl.scene;
+    }, (e) => { console.warn('bike model', kind, e); return new Promise(() => {}); }));
+  ModelFiles.when(g).then(load).then((m) => g.add(m.clone(true)));
   return g;
 }
 // parked motorbikes, leaning on their side stands: 'r15' (Yamaha R15M), 'vstrom' (Suzuki V-Strom SX),
@@ -262,11 +240,11 @@ function bike(x, z, ry, kind) {
   const sx = Math.sin(ry) * .55, sz = Math.cos(ry) * .55;
   colCirc(x + sx, z + sz, .45); colCirc(x - sx, z - sz, .45);
 }
+// the modelled street lamp, its arm reaching out along (dx, dz), scaled up a little to the old 4.2 m pole
 function streetLight(x, z, dx, dz) {
-  box(.12, 4.2, .12, MAT.metal, x, 0, z);
-  box(dx ? 1.4 : .08, .08, dz ? 1.4 : .08, MAT.metal, x + dx * .7, 4.1, z + dz * .7);
-  box(.5, .1, .5, MAT.warmGlow, x + dx * 1.3, 4, z + dz * 1.3, { cast: false });
-  colCirc(x, z, .15);
+  const s = 1.1; streetProp('lamp', x, 0, z, Math.atan2(dx, dz)).scale.setScalar(s);
+  const b = add(new THREE.Mesh(new THREE.SphereGeometry(.14, 16, 10), MAT.warmGlow), undefined, false); b.position.set(x + dx * .89 * s, 3.3 * s, z + dz * .89 * s);
+  colCirc(x, z, .2);
 }
 function modernHouse(cx, cz) {
   const W = 6.4, D = 5, front = cz + D / 2;

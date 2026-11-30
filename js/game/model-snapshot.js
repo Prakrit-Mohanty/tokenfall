@@ -13,7 +13,8 @@
     return renderer;
   };
 
-  // model: an Object3D; frame: { w, h, from: [x, y, z], at: [x, y, z], fov }. Returns a canvas the caller sizes and places.
+  // model: an Object3D; frame: { w, h, from: [x, y, z], at: [x, y, z], fov, keep }. Returns a canvas the caller sizes and places.
+  // The model is disposed afterwards unless keep is set (a model sharing materials with the world).
   const take = (THREE, model, frame = {}) => {
     const TF = window.TokenFall, w = frame.w || SIZE.w, h = frame.h || SIZE.h, r = shared(THREE);
     r.setSize(w, h, false); r.toneMappingExposure = TF.post.exposure.value * GRADE;
@@ -29,7 +30,8 @@
     r.render(scene, cam);
 
     const out = document.createElement('canvas'); out.width = w; out.height = h; out.getContext('2d').drawImage(r.domElement, 0, 0);
-    model.traverse((o) => { if (o.geometry) o.geometry.dispose(); [].concat(o.material || []).forEach((m) => m.dispose()); });
+    scene.remove(model);
+    if (!frame.keep) model.traverse((o) => { if (o.geometry) o.geometry.dispose(); [].concat(o.material || []).forEach((m) => m.dispose()); });
     return out;
   };
 

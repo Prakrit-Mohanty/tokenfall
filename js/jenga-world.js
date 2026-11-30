@@ -26,6 +26,7 @@
   if (isNode) module.exports = api;
   else root.JengaWorld = api;
 })(this, function (E, CW, BG) {
+  const REB = { fly: 0.9, stagger: 0.06 };   // the rebuild after a fall: seconds each block flies, and the delay per layer
   const UNIT = 0.26, TOP = 0.78, B = E.BLOCK;   // metres per block width; table-top height
   const STYLE = CW.STYLE;                        // the same colour and shape per answer slot as House Rules Carrom: amber triangle, green circle, cyan diamond, rose square
   const PULL_SECS = 0.5, JAM = 0.33;             // hold Space about 0.5 s; a wrong block slides out about a third of its length and jams
@@ -88,7 +89,7 @@
     const ZERO = new THREE.Matrix4().makeScale(0.0001, 0.0001, 0.0001), listeners = [], DIM_SUN = 0.62, DIM_HEMI = 0.72, MAX = 64, tmp = new THREE.Object3D(), size = blockSize();
     const S = {
       built: false, active: false, leaving: false, at: null, tower: null, q: null, sel: 0, slots: new Map(), free: [], held: null, layers: 16,
-      orbit: { az: 0, el: 0.34, dist: 7, lookY: 1.8, lift: 0, user: 0 }, azTarget: 0, easeT: 0, camDirty: false, keysDown: {}, drag: null, hold: false, p: 0,
+      orbit: { az: 0, el: 0.34, dist: 7, lookY: 1.8, lift: 0, user: 0 }, placeK: 0, azTarget: 0, easeT: 0, camDirty: false, keysDown: {}, drag: null, hold: false, p: 0,
       pull: null, sway: null, nudge: null, light: null, base: 0, play: 0, env: null, sparkles: null, t: 0, engr: new Map(), engrPool: [], tagsEl: null, tags: [], pulse: 0, out: new Set(), drop: null, col: null, collapsed: false, shake: null, puffs: [], ghost: null,
     };
     const world = { state: S, STYLE, UNIT, TOP };
@@ -115,8 +116,8 @@
       TF.box(T - 0.2, 0.12, T - 0.2, MAT.darkWood, x, H - 0.12, z, { cast: false });
       for (const sx of [-1, 1]) for (const sz of [-1, 1]) TF.box(LEG, H - 0.12, LEG, MAT.darkWood, x + sx * (T / 2 - 0.16), 0, z + sz * (T / 2 - 0.16));
       TF.signBoard('TOKEN TOWER', x, 0.52, z + T / 2 + 0.05, 1.1, 0.26, 0, { w: 256, h: 56, size: 22 });
-      for (const [dx, dz] of [[-1.55, 0.7], [1.5, -0.4]]) { const st = TF.add(new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.22, 0.46, 12), MAT.wood)); st.position.set(x + dx, 0.23, z + dz); }
-      for (const [dx, dz, ry, k] of [[-0.62, 0.5, 0.4, 0], [-0.48, 0.36, -0.2, 1], [0.7, 0.62, 1.3, 0]]) {   // a few spare blocks on the table, one leaning on another
+      for (const [dx, dz] of [[-1.55, 0.7], [1.5, -0.4]]) { const st = TF.add(new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.22, 0.46, 12), MAT.wood)); st.position.set(x + dx, 0.23, z + dz); TF.colCirc(x + dx, z + dz, 0.3); }
+      for (const [dx, dz, ry, k] of [[-0.5, 0.78, 0.15, 0], [-0.42, 0.74, -0.2, 1], [0.78, 0.45, 1.3, 0]]) {   // a few spare blocks on the table, one stacked on another; all clear of the tower (±0.39 m) and inside the table edge (±1.05 m)
         const m = new THREE.Mesh(geo, woodMat); m.position.set(x + dx, TOP + size.hgt * (k + 0.5), z + dz); m.rotation.y = ry; m.castShadow = true; m.receiveShadow = true; scene.add(m);
       }
       TF.colBox(x - T / 2 - 0.25, z - T / 2 - 0.25, x + T / 2 + 0.25, z + T / 2 + 0.25);
@@ -157,7 +158,15 @@
       });
     }
     const slotFor = (id) => { if (!S.slots.has(id)) S.slots.set(id, S.free.pop()); return S.slots.get(id); };
+    // after a fall, the next tower is not just swapped in: every block lifts off from where it lies, arcs back and settles into its place,
+    // bottom layers first. The fallen poses are read off the instances before the new tower takes the slots.
+    function startRebuild() {
+      const from = new Map(), m = new THREE.Matrix4();
+      for (let i = 0; i < MAX; i++) { S.inst.getMatrixAt(i, m); const p = new THREE.Vector3(), q = new THREE.Quaternion(), sc = new THREE.Vector3(); m.decompose(p, q, sc); if (sc.x > 0.01) from.set(i, { p, q }); }
+      S.rebuild = { from, t: 0 };
+    }
     world.setTower = (tower) => {
+      if (S.collapsed && S.inst && !(typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) startRebuild();
       S.tower = tower; S.layers = Math.max(16, tower.layers.length); S.collapsed = false; S.col = null;
       const live = new Set(E.blocks(tower).map((b) => b.id));
       for (const [id, i] of S.slots) if (!live.has(id)) { S.slots.delete(id); S.free.push(i); S.inst.setMatrixAt(i, ZERO); }
@@ -201,8 +210,17 @@
       for (const b of E.blocks(S.tower)) {
         const i = S.slots.get(b.id); if (i == null) continue;
         const hidden = S.held && S.held.id === b.id, tr = transformOf(b);
-        tmp.position.set(S.at[0] + tr.x, tr.y + TOP, S.at[1] + tr.z); tmp.rotation.order = 'XYZ'; tmp.rotation.set(0, tr.ry, 0); tmp.scale.setScalar(hidden ? 0.0001 : 1); tmp.updateMatrix(); S.inst.setMatrixAt(i, tmp.matrix);
-        const e = S.engr.get(b.id); if (e) { e.position.set(S.at[0] + tr.x, TOP + tr.y + size.hgt / 2 + 0.002, S.at[1] + tr.z); e.rotation.order = 'YXZ'; e.rotation.set(-Math.PI / 2, tr.ry, 0); }
+        tmp.position.set(S.at[0] + tr.x, tr.y + TOP, S.at[1] + tr.z); tmp.rotation.order = 'XYZ'; tmp.rotation.set(0, tr.ry, 0); tmp.scale.setScalar(hidden ? 0.0001 : 1);
+        let k = 1;
+        if (S.rebuild) {   // flying home: from the fallen pose (or from above, for a slot that had nothing in it) along an arc, one layer after another
+          k = Math.min(1, Math.max(0, (S.rebuild.t - b.layer * REB.stagger - unit(b.id) * 0.12) / REB.fly)); const e = k * k * (3 - 2 * k);
+          const f = S.rebuild.from.get(i) || { p: new THREE.Vector3(tmp.position.x, tmp.position.y + 1.2, tmp.position.z), q: tmp.quaternion.clone() };
+          tmp.quaternion.setFromEuler(tmp.rotation); const qt = tmp.quaternion.clone();
+          tmp.position.lerpVectors(f.p, tmp.position.clone(), e); tmp.position.y += Math.sin(Math.PI * e) * 0.35; tmp.quaternion.copy(f.q).slerp(qt, e);
+        }
+        tmp.updateMatrix(); S.inst.setMatrixAt(i, tmp.matrix);
+        const e = S.engr.get(b.id); if (e) { e.visible = k >= 1; }
+        if (e && k >= 1) { e.position.set(S.at[0] + tr.x, TOP + tr.y + size.hgt / 2 + 0.002, S.at[1] + tr.z); e.rotation.order = 'YXZ'; e.rotation.set(-Math.PI / 2, tr.ry, 0); }
       }
       S.inst.instanceMatrix.needsUpdate = true;
       overlays();
@@ -348,10 +366,48 @@
     // ---- camera: an orbit round the tower; A/D or a drag turns it, and each question turns it to a corner whose two faces the candidates leave by ----
     const vec = (a) => new THREE.Vector3(a[0], a[1], a[2]);
     function cameraPose() {
-      const f = frame(S.layers + (S.held ? 1 : 0), TF.camera.fov), o = S.orbit, ce = Math.cos(o.el);
-      const want = clearReach(S.at, o.az, f.dist * ce, TF.COL) / ce;   // the camera's distance if nothing stands in the way, or the nearest clear one
-      o.dist = S.distNow == null ? want : S.distNow; o.lookY = f.lookY; o.lift = f.lift; S.distWant = want;
-      return orbitPose(o, [S.at[0], f.lookY, S.at[1]]);
+      const f = frame(S.layers + (S.held ? 1 : 0), TF.camera.fov), o = S.orbit;
+      // placing: the camera rises and closes in so the tower's top, where the block goes, sits in the middle of the screen, clear of the question
+      // panel across the top; S.placeK eases 0 -> 1 while a pulled block is held over the tower, and back when it is set down
+      const k = S.placeK * S.placeK * (3 - 2 * S.placeK), topY = TOP + (S.layers + 1) * B.hgt * UNIT;
+      o.el = 0.34 + (0.78 - 0.34) * k; const ce = Math.cos(o.el);
+      let want = clearReach(S.at, o.az, f.dist * (1 - 0.3 * k) * ce, TF.COL) / ce;   // the camera's distance if nothing stands in the way, or the nearest clear one
+      const lookY = f.lookY + (topY - f.lookY) * k;
+      want = sightReach(lookY, topY, o.az, o.el, want);   // and in front of any roof, eave, wall or awning that would come between the camera and the tower
+      o.dist = S.distNow == null ? want : S.distNow; o.lookY = lookY; o.lift = f.lift * (1 - k); S.distWant = want;
+      return orbitPose(o, [S.at[0], lookY, S.at[1]]);
+    }
+    // ---- the sightline: clearReach only knows thin posts from the collider list, so a roof edge, a beam or an awning could sit between the camera
+    // and the tower (and fill the screen). Cast rays from the tower out toward the camera (at its look point and at its top) against the real
+    // geometry near it; if anything solid is hit, the camera comes in to just this side of it. The rays start a metre out, past the tower, the
+    // held block and the table, so the game's own pieces never count. Throttled (merged meshes are big), and the distance eases, so it glides.
+    const occRay = new THREE.Raycaster(), occO = new THREE.Vector3(), occD = new THREE.Vector3(), OCC_START = 1.0, OCC_MIN = 1.5;
+    function occluders() {   // solid meshes whose bounds come within 25 m of the tower: gathered once per visit
+      const out = [], c = new THREE.Vector3();
+      scene.traverseVisible((m) => {
+        if (!m.isMesh || m === S.heldMesh || m === S.inst) return;
+        const mt = Array.isArray(m.material) ? m.material[0] : m.material; if (!mt || mt.transparent || mt.visible === false) return;
+        if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere();
+        const bs = m.geometry.boundingSphere; c.copy(bs.center).applyMatrix4(m.matrixWorld);
+        const r = bs.radius * m.matrixWorld.getMaxScaleOnAxis();
+        if (Math.hypot(c.x - S.at[0], c.z - S.at[1]) - r < 25) out.push(m);
+      });
+      return out;
+    }
+    function sightReach(lookY, topY, az, el, reach) {
+      const key = [Math.round(az * 40), Math.round(el * 40), Math.round(reach * 10)].join();
+      if (S.occKey === key || (S.occAt != null && S.t - S.occAt < 0.2 && S.occVal != null)) return S.occKey === key ? S.occVal : Math.min(reach, S.occVal);
+      if (!S.occList) S.occList = occluders();
+      const ce = Math.cos(el); occD.set(Math.sin(az) * ce, Math.sin(el), Math.cos(az) * ce);
+      let best = reach;
+      for (const y of [lookY, topY]) {
+        occO.set(S.at[0], y, S.at[1]).addScaledVector(occD, OCC_START);
+        occRay.set(occO, occD); occRay.far = Math.max(0.01, reach - OCC_START);
+        const hit = occRay.intersectObjects(S.occList, false)[0];
+        if (hit) best = Math.min(best, OCC_START + hit.distance - 0.35);
+      }
+      S.occKey = key; S.occAt = S.t; S.occVal = Math.max(OCC_MIN, best);
+      return S.occVal;
     }
     function applyCamera(ms) { const p = cameraPose(); TF.cameraTo(vec(p.pos), vec(p.look), ms); S.camDirty = false; }
     world.orbitBy = (d) => { S.orbit.az = wrap(S.orbit.az + d); S.orbit.user += d; S.camDirty = true; };
@@ -360,7 +416,7 @@
     // ---- enter and leave: fade, lock and hide the hero, ease the camera; the follow camera and the hero come back exactly as they were ----
     world.enter = (cb) => {
       if (!S.built || S.active || S.leaving || TF.traveling || TF.talking || TF.locked || TF.zone !== 'lobby') return false;
-      S.active = true;
+      S.active = true; S.occList = null; S.occKey = null; S.occAt = null; S.occVal = null;
       TF.fade(() => {
         TF.lockPlayer(true); TF.hero.g.visible = false; world.light(true); if (S.sparkles) S.sparkles.visible = false;
         glyphs(true); puffs(true); S.orbit.az = S.azTarget; S.easeT = 0.85; applyCamera(800);
@@ -469,6 +525,7 @@
 
     // ---- the tick ----
     world.tick = (t, dt) => {
+      if (S.rebuild) { S.rebuild.t += dt; const done = S.rebuild.t > REB.fly + REB.stagger * (S.layers + 2) + 0.15; refresh(); if (done) { S.rebuild = null; refresh(); } }   // runs in the lobby too, after leaving
       if (!S.active) return;
       S.t += dt;
       if (S.sway) { S.sway.age += dt; if (S.sway.age > S.sway.decay * 5) S.sway = null; }
@@ -479,6 +536,7 @@
         const az = easeAngle(S.orbit.az, S.azTarget + S.orbit.user, 2.4 * dt); if (az !== S.orbit.az) { S.orbit.az = az; S.camDirty = true; }
       }
       if (S.easeT > 0) S.easeT -= dt;
+      { const want = S.held && S.held.free && !S.drop ? 1 : 0; if (S.placeK !== want) { S.placeK = want > S.placeK ? Math.min(1, S.placeK + dt / 0.7) : Math.max(0, S.placeK - dt / 0.7); S.camDirty = true; } }   // ease into and out of the placing view
       if (S.distWant != null) { const d = S.distWant - (S.distNow == null ? S.distWant : S.distNow); if (Math.abs(d) > 1e-3) { S.distNow = (S.distNow == null ? S.distWant : S.distNow) + Math.sign(d) * Math.min(Math.abs(d), 4 * dt); S.camDirty = true; } else S.distNow = S.distWant; }
       // holding Space slides the block out; letting go too soon slides it back
       if (S.q && S.sel && !S.held && !S.pull && S.hold) beginPull(S.sel);

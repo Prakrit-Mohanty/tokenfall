@@ -151,14 +151,14 @@
       const style = document.createElement('style');
       style.textContent = `
         .br { position: absolute; top: 43%; left: 50%; transform: translate(-50%, -50%); width: min(660px, calc(100vw - 32px)); max-height: calc(100vh - 190px); overflow-y: auto; padding: 16px 22px 14px; display: none; font-size: 17px; line-height: 1.4; background: rgba(40, 28, 24, .95); pointer-events: auto; }
-        .br h3 { margin: 0; font-family: 'Cinzel', serif; font-size: 16px; letter-spacing: .16em; color: var(--gold); font-weight: 700; }
+        .br h3 { margin: 0; font-family: var(--font-secondary); font-size: 16px; letter-spacing: .16em; color: var(--gold); font-weight: 700; }
         .br .sum { margin: 4px 0 10px; font-size: 18px; } .br .sum b { color: #ffe39a; font-weight: 600; }
         .br .row { display: grid; grid-template-columns: 170px 1fr 92px; gap: 10px; align-items: center; margin: 3px 0; font-size: 16px; }
         .br .bar { height: 11px; background: rgba(255,255,255,.1); border: 1px solid rgba(217,180,106,.35); } .br .bar i { display: block; height: 100%; }
-        .br .num { text-align: right; opacity: .85; font-size: 15px; }
-        .br h4 { margin: 12px 0 4px; font-family: 'Cinzel', serif; font-size: 12px; letter-spacing: .14em; color: var(--gold); }
-        .br ul { margin: 0; padding-left: 18px; } .br li { margin: 3px 0; } .br li small { opacity: .8; font-size: 15px; } .br .none { opacity: .8; }
-        .br .note { margin-top: 8px; font-size: 15px; opacity: .8; }
+        .br .num { text-align: right; opacity: .85; font-size: 16px; }
+        .br h4 { margin: 12px 0 4px; font-family: var(--font-secondary); font-size: 16px; letter-spacing: .14em; color: var(--gold); }
+        .br ul { margin: 0; padding-left: 18px; } .br li { margin: 3px 0; } .br li small { opacity: .8; font-size: 16px; } .br .none { opacity: .8; }
+        .br .note { margin-top: 8px; font-size: 16px; opacity: .8; }
         .br .acts { display: flex; gap: 10px; justify-content: flex-end; align-items: center; margin-top: 10px; font-size: 16px; }
         .br button { font: inherit; color: var(--ink); background: rgba(40, 28, 24,.9); border: 1px solid var(--gold); padding: 4px 12px; cursor: pointer; }
         .br button:hover { background: rgba(217,180,106,.2); } .br kbd { font: inherit; padding: 0 5px; border: 1px solid rgba(243,234,214,.5); margin: 0 2px; }
@@ -173,14 +173,14 @@
       const rev = revisitList(data), w = data.topicWeights, next = stats.slice().sort((a, b) => w[b.id] - w[a.id]).slice(0, 2).map((t) => t.name);
       const stars = summary ? '★'.repeat(summary.stars) + '☆'.repeat(3 - summary.stars) : '';
       const sum = summary
-        ? `<b>${stars}</b> · <b>${summary.tokens}</b> tokens · <b>${summary.falls}</b> mistake${summary.falls === 1 ? '' : 's'}${summary.scans ? ` · <b>${summary.scans}</b> hint${summary.scans === 1 ? '' : 's'}` : ''} · ${Math.floor(summary.seconds / 60)}m ${String(summary.seconds % 60).padStart(2, '0')}s`
+        ? `<b>${stars}</b> · <b>${summary.tokens}</b> points · <b>${summary.falls}</b> mistake${summary.falls === 1 ? '' : 's'}${summary.scans ? ` · <b>${summary.scans}</b> hint${summary.scans === 1 ? '' : 's'}` : ''} · ${Math.floor(summary.seconds / 60)}m ${String(summary.seconds % 60).padStart(2, '0')}s`
         : `<b>${data.runs.filter((r) => r.finished).length}</b> run${data.runs.filter((r) => r.finished).length === 1 ? '' : 's'} finished · <b>${Object.values(data.concepts).filter((c) => c.mastered).length}/${C.CARDS.length}</b> concepts mastered`;
       panel.innerHTML = `<h3>REPORT CARD</h3><div class="sum">${sum}</div>`
         + stats.map((t) => `<div class="row"><span>${esc(t.name)}</span><span class="bar" role="img" aria-label="${esc(t.name)} ${Math.round(t.mastery * 100)}%"><i style="width:${Math.round(t.mastery * 100)}%;background:${ZONE_CSS[t.zone]}"></i></span><span class="num">${t.mastered}/${t.total} · ${Math.round(t.mastery * 100)}%</span></div>`).join('')
         + '<h4>REVISIT</h4>' + (rev.length ? `<ul>${rev.map((r) => `<li><b>${esc(r.title)}</b> <small>(${esc(r.topicName)}: ${esc(r.note)})</small><br><small>${esc(r.idea)}</small></li>`).join('')}</ul>` : '<div class="none">Nothing to revisit yet. Keep crossing.</div>')
         + (seen.length ? `<div class="note">Next run leans towards: ${esc(next.join(' and '))}.${best && worst && best !== worst ? ` Steadiest: ${esc(best.name)}. Wobbliest: ${esc(worst.name)}.` : ''}</div>` : '')
         + '<div class="note">Mastered = a first-try correct answer in two different variants on two different runs.</div>'
-        + '<div class="acts"><button data-act="export" type="button">Export progress (JSON) <kbd>J</kbd></button><button data-act="close" type="button">Close <kbd>E</kbd></button></div>';
+        + '<div class="acts"><button data-act="export" type="button">Export progress (JSON) <kbd>J</kbd></button><button data-act="close" type="button">Close <kbd>Enter</kbd></button></div>';
     }
     function show(summary) { if (!panel) panel = makePanel(); render(summary); panel.style.display = 'block'; panel.scrollTop = 0; }
     function hide() { if (panel) panel.style.display = 'none'; }
@@ -217,7 +217,7 @@
           if (TF.zone === 'bridge' && !e.repeat) {
             if (e.code === 'KeyJ') { download(); return true; }
             if (e.code === 'KeyR') { open() ? hide() : show(null); return true; }
-            if (open() && (e.code === 'KeyE' || e.code === 'Escape')) { hide(); return true; }
+            if (open() && ['KeyE', 'Enter', 'Escape'].includes(e.code)) { hide(); return true; }
           }
           return prev ? prev(e) : false;
         };

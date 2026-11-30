@@ -1,5 +1,5 @@
 // Background music: one looping track per zone (every zone uses the default until it gets its own), faded on zone change,
-// ducked while a minigame plays, M toggles it in the open world (saved). Starts on the first click or key press, since
+// ducked while a minigame plays, N toggles it in the open world (saved; M is the map). Starts on the first click or key press, since
 // browsers block sound before that. Browser: window.Music. Node: require('./music.js') (the rules only).
 (function () {
   const MUSIC = { volume: .32, duck: .1, fadePerSec: 1.6, store: 'tf.music.muted' };
@@ -9,7 +9,7 @@
   const trackFor = (zone, tracks = TRACKS, battle = false) => (battle ? tracks.battle : tracks[zone] || tracks.default);
   const battleAfter = (battle, e) => (e.game !== 'encounter' ? battle : e.phase === BATTLE.spotted ? true : e.phase === BATTLE.over ? false : battle);
   const volumeFor = ({ muted, inGame }) => (muted ? 0 : inGame ? MUSIC.duck : MUSIC.volume);
-  const isMuteKey = ({ code, repeat, typing, inGame, locked, zone }) => code === 'KeyM' && !repeat && !typing && !inGame && !locked && zone !== 'bridge';
+  const isMuteKey = ({ code, repeat, typing, inGame, locked, zone }) => code === 'KeyN' && !repeat && !typing && !inGame && !locked && zone !== 'bridge';   // N: M opens the map (world-map.js)
   const readMuted = (raw) => raw === '1';
 
   const install = (TF) => {
@@ -38,6 +38,14 @@
       TF.sys(muted ? '♪ Music off (M to turn it back on)' : '♪ Music on');
     });
 
+    // the settings panel (settings.js) reads and sets these: on/off and the loudness, both remembered
+    try { const v = parseFloat(localStorage.getItem('tf.music.volume')); if (v >= 0 && v <= 1) MUSIC.volume = v; } catch (err) { /* keep the default */ }
+    TF.music = {
+      get muted() { return muted; },
+      setMuted(m) { muted = !!m; try { localStorage.setItem(MUSIC.store, muted ? '1' : '0'); } catch (err) { /* not saved */ } start(); },
+      get volume() { return MUSIC.volume; },
+      setVolume(v) { MUSIC.volume = Math.max(0, Math.min(1, v)); try { localStorage.setItem('tf.music.volume', String(MUSIC.volume)); } catch (err) { /* not saved */ } start(); }
+    };
     TF.on('game', (e) => {
       if (e.phase === 'start') inGame = true; else if (e.phase === 'end') inGame = false;
 
@@ -52,7 +60,7 @@
     TF.life.push((t, dt) => {
       if (!started) return;
       const swapping = want && !el.src.endsWith(encodeURI(want));
-      const target = swapping ? 0 : volumeFor({ muted, inGame }), step = MUSIC.fadePerSec * Math.min(.1, dt);
+      const target = swapping ? 0 : volumeFor({ muted, inGame }) * (1 - Math.min(1, TF.bikeLevel || 0) * .85), step = MUSIC.fadePerSec * Math.min(.1, dt);
       el.volume = Math.max(0, Math.min(1, el.volume + Math.max(-step, Math.min(step, target - el.volume))));
       if (swapping && el.volume === 0) { el.src = want; el.play().catch(() => { started = false; }); }
     });

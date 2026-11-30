@@ -121,14 +121,14 @@
       const style = document.createElement('style');
       style.textContent = `
         .cr { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(660px, calc(100vw - 32px)); max-height: calc(100vh - 110px); overflow-y: auto; padding: 16px 22px 14px; display: none; font-size: 17px; line-height: 1.4; background: rgba(40, 28, 24, .96); pointer-events: auto; font-variant-ligatures: none; }
-        .cr h3 { margin: 0; font-family: 'Cinzel', serif; font-size: 16px; letter-spacing: .16em; color: var(--gold); font-weight: 700; }
+        .cr h3 { margin: 0; font-family: var(--font-secondary); font-size: 16px; letter-spacing: .16em; color: var(--gold); font-weight: 700; }
         .cr .sum { margin: 4px 0 10px; font-size: 18px; } .cr .sum b { color: #ffe39a; font-weight: 600; }
         .cr .row { display: grid; grid-template-columns: 190px 1fr 92px; gap: 10px; align-items: center; margin: 3px 0; font-size: 16px; }
         .cr .bar { height: 11px; background: rgba(255,255,255,.1); border: 1px solid rgba(217,180,106,.35); } .cr .bar i { display: block; height: 100%; }
-        .cr .num { text-align: right; opacity: .85; font-size: 15px; }
-        .cr h4 { margin: 12px 0 4px; font-family: 'Cinzel', serif; font-size: 12px; letter-spacing: .14em; color: var(--gold); }
-        .cr ul { margin: 0; padding-left: 18px; } .cr li { margin: 3px 0; } .cr li small { opacity: .8; font-size: 15px; } .cr .none { opacity: .8; }
-        .cr .stat { margin-top: 8px; font-size: 16px; } .cr .note { margin-top: 8px; font-size: 15px; opacity: .8; }
+        .cr .num { text-align: right; opacity: .85; font-size: 16px; }
+        .cr h4 { margin: 12px 0 4px; font-family: var(--font-secondary); font-size: 16px; letter-spacing: .14em; color: var(--gold); }
+        .cr ul { margin: 0; padding-left: 18px; } .cr li { margin: 3px 0; } .cr li small { opacity: .8; font-size: 16px; } .cr .none { opacity: .8; }
+        .cr .stat { margin-top: 8px; font-size: 16px; } .cr .note { margin-top: 8px; font-size: 16px; opacity: .8; }
         .cr .acts { display: flex; gap: 10px; justify-content: flex-end; align-items: center; margin-top: 10px; font-size: 16px; }
         .cr button { font: inherit; color: var(--ink); background: rgba(40, 28, 24,.9); border: 1px solid var(--gold); padding: 4px 12px; cursor: pointer; } .cr button:hover { background: rgba(217,180,106,.2); }
         .cr kbd { font: inherit; padding: 0 5px; border: 1px solid rgba(243,234,214,.5); margin: 0 2px; }
@@ -147,7 +147,7 @@
         + `<div class="stat">Knew it first time: <b>${knew}</b> of ${total} · Knew it, missed the shot (3+ shots): <b>${slow}</b></div>`
         + '<h4>REVISIT</h4>' + (rev.length ? `<ul>${rev.map((r) => `<li><b>${esc(r.title)}</b> <small>(${esc(r.sideName)}: ${esc(r.note)})</small><br><small>${esc(r.idea)}</small></li>`).join('')}</ul>` : '<div class="none">Nothing to revisit yet. Keep playing.</div>')
         + `<div class="note">Bridge mastery: ${br.mastered} of ${br.total} topics. Mastered = a first-try right answer in two different variants on two different runs.</div>`
-        + '<div class="acts"><button data-act="export" type="button">Export progress (JSON) <kbd>J</kbd></button><button data-act="close" type="button">Close <kbd>E</kbd></button></div>';
+        + '<div class="acts"><button data-act="export" type="button">Export progress (JSON) <kbd>J</kbd></button><button data-act="close" type="button">Close <kbd>Enter</kbd></button></div>';
     }
     function open(sum) { if (!panel) panel = makePanel(); render(sum); panel.style.display = 'block'; panel.scrollTop = 0; panelOpen = true; }
     function close() { if (panel) panel.style.display = 'none'; panelOpen = false; if (play) play.leave(); }

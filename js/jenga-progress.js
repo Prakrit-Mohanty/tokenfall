@@ -111,43 +111,135 @@
     let TF = null, play = null, panel = null, panelOpen = false;
     const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-    // ---- the debrief: the lobby's .panel look, Cinzel for titles, Pixelify Sans for text ----
+    // ---- the end screen, in two steps so nobody has to read everything at once:
+    //   1. WHAT HAPPENED: one big headline, one plain sentence on why, and one thing to remember   [See my results]
+    //   2. YOUR RESULTS: the stars, three numbers, the one topic to practise                        [Play again] [Back to lobby]
+    // Enter / E moves forward, Esc goes back to the lobby. (J still saves everything as JSON, for the people who need that, without a button for everyone else.)
+    let step = 1, last = null;
+    // the look: the storybook skin's plum paper card, rose-gold titles in the slab face, cream paper notes with washi tape for what to remember,
+    // a little illustrated wooden tower that matches what happened, and stars and numbers that pop in. Selectors start with "html body .panel.tr"
+    // so they win over storybook.css (which pins every panel heading to 16px).
     function makePanel() {
-      const style = document.createElement('style');
+      const style = document.createElement('style'), P = 'html body .panel.tr';
       style.textContent = `
-        .tr { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(660px, calc(100vw - 32px)); max-height: calc(100vh - 110px); overflow-y: auto; padding: 16px 22px 14px; display: none; font-size: 17px; line-height: 1.4; background: rgba(40, 28, 24, .96); pointer-events: auto; font-variant-ligatures: none; }
-        .tr h3 { margin: 0; font-family: 'Cinzel', serif; font-size: 16px; letter-spacing: .16em; color: var(--gold); font-weight: 700; }
-        .tr .sum { margin: 4px 0 10px; font-size: 18px; } .tr .sum b { color: #ffe39a; font-weight: 600; }
-        .tr .row { display: grid; grid-template-columns: 210px 1fr 92px; gap: 10px; align-items: center; margin: 3px 0; font-size: 16px; }
-        .tr .bar { height: 11px; background: rgba(255,255,255,.1); border: 1px solid rgba(217,180,106,.35); } .tr .bar i { display: block; height: 100%; }
-        .tr .num { text-align: right; opacity: .85; font-size: 15px; }
-        .tr h4 { margin: 12px 0 4px; font-family: 'Cinzel', serif; font-size: 12px; letter-spacing: .14em; color: var(--gold); }
-        .tr ul { margin: 0; padding-left: 18px; } .tr li { margin: 3px 0; } .tr li small { opacity: .8; font-size: 15px; } .tr .none { opacity: .8; }
-        .tr .stat { margin-top: 8px; font-size: 16px; } .tr .note { margin-top: 8px; font-size: 15px; opacity: .8; }
-        .tr .acts { display: flex; gap: 10px; justify-content: flex-end; align-items: center; margin-top: 10px; font-size: 16px; }
-        .tr button { font: inherit; color: var(--ink); background: rgba(40, 28, 24,.9); border: 1px solid var(--gold); padding: 4px 12px; cursor: pointer; } .tr button:hover { background: rgba(217,180,106,.2); }
-        .tr kbd { font: inherit; padding: 0 5px; border: 1px solid rgba(243,234,214,.5); margin: 0 2px; }
-        @media (max-width: 560px) { .tr .row { grid-template-columns: 110px 1fr 66px; } }`;
+        ${P} { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(520px, calc(100vw - 32px)); max-height: calc(100vh - 90px); overflow: visible auto; padding: 0 0 22px; display: none; text-align: center; font-size: 18px; line-height: 1.45; pointer-events: auto; font-variant-ligatures: none; }
+        ${P}::before { content: ''; position: absolute; top: -10px; left: calc(50% - 34px); width: 68px; height: 20px; border-radius: 2px; transform: rotate(-4deg); background: repeating-linear-gradient(45deg, rgba(244,199,208,.9) 0 6px, rgba(255,236,214,.9) 6px 12px); box-shadow: 0 1px 2px rgba(40,20,40,.3); z-index: 2; }
+        ${P} .hero { position: relative; margin: 0 0 6px; padding: 22px 20px 4px; border-radius: 14px 14px 0 0; background: radial-gradient(120% 90% at 50% 0%, var(--hc, rgba(255,140,120,.28)), transparent 70%); }
+        ${P} .hero svg { display: block; margin: 0 auto; width: 150px; height: 120px; overflow: visible; }
+        ${P} .ttl { font-family: var(--sb-title) !important; font-size: 40px !important; line-height: 1.05 !important; letter-spacing: .01em; color: var(--tc, #ffd9c2); margin: 6px 0 4px; text-shadow: 0 3px 0 rgba(40,18,36,.55); }
+        ${P} .why { margin: 6px auto 14px; max-width: 400px; font-size: 18px; color: #f6e6d2; padding: 0 22px; }
+        ${P} .pips { display: flex; gap: 10px; justify-content: center; margin: 4px 0 6px; }
+        ${P} .pip { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 18px; color: #fff; background: #d9534f; box-shadow: 0 3px 0 #8e2d2b, inset 0 2px 0 rgba(255,255,255,.3); animation: tr-pop .4s cubic-bezier(.3,1.6,.5,1) both; }
+        ${P} .pip:nth-child(2) { animation-delay: .12s } ${P} .pip:nth-child(3) { animation-delay: .24s }
+        ${P} .note { position: relative; margin: 6px 26px 18px; padding: 16px 18px 14px; text-align: left; background: var(--paper); color: var(--paper-ink); border-radius: 6px; transform: rotate(-1.2deg); box-shadow: 0 6px 14px rgba(30,12,28,.35), 0 1px 0 rgba(0,0,0,.08); }
+        ${P} .note::after { content: ''; position: absolute; top: -8px; right: 26px; width: 52px; height: 16px; transform: rotate(6deg); background: repeating-linear-gradient(45deg, rgba(190,220,205,.9) 0 6px, rgba(255,246,230,.9) 6px 12px); box-shadow: 0 1px 2px rgba(40,20,40,.25); }
+        ${P} .note .nl { font-family: var(--sb-title) !important; font-size: 13px !important; letter-spacing: .14em; text-transform: uppercase; color: #b06a7a; margin-bottom: 2px; }
+        ${P} .note .nt { font-family: var(--sb-title) !important; font-size: 21px !important; line-height: 1.2; color: #4a3040; margin-bottom: 4px; }
+        ${P} .note .nb { font-size: 17px; line-height: 1.45; color: #5a4050; }
+        ${P} .note.sm { padding: 12px 16px; transform: rotate(.8deg); margin-bottom: 16px; } ${P} .note.sm .nt { font-size: 19px !important; margin: 0; }
+        ${P} .stars { display: flex; justify-content: center; gap: 8px; margin: 6px 0 2px; }
+        ${P} .stars svg { width: 62px; height: 62px; animation: tr-pop .5s cubic-bezier(.3,1.7,.5,1) both; } ${P} .stars svg:nth-child(2) { animation-delay: .15s; transform: translateY(-8px); } ${P} .stars svg:nth-child(3) { animation-delay: .3s; }
+        ${P} .sub { font-size: 16px; color: #e9d6c4; opacity: .9; margin: 4px 0 16px; }
+        ${P} .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 0 22px 16px; }
+        ${P} .tile { background: var(--paper); color: var(--paper-ink); border-radius: 14px; padding: 12px 6px 10px; box-shadow: 0 4px 0 rgba(60,30,50,.35); animation: tr-up .45s ease-out both; }
+        ${P} .tile:nth-child(2) { animation-delay: .1s } ${P} .tile:nth-child(3) { animation-delay: .2s }
+        ${P} .tile svg { width: 30px; height: 30px; display: block; margin: 0 auto 2px; }
+        ${P} .tile .n { font-family: var(--sb-title) !important; font-size: 30px !important; line-height: 1.1; color: #4a3040; } ${P} .tile .l { font-size: 14px; color: #7a5a68; }
+        ${P} .acts { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; padding: 0 22px; }
+        ${P} button { font-family: var(--sb-title) !important; font-size: 19px !important; padding: 10px 26px !important; border-radius: 999px; transition: transform .1s, filter .1s; }
+        ${P} button.go { background: linear-gradient(#ffe0a6, #f4b860) !important; color: #4a2410 !important; border: 2px solid #fff1d2 !important; box-shadow: 0 4px 0 #a8642c, 0 8px 16px rgba(40,18,36,.35) !important; }
+        ${P} button.ghost { background: transparent !important; color: var(--ink) !important; border: 2px solid rgba(251,240,220,.5) !important; box-shadow: none !important; }
+        ${P} button:hover { transform: translateY(-2px); filter: brightness(1.05); } ${P} button:active { transform: translateY(1px); }
+        ${P} button kbd { font-size: 12px !important; margin-left: 8px; vertical-align: 2px; }
+        ${P} .steps { display: flex; gap: 6px; justify-content: center; margin-top: 14px; } ${P} .steps i { width: 22px; height: 6px; border-radius: 3px; background: rgba(251,240,220,.25); } ${P} .steps i.on { background: var(--gold); }
+        ${P} .twr { transform-origin: 75px 112px; } ${P} .fall .twr { animation: tr-tip 1.1s cubic-bezier(.5,0,.7,1) .2s both; } ${P} .fall .blk { animation: tr-drop .9s cubic-bezier(.5,0,.8,1) both; }
+        ${P} .stand .spark { animation: tr-tw 1.6s ease-in-out infinite; } ${P} .stand .spark:nth-of-type(2) { animation-delay: .5s } ${P} .stand .spark:nth-of-type(3) { animation-delay: 1s }
+        @keyframes tr-pop { from { transform: scale(0); opacity: 0 } to { opacity: 1 } }
+        @keyframes tr-up { from { transform: translateY(12px); opacity: 0 } to { transform: none; opacity: 1 } }
+        @keyframes tr-tip { from { transform: rotate(0) } to { transform: rotate(14deg) } }
+        @keyframes tr-drop { from { transform: translate(0, -40px) rotate(0); opacity: 0 } 30% { opacity: 1 } to { transform: none; opacity: 1 } }
+        @keyframes tr-tw { 0%, 100% { opacity: .2; transform: scale(.6) } 50% { opacity: 1; transform: scale(1) } }
+        @media (prefers-reduced-motion: reduce) { ${P} *, ${P} *::before { animation: none !important; } }
+        @media (max-width: 480px) { ${P} .ttl { font-size: 32px !important; } ${P} .tiles { gap: 6px; margin: 0 14px 14px; } }`;
       document.head.appendChild(style);
       const el = document.createElement('div'); el.className = 'panel tr'; document.getElementById('ui').appendChild(el);
-      el.addEventListener('click', (ev) => { const b = ev.target.closest('button'); if (!b) return; if (b.dataset.act === 'export') exportAll(); else close(); });
+      el.addEventListener('click', (ev) => { const b = ev.target.closest('button'); if (b) act(b.dataset.act); });
       return el;
     }
-    function render(sum) {
-      const d = data(), stats = sideStats(d), rev = revisitList(d, 3), br = shared ? CP.bridgeTopicsMastered(shared.data) : { mastered: 0, total: 7 };
-      const stars = '★'.repeat(sum.stars) + '☆'.repeat(3 - sum.stars), min = Math.floor(sum.seconds / 60), sec = String(sum.seconds % 60).padStart(2, '0');
-      const knew = sum.answers.filter((a) => a.correct && a.firstTry).length, toppled = sum.answers.filter((a) => a.correct && a.toppled).length, right = sum.answers.filter((a) => a.correct).length;
-      const head = sum.why === 'tipped' ? 'The stack tipped' : sum.why === 'wrongs' ? 'The tower fell' : sum.why === 'timeout' ? 'Time is up, the tower stands' : 'The tower stands';
-      panel.innerHTML = `<h3>${esc(head.toUpperCase())}</h3><div class="sum"><b>${stars}</b> · tower <b>${sum.height}</b> layers · <b>${sum.placed}</b> of ${sum.total} placed · <b>${sum.wrongTries}</b> wrong ${sum.wrongTries === 1 ? 'try' : 'tries'} · <b>${sum.tokens}</b> tokens · ${min}m ${sec}s</div>`
-        + stats.map((t) => `<div class="row"><span>${esc(t.name)}</span><span class="bar" role="img" aria-label="${esc(t.name)} ${Math.round(t.mastery * 100)}%"><i style="width:${Math.round(t.mastery * 100)}%;background:${SIDE_STYLE[t.id].css}"></i></span><span class="num">${t.mastered}/${t.total} · ${Math.round(t.mastery * 100)}%</span></div>`).join('')
-        + `<div class="stat">Knew it / toppled it: <b>${knew}</b> of ${right} pulled right first time · <b>${toppled}</b> toppled the tower with a correct pull</div>`
-        + '<h4>REVISIT</h4>' + (rev.length ? `<ul>${rev.map((r) => `<li><b>${esc(r.title)}</b> <small>(${esc(r.sideName)}: ${esc(r.note)})</small><br><small>${esc(r.idea)}</small></li>`).join('')}</ul>` : '<div class="none">Nothing to revisit yet. Keep building.</div>')
-        + `<div class="note">Bridge mastery: ${br.mastered} of ${br.total} topics. Mastered = a first-try correct pull in two different variants on two different runs.</div>`
-        + `<div class="acts"><button data-act="export" type="button">Export progress (JSON) <kbd>J</kbd></button><button data-act="close" type="button">${sum.collapsed ? 'Rebuild' : 'Close'} <kbd>E</kbd></button></div>`;
+    // ---- little drawings in the tower's own wood ----
+    const WOOD = ['#d9a066', '#c88a52', '#e2b077', '#b97c47'];
+    const blockR = (x, y, w, h, k, extra = '') => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="3" fill="${WOOD[k % 4]}" stroke="#7a4a26" stroke-width="2" ${extra}/>`;
+    function towerArt(kind) {
+      const ground = '<ellipse cx="75" cy="114" rx="62" ry="6" fill="rgba(20,8,20,.35)"/>';
+      let rows = ''; for (let i = 0; i < 6; i++) rows += blockR(44, 100 - i * 14, 62, 13, i);
+      if (kind === 'fall') {
+        const bits = [[8, 98, 40, 12, -18, 0], [104, 100, 38, 12, 22, .15], [20, 84, 34, 11, 35, .3], [112, 82, 30, 11, -30, .45]].map(([x, y, w, h, r, d], i) =>
+          `<g class="blk" style="animation-delay:${d}s">${blockR(x, y, w, h, i + 1, `transform="rotate(${r} ${x + w / 2} ${y + h / 2})"`)}</g>`).join('');
+        rows = ''; for (let i = 0; i < 4; i++) rows += blockR(44, 100 - i * 14, 62, 13, i);
+        return `<svg viewBox="0 0 150 120" class="fall" aria-hidden="true">${ground}<g class="twr">${rows}</g>${bits}</svg>`;
+      }
+      const spark = (x, y, s) => `<path class="spark" style="transform-origin:${x}px ${y}px" d="M${x} ${y - s}L${x + s * .3} ${y - s * .3}L${x + s} ${y}L${x + s * .3} ${y + s * .3}L${x} ${y + s}L${x - s * .3} ${y + s * .3}L${x - s} ${y}L${x - s * .3} ${y - s * .3}Z" fill="#ffe39a"/>`;
+      const clock = kind === 'time' ? '<g transform="translate(118 22)"><circle r="16" fill="#fbf0dc" stroke="#7a4a26" stroke-width="3"/><path d="M0 -9V0L7 4" stroke="#4a3040" stroke-width="3" fill="none" stroke-linecap="round"/></g>' : '';
+      return `<svg viewBox="0 0 150 120" class="stand" aria-hidden="true">${ground}${rows}${spark(28, 30, 9)}${spark(124, 56, 7)}${spark(36, 70, 6)}${clock}</svg>`;
     }
-    function open(sum) { if (!panel) panel = makePanel(); render(sum); panel.style.display = 'block'; panel.scrollTop = 0; panelOpen = true; }
+    const star = (on) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6l2.9 6 6.5.8-4.8 4.5 1.2 6.5L12 17.3l-5.8 3.1 1.2-6.5L2.6 9.4l6.5-.8z" fill="${on ? '#ffd86a' : 'rgba(251,240,220,.08)'}" stroke="${on ? '#b97a1e' : 'rgba(251,240,220,.35)'}" stroke-width="1.4" stroke-linejoin="round" ${on ? '' : 'stroke-dasharray="2 2"'}/></svg>`;
+    const ICON = {
+      block: `<svg viewBox="0 0 30 30">${blockR(3, 9, 24, 12, 0)}</svg>`,
+      miss: '<svg viewBox="0 0 30 30"><circle cx="15" cy="15" r="11" fill="#e5605a" stroke="#8e2d2b" stroke-width="2"/><path d="M10.5 10.5l9 9M19.5 10.5l-9 9" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg>',
+      coin: '<svg viewBox="0 0 30 30"><circle cx="15" cy="15" r="11" fill="#ffd86a" stroke="#b97a1e" stroke-width="2"/><circle cx="15" cy="15" r="6.5" fill="none" stroke="#b97a1e" stroke-width="1.6"/></svg>',
+    };
+    function lesson(sum) {   // the one idea worth taking away: the concept behind this run's last wrong pull, if there was one
+      const miss = sum.answers.slice().reverse().find((a) => !a.correct && CARD[a.conceptId]);
+      return miss ? { title: CARD[miss.conceptId].title, idea: CARD[miss.conceptId].idea } : null;
+    }
+    function countUp() {   // the numbers on the result tiles tick up from 0
+      if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      panel.querySelectorAll('[data-to]').forEach((el) => {
+        const to = +el.dataset.to, pre = el.dataset.pre || '', post = el.dataset.post || '', t0 = performance.now();
+        const step = (t) => { const k = Math.min(1, (t - t0) / 700), v = Math.round(to * (1 - Math.pow(1 - k, 3))); el.textContent = pre + v + post; if (k < 1 && panelOpen) requestAnimationFrame(step); };
+        el.textContent = pre + '0' + post; requestAnimationFrame(step);
+      });
+    }
+    function render(sum) {
+      const won = !sum.collapsed, L = lesson(sum), steps = (n) => `<div class="steps"><i class="${n === 1 ? 'on' : ''}"></i><i class="${n === 2 ? 'on' : ''}"></i></div>`;
+      if (step === 1) {
+        const k = sum.why === 'done' ? 'win' : sum.why === 'timeout' ? 'time' : 'fall';
+        const head = k === 'win' ? 'Your tower stands!' : k === 'time' ? 'Time’s up!' : 'Your tower fell!';
+        const glow = k === 'win' ? 'rgba(140,230,160,.3)' : k === 'time' ? 'rgba(255,190,90,.3)' : 'rgba(255,120,110,.32)';
+        const tc = k === 'win' ? '#c9ffd8' : k === 'time' ? '#ffe0a6' : '#ffd0c4';
+        const why = sum.why === 'tipped' ? 'You set a block down too far to one side, and the tower lost its balance.'
+          : sum.why === 'wrongs' ? 'Three wrong pulls. Each one shook the tower, and the third brought it down.'
+          : sum.why === 'timeout' ? `The clock ran out with ${sum.placed} of ${sum.total} blocks placed, but your tower is still standing.`
+          : `All ${sum.total} questions answered, and not a wobble.`;
+        const learn = sum.why === 'tipped' ? { label: 'Tip for next time', title: 'Aim for the middle', idea: 'Set each block where the balance gauge stays green.' }
+          : L ? { label: 'Remember', title: L.title, idea: L.idea } : null;
+        panel.innerHTML = `<div class="hero" style="--hc:${glow}">${towerArt(k === 'fall' ? 'fall' : k)}<div class="ttl" style="--tc:${tc}">${esc(head)}</div></div>`
+          + (sum.why === 'wrongs' ? `<div class="pips" role="img" aria-label="three wrong pulls">${'<span class="pip">✕</span>'.repeat(3)}</div>` : '')
+          + `<div class="why">${esc(why)}</div>`
+          + (learn ? `<div class="note"><div class="nl">${esc(learn.label)}</div><div class="nt">${esc(learn.title)}</div><div class="nb">${esc(learn.idea)}</div></div>` : '')
+          + `<div class="acts"><button class="go" data-act="next" type="button">See my results<kbd>Enter</kbd></button></div>${steps(1)}`;
+      } else {
+        const min = Math.floor(sum.seconds / 60), sec = String(sum.seconds % 60).padStart(2, '0'), rev = revisitList(data(), 1)[0];
+        const cheer = sum.stars === 3 ? 'Flawless building!' : sum.stars === 2 ? 'Solid tower!' : won ? 'It stands. That counts.' : 'Good try. Every tower teaches something.';
+        panel.innerHTML = `<div class="hero" style="--hc:rgba(255,216,106,.25)"><div class="stars">${[0, 1, 2].map((i) => star(i < sum.stars)).join('')}</div><div class="ttl" style="--tc:#ffe39a">Your results</div></div>`
+          + `<div class="sub">${esc(cheer)} · ⏱ ${min}:${sec}</div>`
+          + `<div class="tiles"><div class="tile">${ICON.block}<div class="n" data-to="${sum.placed}" data-post="/${sum.total}">${sum.placed}/${sum.total}</div><div class="l">blocks placed</div></div>`
+          + `<div class="tile">${ICON.miss}<div class="n" data-to="${sum.wrongTries}">${sum.wrongTries}</div><div class="l">wrong ${sum.wrongTries === 1 ? 'pull' : 'pulls'}</div></div>`
+          + `<div class="tile">${ICON.coin}<div class="n" data-to="${sum.tokens}" data-pre="+">+${sum.tokens}</div><div class="l">tokens earned</div></div></div>`
+          + (rev ? `<div class="note sm"><div class="nl">Practise next</div><div class="nt">${esc(rev.title)}</div></div>` : '')
+          + `<div class="acts"><button class="go" data-act="again" type="button">Play again<kbd>Enter</kbd></button><button class="ghost" data-act="leave" type="button">Back to lobby<kbd>Esc</kbd></button></div>${steps(2)}`;
+        countUp();
+      }
+    }
+    function act(a) {
+      if (a === 'next') { step = 2; render(last); panel.scrollTop = 0; return; }
+      hide();
+      if (!play) return;
+      if (a === 'again' && play.playAgain) play.playAgain(); else if (a === 'leave' && play.leaveGame) play.leaveGame(); else play.closeDebrief();
+    }
+    function open(sum) { if (!panel) panel = makePanel(); last = sum; step = 1; render(sum); panel.style.display = 'block'; panel.scrollTop = 0; panelOpen = true; }
     function hide() { if (panel) panel.style.display = 'none'; panelOpen = false; }
-    function close() { hide(); if (play) play.closeDebrief(); }
+    function close() { act(step === 1 ? 'next' : 'again'); }
     function exportAll() {   // the shared export: the bridge's fields plus a section per other game, in one file
       if (shared && shared.download) { shared.download(); if (TF) TF.sys('Progress exported as JSON (all games).'); return; }
       const blob = new Blob([JSON.stringify(buildExport(data()), null, 2)], { type: 'application/json' }), a = document.createElement('a');
@@ -163,16 +255,10 @@
       attach(p, tf) {
         play = p; TF = tf;
         if (shared && shared.addExportSection) shared.addExportSection(NS, (all) => buildExport(all[NS] || emptyData()));
-        play.modal = { open: () => panelOpen, close, hide, key: (e) => { if (e.code === 'KeyJ' && !e.repeat) { exportAll(); return true; } return false; } };
+        play.modal = { open: () => panelOpen, close, hide, key: (e) => { if (e.repeat) return false; if (e.code === 'KeyJ') { exportAll(); return true; } if (e.code === 'Escape') { act('leave'); return true; } if (e.code === 'Enter' || e.code === 'KeyE' || e.code === 'Space') { close(); return true; } return false; } };
         play.debrief = (sum) => {
           open(sum);
-          const st = sideStats(data()).filter((s) => s.attempts), best = st.slice().sort((a, b) => b.mastery - a.mastery)[0], worst = st.slice().sort((a, b) => a.mastery - b.mastery)[0];
-          const mood = sum.why === 'tipped' ? 'The weight sat outside what holds it up. It happens to the best of us.' : sum.why === 'wrongs' ? 'Three wrong pulls and the whole thing comes down. Rude, but fair.' : sum.why === 'timeout' ? 'The clock ran out, but the tower stands. That counts.' : 'Seven blocks placed and the tower still standing.';
-          TF.talk('Token Tower', [
-            `${'★'.repeat(sum.stars)}${'☆'.repeat(3 - sum.stars)} ${mood}`,
-            best && worst && best !== worst ? `Steadiest: ${best.name}. Wobbliest: ${worst.name}. The next tower leans that way.` : 'Build a few more and I will tell you where you wobble.',
-            sum.collapsed ? 'The summary is up. E rebuilds with new questions. J saves everything as JSON.' : 'The summary is up. E closes it. J saves everything as JSON.',
-          ]);
+          // the panel says it all; no dialogue box on top of it
         };
       },
     };

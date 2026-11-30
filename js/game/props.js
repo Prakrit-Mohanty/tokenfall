@@ -5,21 +5,22 @@
 // the chunky, rounded way to build a stick: a round post (radius at the foot, height, top radius), instead of a thin box
 function post(r, h, m, x, y, z, rTop = r, cast = true) { const me = add(new THREE.Mesh(new THREE.CylinderGeometry(rTop, r, h, 20), m), undefined, cast); me.position.set(x, y + h / 2, z); return me; }
 // ---- grounding: contact shading and lamp pools ----
-// contact(x, z, rx, rz, ry): a soft, low-opacity warm plum blob on the ground where something stands (rx / rz: half sizes along the prop's own axes, a little bigger than its footprint, ry its turn).
-// lampPool(x, z, r, k): a soft warm pool of light on the ground under a lamp; daylight.js fades them in with the lamps at evening and night. Both are only recorded while the lobby builds (contactOn:
+// contact(x, z, rx, rz, ry, y): a soft, low-opacity warm plum blob on the ground where something stands (rx / rz: half sizes along the prop's own axes, a little bigger than its footprint, ry its turn,
+// y the height of what it stands on: a platform, a step).
+// lampPool(x, z, r, k, y, rz): a soft warm pool of light on the ground (or on a floor y up) under a lamp (rz: its depth, if not round); daylight.js fades them in with the lamps at evening and night. Both are only recorded while the lobby builds (contactOn:
 // the other zones stand at their own ground heights), and flushContacts() turns each list into ONE mesh, so a hundred props cost two draw calls.
 let contactOn = false; const CONTACTS = [], POOLS = [];
 const POOL_MAT = new THREE.MeshBasicMaterial({ color: 0xffc27a, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, vertexColors: true });
-function contact(x, z, rx, rz = rx, ry = 0) { if (contactOn) CONTACTS.push([x, z, rx, rz, ry]); }
-function lampPool(x, z, r = 3.4, k = 1) { if (contactOn) POOLS.push([x, z, r, r, 0, k]); }
+function contact(x, z, rx, rz = rx, ry = 0, y = 0) { if (contactOn) CONTACTS.push([x, z, rx, rz, ry, 1, y]); }
+function lampPool(x, z, r = 3.4, k = 1, y = 0, rz = r) { if (contactOn) POOLS.push([x, z, r, rz, 0, k, y]); }
 function flushContacts() {
   const quads = (list, y, rgb) => {
     const pos = new Float32Array(list.length * 12), nor = new Float32Array(list.length * 12), uv = new Float32Array(list.length * 8), col = new Float32Array(list.length * 12), idx = [];
-    list.forEach(([x, z, rx, rz, ry, k = 1], q) => {
+    list.forEach(([x, z, rx, rz, ry, k = 1, dy = 0], q) => {
       const c = Math.cos(ry), sn = Math.sin(ry);
       [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([u, v], j) => {
         const a = u * rx, b = v * rz, i = q * 4 + j;
-        pos.set([x + a * c + b * sn, y, z - a * sn + b * c], i * 3); nor.set([0, 1, 0], i * 3); uv.set([(u + 1) / 2, (v + 1) / 2], i * 2); col.set([k, k, k], i * 3);
+        pos.set([x + a * c + b * sn, y + dy, z - a * sn + b * c], i * 3); nor.set([0, 1, 0], i * 3); uv.set([(u + 1) / 2, (v + 1) / 2], i * 2); col.set([k, k, k], i * 3);
       });
       idx.push(q * 4, q * 4 + 2, q * 4 + 1, q * 4, q * 4 + 3, q * 4 + 2);
     });
@@ -34,12 +35,25 @@ function flushContacts() {
   CONTACTS.length = POOLS.length = 0; contactOn = false;
 }
 
+// a street prop from the modelled pack (js/models/street-props.js, from tools/props-pack.py): lamp, signal, trashCan, litterBin, hydrant.
+// The geometry is shared by every copy; ry turns the model (the lamp's arm and the signal's lights face +z); o.p: a parent group
+const SPROPS = { geo: {}, mat: null };
+function streetProp(name, x, y, z, ry = 0, o = {}) {
+  if (!SPROPS.mat) { const t = new THREE.TextureLoader().load(window.STREET_PROPS_TEX); t.flipY = false; SPROPS.mat = new THREE.MeshStandardMaterial({ map: t, roughness: .55, metalness: .15 }); }   // glTF UVs: no flip
+  let geo = SPROPS.geo[name];
+  if (!geo) {
+    const d = window.STREET_PROPS[name]; geo = SPROPS.geo[name] = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(d.p, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(d.uv, 2)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(d.n, 3)); geo.setIndex(d.i);
+  }
+  const m = add(new THREE.Mesh(geo, SPROPS.mat), o.p); m.position.set(x, y, z); m.rotation.y = ry; return m;
+}
+
+// the curved street lamp; its glowing bulb sits under the shade at the end of the arm, which points along +x (as the old lamp's did)
 function streetLamp(x, z, zone, light = true) {
-  post(.3, .26, MAT.metal, x, 0, z, .26); post(.12, 3.4, MAT.metal, x, .26, z, .1); box(.98, .13, .13, MAT.metal, x + .42, 3.56, z);
-  const globe = add(new THREE.Mesh(new THREE.SphereGeometry(.27, 20, 14), MAT.warmGlow), undefined, false); globe.position.set(x + .8, 3.36, z);   // a soft glowing globe under a round cap
-  const cap = add(new THREE.Mesh(new THREE.SphereGeometry(.34, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), MAT.metal)); cap.position.set(x + .8, 3.5, z); cap.scale.y = .6;
-  colCirc(x, z, .22); contact(x, z, .8); if (light) lampPool(x + .74, z + .2);
-  if (light) pointLight(zone, 0xffc27a, 1.6, 9, x + .74, 3.2, z + .2);
+  streetProp('lamp', x, 0, z, Math.PI / 2);
+  const bulb = add(new THREE.Mesh(new THREE.SphereGeometry(.13, 16, 10), MAT.warmGlow), undefined, false); bulb.position.set(x + .89, 3.3, z);
+  colCirc(x, z, .22); contact(x, z, .8); if (light) lampPool(x + .89, z);
+  if (light) pointLight(zone, 0xffc27a, 1.6, 9, x + .89, 3.1, z);
 }
 function bollard(x, z) {
   post(.15, .55, MAT.metal, x, 0, z, .12); const g = add(new THREE.Mesh(new THREE.SphereGeometry(.13, 16, 12), MAT.warmGlow), undefined, false); g.position.set(x, .66, z);
@@ -74,6 +88,39 @@ function treeBlossoms(g, blobs, s) {
   }
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
   const pts = new THREE.Points(geo, blossomMat); pts.userData.dyn = true; g.add(pts);
+}
+// a tree surround for a tree in paving: a ring of grey granite setts round a dark cast-iron grate of concentric slotted rings, split into
+// quarters, with a bed of soil, grass tufts and little white flowers round the trunk. One flat decal (drawn once, shared), d metres across.
+let TREE_GRATE = null;
+function treeGrate(x, z, d = 1.7) {
+  if (!TREE_GRATE) {
+    const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d'), C = 256;
+    let sd = 4242; const r01 = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+    // the granite setts: two rings of little rounded squares
+    for (const [r0, n, sz] of [[236, 58, 24], [212, 52, 22]]) for (let k = 0; k < n; k++) {
+      const a = k / n * Math.PI * 2 + (r0 === 212 ? .03 : 0), v = 150 + r01() * 50 | 0;
+      g.save(); g.translate(C + Math.cos(a) * r0, C + Math.sin(a) * r0); g.rotate(a);
+      g.fillStyle = `rgb(${v},${v},${v + 4})`; g.beginPath(); g.roundRect ? g.roundRect(-sz / 2, -sz / 2, sz, sz, 4) : g.rect(-sz / 2, -sz / 2, sz, sz); g.fill();
+      g.strokeStyle = 'rgba(0,0,0,.25)'; g.lineWidth = 2; g.stroke(); g.restore();
+    }
+    // the iron grate
+    g.fillStyle = '#2c2e33'; g.beginPath(); g.arc(C, C, 198, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = '#17181b'; g.lineWidth = 7; for (const r of [96, 120, 144, 168, 190]) { g.beginPath(); g.arc(C, C, r, 0, Math.PI * 2); g.stroke(); }
+    g.strokeStyle = 'rgba(255,255,255,.08)'; g.lineWidth = 2; for (const r of [100, 124, 148, 172]) { g.beginPath(); g.arc(C, C, r, Math.PI * 1.05, Math.PI * 1.7); g.stroke(); }
+    g.strokeStyle = '#3a3c42'; g.lineWidth = 8; for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + Math.PI / 4; g.beginPath(); g.moveTo(C + Math.cos(a) * 86, C + Math.sin(a) * 86); g.lineTo(C + Math.cos(a) * 198, C + Math.sin(a) * 198); g.stroke(); }
+    g.strokeStyle = '#3a3c42'; g.lineWidth = 6; g.beginPath(); g.arc(C, C, 86, 0, Math.PI * 2); g.stroke();
+    // the soil bed with grass tufts and flowers
+    const soil = g.createRadialGradient(C, C, 10, C, C, 84); soil.addColorStop(0, '#4a3424'); soil.addColorStop(1, '#3a281a'); g.fillStyle = soil; g.beginPath(); g.arc(C, C, 83, 0, Math.PI * 2); g.fill();
+    for (let k = 0; k < 9; k++) { const a = k / 9 * Math.PI * 2 + r01() * .4, r = 46 + r01() * 22, px = C + Math.cos(a) * r, py = C + Math.sin(a) * r;
+      g.strokeStyle = ['#4f8f3a', '#5fa84a', '#3f7a30'][k % 3]; g.lineWidth = 3; g.lineCap = 'round';
+      for (let b = 0; b < 7; b++) { const ba = r01() * Math.PI * 2, bl = 8 + r01() * 9; g.beginPath(); g.moveTo(px, py); g.lineTo(px + Math.cos(ba) * bl, py + Math.sin(ba) * bl); g.stroke(); }
+      if (k % 2) { for (let f = 0; f < 4; f++) { g.fillStyle = '#fbfbf2'; g.beginPath(); g.arc(px + (r01() - .5) * 14, py + (r01() - .5) * 14, 3.2, 0, Math.PI * 2); g.fill(); } g.fillStyle = '#f2c84a'; g.beginPath(); g.arc(px, py, 2, 0, Math.PI * 2); g.fill(); }
+    }
+    const t = new THREE.CanvasTexture(c); t.anisotropy = 8;
+    TREE_GRATE = new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: .8, metalness: .1, polygonOffset: true, polygonOffsetFactor: -2 });
+  }
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(d, d), TREE_GRATE); m.rotation.x = -Math.PI / 2; m.position.set(x, .034, z); m.receiveShadow = true; scene.add(m);
+  return m;
 }
 function tree(x, z, s = 1, leaf = MAT.leafA, collide = true) {
   PAVE_U.addPlant(x, z, s, true);   // petals settle near plants, and the paving gets dappled light under trees (groundlife.js)

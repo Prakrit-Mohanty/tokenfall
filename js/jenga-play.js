@@ -87,7 +87,7 @@
     const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
     const REDUCED = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    let S = null, hud = null; const held = {};
+    let S = null, hud = null, ghud = null, intro = null; const held = {};   // ghud: the shared side panel, intro: the shared intro card (js/game)
 
     // ---- sound: the bridge's synth and its M mute, plus the tower's voices (a drawer sliding, a clunk, a wood knock, a rumble) ----
     const audio = () => (bridge && bridge.audio) || null, muted = () => !!(audio() && audio().muted);
@@ -102,65 +102,90 @@
       else a.play(name);
     }
 
-    // ---- HUD: the lobby's .panel look, Cinzel for titles, Pixelify Sans for text. A question card, a status block, a gauge while placing, one hint line ----
+    // ---- HUD: the lobby's .panel look, Baloo 2 for titles, Nunito for text. A question card, a status block, a gauge while placing, one hint line ----
     function makeHud() {
       const style = document.createElement('style');
       style.textContent = `
         .tq { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); width: min(780px, calc(100vw - 640px)); padding: 6px 14px 9px; text-align: center; display: none; background: rgba(32, 22, 19,.95); border-color: var(--gold); }
-        .tq .k { font-family: 'Cinzel', serif; font-size: 14px; letter-spacing: .14em; color: var(--gold); }
+        .tq .k { font-family: var(--font-secondary); font-size: 16px; letter-spacing: .14em; color: var(--gold); }
         .tq .t { font-size: clamp(17px, 1.7vw, 23px); line-height: 1.35; margin: 2px 0 6px; color: #fff8e6; text-shadow: 0 1px 0 #000; }
         .tq .a { display: grid; gap: 4px; grid-template-columns: repeat(2, 1fr); text-align: left; }
         .tq.nolegend .a { display: none; }
         .tq .a > div { display: flex; gap: 8px; align-items: center; padding: 3px 8px; background: rgba(255,255,255,.07); border: 1px solid rgba(217,180,106,.35); font-size: 16px; line-height: 1.3; }
-        .tq .a > div.out { opacity: .45; text-decoration: line-through; } .tq .a i { font-style: normal; flex: none; font-size: 17px; }
+        .tq .a > div { border-radius: 10px; } .tq .a > div { pointer-events: auto; cursor: pointer; transition: background .12s, border-color .12s; } .tq .a > div:hover { background: rgba(255,255,255,.14); border-color: rgba(255,227,154,.7); }
+        .tq .a > div.sel { background: rgba(255,210,122,.22); border-color: #ffd27a; box-shadow: 0 0 0 2px #ffd27a inset; }
+        .tq .a > div.out { opacity: .45; text-decoration: line-through; cursor: default; } .tq .a i { font-style: normal; flex: none; font-size: 17px; }
         .ts { position: absolute; top: 214px; right: 18px; text-align: right; padding: 7px 12px; font-size: 16px; line-height: 1.6; display: none; min-width: 170px; }
         .ts b { color: #ffe39a; font-weight: 600; } .ts kbd, .tm kbd, .th kbd, .tg kbd { font: inherit; padding: 0 5px; border: 1px solid rgba(243,234,214,.5); margin: 0 2px; }
         .ts .pips { display: flex; gap: 3px; justify-content: flex-end; margin: 0 0 4px; }
         .ts .pips i { width: 15px; height: 8px; border: 1px solid rgba(243,234,214,.45); } .ts .pips i.done { border-color: transparent; background: var(--c); } .ts .pips i.cur { border-color: #ffe39a; box-shadow: 0 0 0 1px #ffe39a; }
-        .ts .clock { font-family: 'Cinzel', serif; font-size: 22px; letter-spacing: .08em; } .ts .clock.low { color: var(--hot); }
+        .ts .clock { font-family: var(--font-secondary); font-size: 22px; letter-spacing: .08em; } .ts .clock.low { color: var(--hot); }
         .ts .gems { display: inline-flex; gap: 8px; vertical-align: middle; } .tgem { width: 9px; height: 9px; background: var(--gold); transform: rotate(45deg); box-shadow: 0 0 8px var(--gold); } .tgem.hot { background: var(--hot); box-shadow: 0 0 8px var(--hot); }
         .tm { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); max-width: min(560px, calc(100vw - 420px)); padding: 7px 16px; text-align: center; display: none; font-size: 17px; line-height: 1.4; background: rgba(32, 22, 19,.93); }
         .tg { position: absolute; left: 18px; bottom: 22px; width: 264px; padding: 8px 12px 9px; display: none; font-size: 16px; line-height: 1.4; background: rgba(32, 22, 19,.94); }
-        .tg h5 { margin: 0 0 5px; font-family: 'Cinzel', serif; font-size: 14px; letter-spacing: .14em; color: var(--gold); display: flex; justify-content: space-between; } .tg h5 span { font-family: 'Pixelify Sans'; letter-spacing: .04em; color: var(--c); font-size: 16px; }
+        .tg h5 { margin: 0 0 5px; font-family: var(--font-secondary); font-size: 16px; letter-spacing: .14em; color: var(--gold); display: flex; justify-content: space-between; } .tg h5 span { font-family: var(--font-primary); letter-spacing: .04em; color: var(--c); font-size: 16px; }
         .tg .bar { height: 11px; background: rgba(255,255,255,.1); border: 1px solid rgba(217,180,106,.35); margin-bottom: 7px; } .tg .bar i { display: block; height: 100%; background: var(--c); transition: width .08s; }
         .tg canvas { display: block; width: 112px; height: 112px; margin: 0 auto 4px; background: rgba(255,255,255,.04); border: 1px solid rgba(217,180,106,.3); } .tg p { margin: 0; opacity: .85; }
         .th { position: absolute; top: 44%; left: 50%; transform: translate(-50%, -50%); width: min(620px, calc(100vw - 32px)); padding: 16px 24px 14px; display: none; font-size: 19px; line-height: 1.4; background: rgba(32, 22, 19,.96); }
-        .th h3 { margin: 0 0 8px; font-family: 'Cinzel', serif; font-size: 15px; letter-spacing: .16em; color: var(--gold); } .th ul { margin: 0; padding-left: 20px; } .th li { margin: 5px 0; } .th .go { text-align: right; font-size: 16px; color: var(--gold); margin: 10px 0 0; }
+        .th h3 { margin: 0 0 8px; font-family: var(--font-secondary); font-size: 16px; letter-spacing: .16em; color: var(--gold); } .th ul { margin: 0; padding-left: 20px; } .th li { margin: 5px 0; } .th .go { text-align: right; font-size: 16px; color: var(--gold); margin: 10px 0 0; }
+        /* the selection: a big pill above the bottom edge in the block's colour, its Space keycap pulsing, and a soft glow round the screen edge in the same colour */
+        html body .panel.tsel { position: absolute; left: 50%; bottom: 96px; transform: translateX(-50%); display: none; padding: 12px 26px; border-radius: 999px; font-size: 24px; line-height: 1.3; white-space: nowrap;
+          border: 2.5px solid var(--c); box-shadow: 0 0 0 4px rgba(0,0,0,.25), 0 0 26px var(--c), 0 10px 24px rgba(30,12,28,.45); animation: tsel-in .35s cubic-bezier(.3,1.5,.5,1) both; }
+        html body .panel.tsel b.mk { color: var(--c); font-size: 28px; margin-right: 4px; }
+        html body .panel.tsel kbd { font-size: 22px; padding: 2px 14px; margin: 0 6px; animation: tsel-key 1.1s ease-in-out infinite; }
+        .tvg { position: absolute; inset: 0; pointer-events: none; display: none; box-shadow: inset 0 0 90px 10px var(--c); opacity: .55; animation: tsel-vg 1.6s ease-in-out infinite; }
+        @keyframes tsel-in { from { transform: translateX(-50%) translateY(16px) scale(.9); opacity: 0 } to { transform: translateX(-50%); opacity: 1 } }
+        @keyframes tsel-key { 0%, 100% { box-shadow: 0 2px 0 rgba(60,30,50,.3), 0 0 0 0 var(--c) } 50% { box-shadow: 0 2px 0 rgba(60,30,50,.3), 0 0 18px 5px var(--c) } }
+        @keyframes tsel-vg { 0%, 100% { opacity: .35 } 50% { opacity: .6 } }
+        @media (prefers-reduced-motion: reduce) { html body .panel.tsel, html body .panel.tsel kbd, .tvg { animation: none; } }
         @media (max-width: 1100px) { .tq { width: calc(100vw - 32px); top: 70px; } .ts { top: auto; bottom: 80px; } .tg { bottom: 80px; } }
         .tower-on .tq, .tower-on .ts, .tower-on .tm, .tower-on .th, .tower-on .tg, .tower-on .tt-tag { font-variant-ligatures: none; }   /* the pixel font draws "fi" as an A */
         .tower-on #chat, .tower-on #help { display: none; }   /* the chat log and key hints sit over the tower; the tower has its own hints */`;
       document.head.appendChild(style);
       const ui = document.getElementById('ui'), mk = (cls) => { const e = document.createElement('div'); e.className = 'panel ' + cls; ui.appendChild(e); return e; };
-      const h = { style, q: mk('tq'), s: mk('ts'), m: mk('tm'), g: mk('tg'), h: mk('th'), qKey: '', sKey: '', gKey: '' };
+      const vg = document.createElement('div'); vg.className = 'tvg'; ui.insertBefore(vg, ui.firstChild);
+      const h = { style, q: mk('tq'), s: mk('ts'), m: mk('tm'), g: mk('tg'), h: mk('th'), sel: mk('tsel'), vg, selKey: '', qKey: '', sKey: '', gKey: '' };
       h.s.style.setProperty('--hot', STYLE[3].css); h.g.innerHTML = '<h5>BALANCE <span id="tgBand">steady</span></h5><div class="bar"><i id="tgFill"></i></div><canvas id="tgDiag" width="224" height="224"></canvas><p id="tgNote"></p>';
+      h.q.addEventListener('click', (e) => { const d = e.target.closest('[data-n]'); if (!d || !S || S.phase !== 'select' || cardOpen() || TF.talking) return; e.stopPropagation(); world.select(+d.dataset.n); });   // click an answer in the list to select its block
       h.gc = h.g.querySelector('#tgDiag'); h.gf = h.g.querySelector('#tgFill'); h.gb = h.g.querySelector('#tgBand'); h.gn = h.g.querySelector('#tgNote');
       return h;
     }
     const cardOpen = () => !!(bridge && bridge.card && bridge.card.open);
-    const helpOpen = () => !!hud && hud.h.style.display === 'block';
+    const helpOpen = () => !!intro && intro.isOpen();
     const sideName = (s) => CONTENT.SIDES[s].name;
     const flash = (good, text) => { if (bridge && bridge.flash) bridge.flash(good, text); };   // the shared gold / red flash (bridge-play.js)
     function say(html, secs = 2.8) { S.hint = secs; hud.m.innerHTML = html; hud.m.style.display = 'block'; }
     function drawHud(dt) {
       if (!S || !hud) return;
       const run = S.run, q = run.q(), talking = TF.talking, helping = helpOpen(), on = S.on && !talking && !helping && S.phase !== 'done' && S.phase !== 'collapse' && !(S.phase === 'card' && cardOpen());
-      const key = [run.i, S.phase === 'card', helping, talking, S.legend, [...run.st().struck].join(), S.phase === 'collapse'].join('|');
+      const key = [run.i, S.phase === 'card', helping, talking, S.legend, [...run.st().struck].join(), S.phase === 'collapse', world.selected].join('|');
       hud.q.style.display = on ? 'block' : 'none'; hud.q.classList.toggle('nolegend', !S.legend);
       if (key !== hud.qKey) {
         hud.qKey = key;
         const kicker = q.kind === 'finale' ? `FINAL CASE · CHOICE ${run.i - 3} OF 3` : `QUESTION ${run.i + 1} OF ${run.total()} · ${sideName(q.side).toUpperCase()}`;
-        hud.q.innerHTML = `<div class="k">${esc(kicker)}</div><div class="t">${esc(q.stem)}</div><div class="a">${q.options.map((o) => `<div class="${run.st().struck.has(o.n) ? 'out' : ''}"><i style="color:${STYLE[o.n - 1].css}">${STYLE[o.n - 1].mark}</i><b>${o.n}</b><span>${esc(o.text)}</span></div>`).join('')}</div>`;
+        hud.q.innerHTML = `<div class="k">${esc(kicker)}</div><div class="t">${esc(q.stem)}</div><div class="a">${q.options.map((o) => `<div data-n="${o.n}" class="${run.st().struck.has(o.n) ? 'out' : world.selected === o.n ? 'sel' : ''}"><i style="color:${STYLE[o.n - 1].css}">${STYLE[o.n - 1].mark}</i><b>${o.n}</b><span>${esc(o.text)}</span></div>`).join('')}</div>`;
       }
-      hud.s.style.display = on || (S.phase === 'card' && cardOpen()) ? 'block' : 'none';
-      const secs = Math.ceil(run.clock), sKey = [secs, run.wrong, run.i, run.placed, run.points(), muted()].join('|');
-      if (sKey !== hud.sKey) {
-        hud.sKey = sKey;
-        const pips = run.qs.map((st, i) => `<i class="${st.placed ? 'done' : ''}${i === run.i ? ' cur' : ''}" style="--c:${run.spec.questions[i].kind === 'finale' ? 'var(--gold)' : STYLE[SIDE_SLOT[run.spec.questions[i].side]].css}"></i>`).join('');
-        const gems = Array.from({ length: RULES.MAX_WRONG }, (_, i) => `<i class="tgem ${i < run.wrong ? 'hot' : ''}"></i>`).join('');   // gold while a try is still free, red once spent
-        hud.s.innerHTML = `<div class="pips" aria-hidden="true">${pips}</div><div class="clock ${secs <= 30 ? 'low' : ''}">${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}</div>Wrong tries <span class="gems">${gems}</span><br>Placed <b>${run.placed}/${run.total()}</b> · Points <b>${run.points()}</b><br><kbd>H</kbd> help · <kbd>M</kbd> sound ${muted() ? 'off' : 'on'} · <kbd>Esc</kbd> leave`;
-      }
+      hud.s.style.display = 'none';
+      ghud.show(on || (S.phase === 'card' && cardOpen()));
+      ghud.update({
+        round: { n: run.i + 1, total: run.total(), label: 'Question' },
+        time: { secs: run.clock, countdown: true },
+        mistakes: { n: run.wrong, max: RULES.MAX_WRONG },
+        score: run.points(),
+        extras: [{ label: 'Placed', value: `${run.placed} of ${run.total()}` }],
+        controls: [['H', 'Help'], ['M', muted() ? 'Unmute' : 'Mute'], ['Esc', 'Leave']],
+      });
       hud.g.style.display = on && S.phase === 'place' ? 'block' : 'none';
+      const seln = on && S.phase === 'select' && !cardOpen() ? world.selected : 0;   // a block picked and not yet pulled
+      if (String(seln) !== hud.selKey) {
+        hud.selKey = String(seln);
+        if (seln) { const c = STYLE[seln - 1].css; for (const e of [hud.sel, hud.vg]) e.style.setProperty('--c', c);
+          hud.sel.innerHTML = `<b class="mk">${STYLE[seln - 1].mark} ${seln}</b> selected · Hold <kbd>Space</kbd> to pull it out`;
+          hud.sel.style.display = 'none'; void hud.sel.offsetWidth; hud.sel.style.display = 'block'; hud.vg.style.display = 'block'; }   // re-shown, so the pop plays again on a new pick
+        else { hud.sel.style.display = 'none'; hud.vg.style.display = 'none'; }
+      }
       if (S.hint > 0) { S.hint -= dt; hud.m.style.display = S.hint <= 0 || !on ? 'none' : 'block'; }
+      else if (on && S.phase === 'select' && world.selected) hud.m.style.display = 'none';   // the selection pill speaks instead
       else if (on && S.phase === 'select' && coachSeen < 3 && !cardOpen()) { hud.m.innerHTML = COACH[Math.min(run.i, COACH.length - 1)]; hud.m.style.display = 'block'; }
       else if (on && S.phase === 'place') { hud.m.innerHTML = 'Move the block with the mouse or <kbd>←</kbd><kbd>→</kbd>. Then press <kbd>Space</kbd> or click to set it down.'; hud.m.style.display = 'block'; }
       else hud.m.style.display = 'none';
@@ -170,11 +195,7 @@
     const COACH_KEY = 'tokenfall.tower.coach'; let coachSeen = 0;
     try { coachSeen = +localStorage.getItem(COACH_KEY) || 0; } catch (e) {}
     const bumpCoach = () => { coachSeen++; try { localStorage.setItem(COACH_KEY, String(coachSeen)); } catch (e) {} };
-    function showHelp(on) {
-      if (!hud) return;
-      if (on) hud.h.innerHTML = '<h3>TOKEN TOWER</h3><ul><li>Four blocks carry four answers. Press <kbd>1</kbd>-<kbd>4</kbd> or click the block you think is right. Then hold <kbd>Space</kbd> to pull it.</li><li>Right block: it slides out and hovers. Set it on top where the gauge stays steady. Use <kbd>←</kbd><kbd>→</kbd> or the mouse, then <kbd>Space</kbd> or a click.</li><li>Wrong block: it jams and slides back. A Concept Card shows why, and the tower gets shakier. Three wrong tries in a run bring it down. A stack that tips does too.</li><li><kbd>A</kbd><kbd>D</kbd> or a drag turn the view. <kbd>Tab</kbd> hides the answer list. <kbd>M</kbd> sound. <kbd>E</kbd> continues. <kbd>S</kbd> skips talk and cards. <kbd>Esc</kbd> leaves (progress is kept, without mastery credit for an unfinished run).</li></ul><p class="go"><kbd>H</kbd> or <kbd>E</kbd> to close</p>';
-      hud.h.style.display = on ? 'block' : 'none';
-    }
+    function showHelp(on) { if (intro) { if (on) intro.open({ help: true }); else intro.close(); } }   // H: the intro card, as help
 
     // ---- the gauge: green / amber / red, and a top-down look at the weakest interface (the centre of mass against what holds it up) ----
     const BAND_NOTE = { green: 'Steady.', amber: 'Getting thin.', red: 'About to tip.', tip: 'It will tip.' }, BAND_WORD = { green: 'steady', amber: 'thin', red: 'risky', tip: 'TIPS' };
@@ -198,11 +219,8 @@
         waitTalk: null, brief: 0, cardOut: null, afterCard: null, maxH: E.height(spec.start.tower), summary: null, lastSecs: -1 };
       world.setTower(S.T); emit('run', { playerId: r.playerId, runIndex: r.runIndex, seed: spec.seed, seen: spec.seen.slice() });
       if (quiet) { TF.banner('A new tower', 'New questions'); showQuestion(); return; }
-      TF.banner('Token Tower', 'Pull the block that carries the answer');
-      TF.talk('Token Tower', coachSeen === 0
-        ? ['Welcome to the Token Tower. Seven blocks, seven answers.', 'Pick the block with the right answer and hold Space to pull it. A wrong block shows a Concept Card and the tower gets shakier. Three wrong tries and it falls.', 'Then set your block on top, steady. A and D turn the view. Tab hides the list. S skips talk. M mutes. Esc leaves.']
-        : ['Back for another tower? Same rules: pull right, stack steady.']);
-      afterTalk(showQuestion);
+      const hello = () => { TF.banner('Token Tower', 'Pull the block that carries the answer'); TF.talk('Token Tower', [coachSeen === 0 ? 'Welcome to the Token Tower! Press H any time to see how to play.' : 'Back for another tower? Good luck!']); afterTalk(showQuestion); };
+      if (intro.skipped()) hello(); else intro.open({ onStart: hello });
     }
     function showQuestion() {
       const run = S.run, q0 = run.q(), q = G.resolveQuestion(S.T, q0) || q0;
@@ -290,13 +308,15 @@
       else { TF.talk('Token Tower', [`${'★'.repeat(sum.stars)}${'☆'.repeat(3 - sum.stars)} ${sum.placed} of ${sum.total} placed, ${sum.wrongTries} wrong ${sum.wrongTries === 1 ? 'try' : 'tries'}.`, sum.flagged.length ? 'A few ideas will come back next time. That is the point.' : 'Come back for a different tower.']); afterTalk(() => leave()); }
     }
     play.closeDebrief = () => { if (!S || S.phase !== 'done') return; if (S.summary.collapsed) { const keep = S.legend; startRun(true); S.legend = keep; } else leave(); };   // a fallen tower is rebuilt with a new seed; a standing one is left
+    play.playAgain = () => { if (!S || S.phase !== 'done') return; const keep = S.legend; startRun(true); S.legend = keep; };   // a fresh tower and new questions, whether the last one fell or stood
+    play.leaveGame = () => { if (!S || S.phase !== 'done') return; leave(); };
     function leave() {
       if (!S) return;
       if (S.run && S.phase !== 'done') { flush(false); emit('abandon', { seen: S.run.spec.seen.slice(), placed: S.run.placed, wrongTries: S.run.wrong, points: S.run.points(), timeMs: Math.round(S.run.elapsed * 1000) }); }
-      bridge && bridge.card && bridge.card.hide(); showHelp(false); S.on = false;
+      bridge && bridge.card && bridge.card.hide(); showHelp(false); if (ghud) ghud.show(false); S.on = false;
       if (play.modal && play.modal.open()) { play.modal.hide && play.modal.hide(); }
       const s = S; S = null; for (const k in held) held[k] = false;
-      if (hud) for (const k of ['q', 's', 'm', 'g', 'h']) hud[k].style.display = 'none';
+      if (hud) { for (const k of ['q', 's', 'm', 'g', 'h', 'sel', 'vg']) hud[k].style.display = 'none'; hud.selKey = ''; }
       document.getElementById('ui').classList.remove('tower-on'); world.leave();
       return s;
     }
@@ -305,8 +325,11 @@
     function onKey(e) {
       if (!S || !S.on) return false;
       const a = audio(); if (a && a.init) a.init();
-      if (play.modal && play.modal.open()) { if (['KeyE', 'Escape', 'Enter'].includes(e.code) && !e.repeat) play.modal.close(); else if (play.modal.key) play.modal.key(e); return true; }
-      if (e.code === 'Escape' && !e.repeat) { if (helpOpen()) showHelp(false); else leave(); return true; }
+      if (ghud && ghud.handleKey(e)) return true;
+      if (intro && intro.handleKey(e)) { if (e.code === 'KeyM' && !e.repeat) a && a.toggle(); return true; }
+      if (play.modal && play.modal.open()) { if (play.modal.key && play.modal.key(e)) return true; if (['KeyE', 'Escape', 'Enter'].includes(e.code) && !e.repeat) play.modal.close(); return true; }
+      { const code = e.code === 'Enter' ? 'KeyE' : e.code === 'Escape' && cardOpen() && !helpOpen() ? 'KeyS' : e.code; if (code !== e.code) e = { code, key: e.key, repeat: e.repeat, shiftKey: e.shiftKey, preventDefault() {}, stopPropagation() {} }; }   // Enter works as E; Esc skips like S while a concept card is up (otherwise it leaves)
+      if (e.code === 'Escape' && !e.repeat) { ghud.confirmLeave(leave); return true; }
       if (e.code === 'KeyM' && !e.repeat) { a && a.toggle(); return true; }
       if (e.code === 'KeyH' && !e.repeat) { showHelp(!helpOpen()); return true; }
       if (e.code === 'KeyE' && !e.repeat) { if (helpOpen()) showHelp(false); else closeCard(); return true; }
@@ -348,7 +371,7 @@
 
     // ---- entry ----
     play.open = () => {
-      hud = hud || makeHud();
+      hud = hud || makeHud(); ghud = ghud || window.GameHUD.create(); ghud.reset(); intro = intro || window.IntroScreen.create(CONTENT.INTRO);
       return world.enter(() => { document.getElementById('ui').classList.add('tower-on'); startRun(false); });
     };
     play.register = function () {
@@ -356,7 +379,7 @@
       TF.life.push((t, dt) => frame(t, dt));
       const prev = TF.onKey; TF.onKey = (e) => (S && S.on ? onKey(e) : prev ? prev(e) : false);
       addEventListener('keyup', onKeyUp);
-      addEventListener('keydown', (e) => { if (e.code === 'KeyS' && !e.repeat && S && S.on && TF.talking && bridge && bridge.skipTalk) bridge.skipTalk(); });   // the lobby's dialogue takes the keys first, so S is read here
+      addEventListener('keydown', (e) => { if ((e.code === 'KeyS' || e.code === 'Escape') && !e.repeat && S && S.on && TF.talking && bridge && bridge.skipTalk) bridge.skipTalk(); });   // the lobby's dialogue takes the keys first, so S is read here
       TF.renderer.domElement.addEventListener('pointermove', onPointerMove);
       world.on('pull', onPull); world.on('click', () => release());
       world.on('friction', () => sfx('friction')); world.on('clunk', () => sfx('clunk')); world.on('lift', () => sfx('lift')); world.on('rumble', () => sfx('rumble'));

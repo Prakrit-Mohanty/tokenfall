@@ -1,7 +1,7 @@
 // The glitch-battle arena: a small three.js scene drawn behind the battle screen (encounter-ui.js). A paved plaza with two stone
 // platforms, the glitch and its colleague on the far one, TOKEN-1 on the near one; trees, hedges, lamps and offices around. It copies
 // the world's light, fog, sky and colour grade every frame, so a battle at dusk looks like dusk. Hits flash, shake and burst.
-// The stage (renderer, arena, grade) is built on the first battle and reused; each battle only adds and removes its three actors.
+// The stage (renderer, arena, grade, TOKEN-1) is built on the first battle and reused; each battle only adds and removes the glitch and colleague.
 // Browser: window.EncounterArena.open(...). Node: require() for the rules (frameAt, lookFor, pop, PLACES).
 (function () {
   const FRAME_MS = 160;
@@ -10,7 +10,7 @@
   const TOP = .62;
   const HIT_MS = 450;
   const SHAKE = { ms: 350, size: .12 };
-  const COLORS = { foeRing: 0xc7a8ff, meRing: 0x8ff0c8, aura: 0xb89cff, good: 0xffe9a8, bad: 0xff6a5a, eyeIdle: 0xffd27a, eyeHurt: 0xff6a5a, eyeCalm: 0x7ff0c0, lamp: 0xffc36a };
+  const COLORS = { foeRing: 0xc7a8ff, meRing: 0x8ff0c8, aura: 0xb89cff, good: 0xffe9a8, bad: 0xff6a5a, lamp: 0xffc36a };
 
   const frameAt = (ms, anim) => {
     const times = anim.durations || Array(anim.frames).fill(FRAME_MS), total = times.reduce((a, b) => a + b, 0);
@@ -35,11 +35,12 @@
   const softDot = () => dotTex || (dotTex = canvasTex(32, 32, (c) => { const g = c.createRadialGradient(16, 16, 0, 16, 16, 16); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.4, 'rgba(255,255,255,.6)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, 32, 32); }, { smooth: true }));
 
   // ---------- the people on the platforms ----------
+  // TOKEN-1 (js/models/token1-bot.js): one copy for the arena, taken out of the world; it shares the lobby TOKEN-1's materials, so it is
+  // kept, never disposed, and hidden between battles (its blink and glitch animation only runs while it is visible)
   const token1 = () => {
-    const g = new THREE.Group(), parts = window.Token1Body.build(THREE); g.add(parts.body);
+    const parts = token1Bot(0, 0); parts.g.parent.remove(parts.g); parts.g.visible = false;
     parts.arms[0].rotation.z = -.18; parts.arms[1].rotation.z = .18;
-    g.userData = { eyes: parts.eyes, halo: parts.halo };
-    return g;
+    return parts.g;
   };
 
   // the colleague: their real sprite from the game's atlas, standing behind their glitch
@@ -173,7 +174,8 @@ ${GRADE_TONE}${GRADE_FINISH}          gl_FragColor = vec4(c, 1.); }` });
     if (stage) return stage;
     const r = new THREE.WebGLRenderer({ antialias: true }); r.setPixelRatio(Math.min(devicePixelRatio, 2)); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
     r.domElement.className = 'enc-3d';
-    stage = { r, world: arena(), grade: gradePass(), cam: new THREE.PerspectiveCamera(28, 1, .1, 200) };
+    const world = arena(), t1 = token1(); world.scene.add(t1);
+    stage = { r, world, grade: gradePass(), cam: new THREE.PerspectiveCamera(28, 1, .1, 200), t1 };
     return stage;
   };
 
@@ -211,15 +213,15 @@ ${GRADE_TONE}${GRADE_FINISH}          gl_FragColor = vec4(c, 1.); }` });
   // ---------- one battle ----------
   // mount: the element to draw into (fills it); root: the battle screen (gets data-flash on a hit); shape: the glitch's model; who: the colleague's name
   const open = ({ mount, root, shape, who }) => {
-    const { r, world: w, grade, cam } = getStage(), { scene, sparks, foePad, mePad } = w;
+    const { r, world: w, grade, cam, t1 } = getStage(), { scene, sparks, foePad, mePad } = w;
     mount.appendChild(r.domElement);
     const FOE = V(PLACES.foe), ME = V(PLACES.me), FROM = V(PLACES.camFrom), TO = V(PLACES.camTo), LOOK = V(PLACES.look);
 
-    const actors = new THREE.Group(), foe = window.ArenaModels.glitch(THREE, shape), t1 = token1(), mate = colleague(who), glow = aura();
+    const actors = new THREE.Group(), foe = window.ArenaModels.glitch(THREE, shape), mate = colleague(who), glow = aura();
     foe.position.set(FOE.x + .25, TOP, FOE.z + .15); foe.rotation.y = -.35; foe.add(glow);
-    t1.position.set(ME.x, TOP, ME.z); t1.rotation.y = .55;
+    t1.position.set(ME.x, TOP, ME.z); t1.rotation.y = .55; t1.scale.setScalar(pop(0)); t1.visible = true;
     mate.position.set(FOE.x - 1.05, TOP, FOE.z - .75);
-    actors.add(foe, t1, mate); scene.add(actors);
+    actors.add(foe, mate); scene.add(actors);
 
     // sized whenever the mount's box changes: the battle screen is still hidden (0 x 0) when the arena opens
     const size = () => {
@@ -230,7 +232,7 @@ ${GRADE_TONE}${GRADE_FINISH}          gl_FragColor = vec4(c, 1.); }` });
     };
     const watchSize = new ResizeObserver(size); watchSize.observe(mount);
 
-    const t0 = performance.now(), fx = [], prop = foe.getObjectByName('prop'), eyeTo = new THREE.Color();
+    const t0 = performance.now(), fx = [], prop = foe.getObjectByName('prop');
     let raf = 0, last = t0, foeHit = -1e9, meHit = -1e9, calm = false, live = true;
     const flash = (kind) => { delete root.dataset.flash; void root.offsetWidth; root.dataset.flash = kind; };
     const lift = (obj, dy) => obj.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, dy, 0));
@@ -252,8 +254,6 @@ ${GRADE_TONE}${GRADE_FINISH}          gl_FragColor = vec4(c, 1.); }` });
       glow.userData.tick(t); glow.visible = !calm;
 
       t1.scale.setScalar(pop((t - .6) / .55)); t1.position.set(ME.x + Math.sin(mh * 30) * mh * .12, TOP + Math.abs(Math.sin(t * 2.2)) * .04, ME.z);
-      t1.userData.halo.scale.setScalar(1 + Math.sin(t * 3) * .2);
-      eyeTo.set(mh > .1 ? COLORS.eyeHurt : calm ? COLORS.eyeCalm : COLORS.eyeIdle); t1.userData.eyes.color.lerp(eyeTo, .2); t1.userData.eyes.emissive.lerp(eyeTo, .2);
 
       foePad.userData.ring.material.opacity = .35 + Math.sin(t * 2) * .12 + fh * .4; mePad.userData.ring.material.opacity = .35 + Math.sin(t * 2 + 1) * .12;
       mate.userData.tick(now - t0, cam);
@@ -272,7 +272,7 @@ ${GRADE_TONE}${GRADE_FINISH}          gl_FragColor = vec4(c, 1.); }` });
       close: () => {
         if (!live) return;
         live = false; cancelAnimationFrame(raf); watchSize.disconnect();
-        fx.forEach((f) => f.end()); scene.remove(actors); disposeActors(actors);
+        fx.forEach((f) => f.end()); scene.remove(actors); disposeActors(actors); t1.visible = false;
       },
     };
   };

@@ -10,13 +10,13 @@ const spot = (id) => E.SPOTS.find((s) => s.id === id);
 
 test('each of the five parts belongs to one minigame, in story order', () => {
   assert.deepStrictEqual(Object.values(E.PARTS).map((p) => p.id).sort(), [...E.MODULE_ORDER].sort());
-  assert.deepStrictEqual(Object.keys(E.PARTS).sort(), ['bridge', 'carrom', 'gallery', 'kitchen', 'mill']);
+  assert.deepStrictEqual(Object.keys(E.PARTS).sort(), ['bridge', 'carrom', 'gallery', 'jenga', 'kitchen']);
   for (const [game, p] of Object.entries(E.PARTS)) assert(p.name && p.icon && p.gain && p.lesson && p.game && p.where, game);
 });
 
-test('finishing a minigame gives its part; Jenga and unknown games give none', () => {
+test('finishing a minigame gives its part; unknown games give none', () => {
   assert.strictEqual(E.partFor('carrom').id, 'factcheck');
-  assert.strictEqual(E.partFor('jenga'), null);
+  assert.strictEqual(E.partFor('jenga').id, 'askfirst');
   assert.strictEqual(E.partFor('nope'), null);
 });
 
@@ -48,9 +48,9 @@ test('the lobby colleague is a first, gentle battle that explains the Glitch Log
   assert.strictEqual(s.kind, 'wander');
 });
 
-test('the Bangalore colleague says the road is not built yet', () => {
+test('the Bangalore colleague sends you to the train at the station across the bridge', () => {
   assert(/bangalore/i.test(spot('bangalore-road').hello.join(' ')));
-  assert(/not (built|ready)|still being built|coming soon/i.test(spot('bangalore-road').hello.join(' ')));
+  assert(/train/i.test(spot('bangalore-road').hello.join(' ')) && /station/i.test(spot('bangalore-road').hello.join(' ')));
 });
 
 test('each colleague with a part to point at names that minigame', () => {

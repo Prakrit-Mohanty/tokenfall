@@ -15,9 +15,6 @@ const esc = s => s.replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '
 const dlg = document.getElementById('dialog'), dlgName = dlg.querySelector('.name'), dlgText = dlg.querySelector('.text');
 let dialog = null;
 function talk(name, lines) { dialog = { name, lines, i: 0, ch: 0 }; dlgName.textContent = name; dlg.style.display = 'block'; }
-// while TOKEN-1's rules card is up, a new line waits hidden (and does not type); its keys close the card instead of skipping the line
-let talkHold = null;
-function holdTalk(onKey) { talkHold = onKey; dlg.style.visibility = onKey ? 'hidden' : ''; }
 function advanceDialog() {
   const l = dialog.lines[dialog.i];
   if (dialog.ch < l.length) { dialog.ch = l.length; return; }
@@ -33,14 +30,17 @@ const fadeEl = document.getElementById('fade');
 // ================= input =================
 const keys = {};
 addEventListener('keydown', e => {
-  if (dialog) { if (['Space', 'KeyE', 'Enter', 'Escape'].includes(e.code) && !e.repeat) (talkHold || advanceDialog)(); e.preventDefault(); return; }
+  if (dialog) { if (['Space', 'KeyE', 'Enter', 'Escape'].includes(e.code) && !e.repeat) advanceDialog(); e.preventDefault(); return; }
   if (TF.onKey && TF.onKey(e)) { e.preventDefault(); return; }
   keys[e.code] = true;
   if (e.code === 'Space' && !e.repeat) { hero.trigger('jump'); e.preventDefault(); }
   if (e.code === 'KeyE' && !e.repeat && nearest) nearest.act();
   if (e.code === 'KeyV' && !e.repeat) setCamView(camView ^ 1);
+  if (e.code === 'KeyM' && !e.repeat && !traveling && !playerLocked && window.WorldMap) WorldMap.open();   // M: the lobby map (the map board's own); M again, E or Esc closes it
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
+// a left click anywhere also moves a dialogue on (like E, Space, Enter or Escape), and the click goes no further
+addEventListener('mousedown', e => { if (dialog && e.button === 0) { advanceDialog(); e.preventDefault(); e.stopPropagation(); } }, true);
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 
 // ================= large text =================

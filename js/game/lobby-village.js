@@ -1,6 +1,6 @@
 // TokenFall: the village lobby. A paved plaza with the coin fountain in a reflecting pool and four roads out: west past the
-// food stalls to the airport, east past Token Brew to Pune, south past the pond to the Glass Bridge, north over the river
-// to HQ. Modern homes ring the plaza; holo signs, info screens, an EV bay, the Prompt Lab pavilion and a few robots add the AI era.
+// food stalls to the airport, east past Token Brew to Pune, south past the pond to the Glass Bridge, north over the arched bridge
+// to the railway station (trains to Bengaluru). Modern homes ring the plaza; holo signs, info screens, an EV bay, the Prompt Lab pavilion and a few robots add the AI era.
 // Classic script: shares one global scope with the other js/game files, loaded in order by index.html.
 
 const V_PLAZA = [-12, -10, 12, 10];
@@ -45,8 +45,8 @@ const V_HOMES = [
 ];
 const V_EXTRA_PATHS = [[0, -42.2, 5, 9.4], [5.15, 26, 5.1, 1.8], [32.4, -6, 5.6, 3]];
 const V_FENCES = [[-14, -4, -14, -9.5], [14.5, 4, 14.5, 7.5], [-14.5, 4, -14.5, 9], [-34, -4.2, -38, -4.2], [29.5, 4.2, 31, 4.2]];
-const V_LAMPS = [[-11.4, -9.4, 1], [11.4, 9.4, 1], [-11.4, 9.4, 0], [11.4, -9.4, 0], [-3.6, -14, 0], [3.6, -17, 1], [-3.6, 16, 1], [3.6, 30, 0], [-16, -3.6, 1], [-30, 3.6, 0], [16, 3.6, 1], [30, -3.6, 0], [-3.6, -28.5, 0], [3.6, 35, 0]];
-const V_HOLOS = [[0, -10.8, 0, '▲ HQ'], [-12.8, 0, Math.PI / 2, '◀ AIRPORT'], [12.8, 0, -Math.PI / 2, 'PUNE ▶'], [0, 10.8, Math.PI, '▼ GLASS BRIDGE']];
+const V_LAMPS = [[-11.4, -9.4, 1], [11.4, 9.4, 1], [-11.4, 9.4, 0], [11.4, -9.4, 0], [-3.6, -14, 0], [3.6, -17, 1], [-3.6, 16, 1], [3.6, 30, 0], [-13.4, -3.6, 1], [-30, 3.6, 0], [16, 3.6, 1], [30, -3.6, 0], [-3.6, -28.5, 0], [3.6, 35, 0]];
+const V_HOLOS = [[0, -10.8, 0, '▲ STATION'], [-12.8, 0, Math.PI / 2, '◀ AIRPORT'], [12.8, 0, -Math.PI / 2, 'PUNE ▶'], [0, 10.8, Math.PI, '▼ GLASS BRIDGE']];
 const V_AI_TIPS = ['AI tip: an AI can sound sure of itself and still be wrong. Check answers that matter.', 'AI tip: give it context. "Summarise this for a new joiner" beats "summarise this".', 'AI tip: never paste passwords or private customer data into a chatbot.'];
 
 const vInRect = (r, x, z, m = 0) => x > r[0] - m && x < r[2] + m && z > r[1] - m && z < r[3] + m;
@@ -67,11 +67,12 @@ function vDoorPath(c) {
   return null;
 }
 const V_PATHS = [...V_HOMES.map(vDoorPath).filter(Boolean), ...V_EXTRA_PATHS];
-// the Prompt Kitchen's staff door is Token Brew's own door: where it is, where to stand, where the hero comes back out (kitchen-world.js adds the board, the twinkle and the prompt)
+// the Token Brew Kitchen's staff door is Token Brew's own door: where it is, where to stand, where the hero comes back out (kitchen-world.js adds the board, the twinkle and the prompt)
 V_GAME_SPOTS.kitchen = (() => { const d = vDoor(V_HOMES.find((h) => h.cafe)); return { door: [d.x, d.z], dir: [d.dirX, d.dirZ], stand: [d.x + d.dirX * 1.4, d.z + d.dirZ * 1.4], ret: [d.x + d.dirX * 2.1, d.z + d.dirZ * 2.1] }; })();
 const vPaved = (x, z, m = 0) => vInRect(V_PLAZA, x, z, m) || V_ROADS.some((r) => vInRect(r, x, z, m)) || V_PATHS.some(([px, pz, w, d]) => vInRect([px - w / 2, pz - d / 2, px + w / 2, pz + d / 2], x, z, m));
 const vWater = (x, z, m = 0) => vInRect(V_RIVER, x, z, m) || Math.hypot(x - V_POND[0], z - V_POND[1]) < V_POND[2] + m;
-const vClear = (x, z, m) => !vPaved(x, z, m) && !vWater(x, z, m) && !vInRect(V_MOW, x, z, m) && !vInRect(V_GAMES_LAWN, x, z, m) && !(walkable(x, z) && blocked(x, z, m));
+const V_STATION = [-32, -53, 19.8, -40.4];   // the station: the platform, its steps, the station house and the footbridge's stairs (station.js)
+const vClear = (x, z, m) => !vPaved(x, z, m) && !vWater(x, z, m) && !vInRect(V_MOW, x, z, m) && !vInRect(V_GAMES_LAWN, x, z, m) && !vInRect(V_STATION, x, z, m) && !(walkable(x, z) && blocked(x, z, m));
 
 const vCache = {};
 const vOnce = (key, make) => vCache[key] || (vCache[key] = make());
@@ -185,7 +186,7 @@ function vHome(c) {
   }
   if (inter) {
     const [name, verb, lines] = inter;
-    // the cafe's counter is its glass front; its own door is the way into the Prompt Kitchen (kitchen-world.js), so the two prompts are a few metres apart
+    // the cafe's counter is its glass front; its own door is the way into the Token Brew Kitchen (kitchen-world.js), so the two prompts are a few metres apart
     const at = cafe ? { x: x + cs * mx + s * (d / 2 + 1.4), z: z - s * mx + cs * (d / 2 + 1.4) } : { x: door.x + door.dirX * 1.4, z: door.z + door.dirZ * 1.4 };
     INTER.push({ x: at.x, z: at.z, r: 1.7, label: name, verb, act: () => talk(name, lines) });
   }
@@ -211,8 +212,10 @@ function vGround() {
   plane(2 * V_ISLAND, 2 * V_ISLAND, MAT.grass, 0, 0, 0, 2);
   // the paving: every area lays its own whole stones from its own edges (paving-layout.js), the fountain keeps its rings (paving.js), and the field is cut round the fountain's accent line and the planter
   const FO = 6.95;   // where the fountain's rings end (paving.js FO)
+  // the north road and the path beyond the river stop where the bridge's deck (arch-bridge.js) takes over: its stones run on from theirs
+  const toBridge = [V_ROADS[0][0], ARCH.zS, V_ROADS[0][2], V_ROADS[0][3]], [px, pz, pw, pd] = V_EXTRA_PATHS[0], pN = pz - pd / 2, fromBridge = [px, (pN + ARCH.zN) / 2, pw, ARCH.zN - pN];
   const plan = {
-    plaza: V_PLAZA, roads: V_ROADS, paths: V_PATHS, bothEnds: [V_EXTRA_PATHS[0]],   // bothEnds: the path between the bridge and HQ's door is open at both ends
+    plaza: V_PLAZA, roads: [toBridge, ...V_ROADS.slice(1)], paths: V_PATHS.map((p) => (p === V_EXTRA_PATHS[0] ? fromBridge : p)), bothEnds: [fromBridge],   // bothEnds: the path from the bridge to the station is open at both ends
     discs: [{ x: 0, z: 0, Rs: [FO], r0: 3.6, outerW: .6, ringless: true }, { x: V_PLANTER[0], z: V_PLANTER[1], Rs: [2.55, 2.6, 2.65, 2.7, 2.75, 2.8, 2.85, 2.9, 2.95, 3, 3.05, 3.1], r0: V_PLANTER[2] - .05, outerW: .6 }],
   };
   const layout = pavingLayout(plan);
@@ -240,12 +243,31 @@ function lathe(pts, mat, seg = 96) {   // pts are [radius, height], walked so th
 function waterDisc(r, y) { const w = new THREE.Mesh(new THREE.CircleGeometry(r, 96), waterMat); w.rotation.x = -Math.PI / 2; w.position.y = y; scene.add(w); return w; }
 function goldRing(r, y, tube = .035) { const m = add(new THREE.Mesh(new THREE.TorusGeometry(r, tube, 8, 96), MAT.gold), null, false); m.rotation.x = Math.PI / 2; m.position.y = y; return m; }
 
+// white marble with soft grey veins and a few warm gold threads, polished; the lathe's UVs tile it 8 times round and ~1.2 per metre up
+function marbleMaterial() {
+  return vOnce('marble', () => {
+    const tex = canvasTex(512, 512, (g, W, H) => {
+      g.fillStyle = '#f7f4ee'; g.fillRect(0, 0, W, H);
+      let sd = 77; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+      for (let i = 0; i < 260; i++) { g.fillStyle = `rgba(${225 + r() * 20 | 0},${222 + r() * 20 | 0},${218 + r() * 20 | 0},.25)`; g.beginPath(); g.arc(r() * W, r() * H, 10 + r() * 40, 0, 6.3); g.fill(); }   // cloudy depth
+      const vein = (w, col, n) => { for (let k = 0; k < n; k++) {   // wandering veins that wrap left-right and top-bottom, so the tile repeats seamlessly
+        let x = r() * W, y = r() * H, a = r() * 6.3; g.strokeStyle = col; g.lineWidth = w * (.5 + r()); g.lineCap = 'round';
+        for (let s = 0; s < 70; s++) { a += (r() - .5) * .7; const nx = x + Math.cos(a) * 7, ny = y + Math.sin(a) * 7;
+          for (const ox of [-W, 0, W]) for (const oy of [-H, 0, H]) { g.beginPath(); g.moveTo(x + ox, y + oy); g.lineTo(nx + ox, ny + oy); g.stroke(); }
+          x = nx; y = ny; if (r() < .04) g.lineWidth *= .7; } } };
+      vein(2.2, 'rgba(150,150,160,.35)', 7); vein(1, 'rgba(120,122,135,.45)', 10); vein(1.2, 'rgba(205,165,90,.45)', 3);
+    }, { keep: true });
+    return new THREE.MeshStandardMaterial({ map: tex, roughness: .22, metalness: 0, color: 0xffffff });
+  });
+}
+
 function tokenFountain(fx, fz) {
   const root = new THREE.Group(); root.position.set(fx, 0, fz); scene.add(root);
   const mount = (o) => { scene.remove(o); root.add(o); return o; };
   // basin: low step, wall, a rounded coping, then the inside wall down to the floor
   // stone like the paving: the basin is 24 stones round in courses .35 high (their joints line up with the paving's 24 wedges), the bowls and stem one carved block
-  const basinStone = stoneRoundMaterial({ c: [fx, fz], n: 24, h: .35, y0: .2, rows: [3.1, 3.5, 3.72] }), carvedStone = stoneRoundMaterial({ c: [fx, fz], n: 0 });
+  const basinStone = marbleMaterial(), carvedStone = basinStone.clone();
+  carvedStone.side = THREE.DoubleSide; if (carvedStone.emissive) { carvedStone.emissive.set(0xfff4e6); carvedStone.emissiveIntensity = .22; }   // the bowls' undersides and the stem read as lit marble through the water, not a dark hole   // polished white marble, so the fountain reads as a grand centrepiece, not more paving
   mount(lathe([[3.72, 0], [3.72, .1], [3.56, .14], [3.5, .2], [3.5, .55], ...arc(3.3, .55, .2, 0, Math.PI), [3.1, .3], [2.95, .2], [0, .2]], basinStone));
   mount(waterDisc(3.13, .47));
   // pedestal, lower bowl, stem, upper bowl (one profile; the inner surfaces hold the bowl water)
@@ -259,28 +281,13 @@ function tokenFountain(fx, fz) {
   for (const [r, y] of [[3.1, .56]]) {   // one thin highlight at the water's edge; nothing glows outside the rim
     const led = new THREE.Mesh(new THREE.TorusGeometry(r, .035, 6, 128), vGlow(V_LED)); led.rotation.x = Math.PI / 2; led.position.y = y; mount(led); }
 
-  // water: soft round drops on arcs. Each stream is [jets, drops per jet, r0, y0, r1, y1, lift, speed]: a drop flies from (r0, y0) to (r1, y1) bulging up by `lift`
-  const STREAMS = [[6, 8, .05, 1.66, .35, 1.66, .4, .7], [16, 4, .9, 1.72, 1.14, 1.2, .04, .5], [10, 16, 1.45, 1.3, 2.75, .48, .55, .75], [10, 8, 1.45, 1.3, 2.15, .48, .3, .6]];
-  const N = STREAMS.reduce((n, [j, d]) => n + j * d, 0), pos = new Float32Array(N * 3), geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  const drop = canvasTex(32, 32, (g) => { const r = g.createRadialGradient(16, 16, 0, 16, 16, 16); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(.45, 'rgba(235,250,255,.85)'); r.addColorStop(1, 'rgba(235,250,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 32, 32); }, { smooth: true });
-  const jets = new THREE.Points(geo, new THREE.PointsMaterial({ map: drop, color: 0xffffff, size: .32, transparent: true, opacity: 1, depthWrite: false, fog: false, toneMapped: false }));
-  jets.userData.dyn = true; jets.frustumCulled = false; root.add(jets);
-  const RIP = 10, ripples = Array.from({ length: RIP }, (_, j) => {   // rings spreading from where the long arcs land
-    const m = new THREE.Mesh(new THREE.RingGeometry(.85, 1, 32), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false, fog: false }));
-    const a = (j + .5) / RIP * Math.PI * 2; m.rotation.x = -Math.PI / 2; m.position.set(Math.cos(a) * 2.75, .485, Math.sin(a) * 2.75); m.userData.dyn = true; root.add(m); return m;
-  });
-  anim.push(t => {
-    let i = 0;
-    for (const [J, D, r0, y0, r1, y1, lift, sp] of STREAMS) for (let j = 0; j < J; j++) for (let k = 0; k < D; k++, i += 3) {
-      const a = j / J * Math.PI * 2 + r0 * 2, u = (t * sp + k / D + j * .13) % 1, r = r0 + (r1 - r0) * u;
-      pos[i] = Math.cos(a) * r; pos[i + 1] = y0 + (y1 - y0) * u + lift * 4 * u * (1 - u); pos[i + 2] = Math.sin(a) * r;
-    }
-    geo.attributes.position.needsUpdate = true;
-    ripples.forEach((m, j) => { const k = (t * .7 + j * .37) % 1; m.scale.setScalar(.12 + k * .6); m.material.opacity = (1 - k) * (1 - k) * .8; });
-  });
+  // the moving water: sheets over each lip, jets from the rim, and foam, rings, droplets and mist where it all lands (fountain-water.js)
+  fountainWater(root, { basin: [.47, 3.13], low: [1.19, 1.28], up: [1.63, .78] });
 
   const coinFace = std(TX.coin, 0, { emissive: 0xffffff, emissiveMap: TX.coin, emissiveIntensity: .35, roughness: .5, metalness: .3 });
-  const coin = add(new THREE.Mesh(new THREE.CylinderGeometry(1, 1, .18, 96), [MAT.gold, coinFace, coinFace])); coin.rotation.x = Math.PI / 2;
+  // the coin casts no shadow: hovering over the fountain, its spinning disc threw a dark band down across the bowls and through the falling water
+  // (a black edge with a grey sheet under it, like a curtain), so it is cut out of the sun's shadow pass for good, and asks no contact shade either
+  const coin = add(new THREE.Mesh(new THREE.CylinderGeometry(1, 1, .18, 96), [MAT.gold, coinFace, coinFace]), null, false); coin.rotation.x = Math.PI / 2; coin.receiveShadow = false; coin.userData.noContact = true;
   const coinG = new THREE.Group(); coinG.add(coin); coinG.scale.setScalar(.88); scene.add(coinG); coinG.userData.dyn = true;
   anim.push(t => { coinG.position.set(fx, 2.95 + Math.sin(t * 1.4) * .12, fz); coinG.rotation.y = t * .7; });
   colCirc(fx, fz, 3.75);
@@ -291,19 +298,13 @@ function vFountain() { tokenFountain(0, 0); }
 
 function vRiverAndBridge() {
   const [x0, z0, x1, z1] = V_RIVER, zc = (z0 + z1) / 2, w = z1 - z0;
-  const water = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, w), waterMat); water.rotation.x = -Math.PI / 2; water.position.set(0, .05, zc); scene.add(water);
-  for (const [a, b] of [[x0, -2.6], [2.6, x1]]) {
+  riverWater(V_RIVER);   // the moving water, the leaves riding it and the fish (river.js)
+  const bw = ARCH.x1 + ARCH.curb;   // the river's kerbs run up to the bridge's stone walls
+  for (const [a, b] of [[x0, -bw], [bw, x1]]) {
     for (const z of [z0, z1]) box(b - a, .35, .4, MAT.concrete, (a + b) / 2, 0, z);
     colBox(Math.max(a, -V_HALF), z0 - .2, Math.min(b, V_HALF), z1 + .2);
   }
-  box(5, .14, w + 1.4, MAT.wood, 0, .05, zc);
-  for (const s of [-1, 1]) {
-    for (let z = z0 - .6; z <= z1 + .7; z += 1.5) box(.08, 1.1, .08, MAT.metal, s * 2.45, .19, z);
-    box(.06, .85, w + 1.4, vGlass(), s * 2.45, .3, zc, { cast: false });
-    box(.12, .08, w + 1.5, MAT.metal, s * 2.45, 1.26, zc);
-    box(.05, .04, w + 1.4, vGlow(V_LED_COOL), s * 2.38, .22, zc, { cast: false });
-    colBox(s * 2.45 - .12, z0 - .7, s * 2.45 + .12, z1 + .7);
-  }
+  archBridge();   // the stone arch, paved like the road it carries on from (arch-bridge.js)
   for (let i = 0; i < 70; i++) { const x = rr(-V_ISLAND + 1, V_ISLAND - 1), z = (rnd() < .5 ? z0 : z1) + rr(-.5, .5); if (Math.abs(x) > 3.4) box(.06, rr(.7, 1.5), .06, MAT.leafB, x, 0, z, { cast: false }); }
 }
 
@@ -361,11 +362,6 @@ function vLeaderboard() {
   ledSign(['LEADERBOARD'], '#ffd27a', cx, .62, z + .02, 3.2, .5);
   colBox(cx - 4.3, z - .35, cx + 4.3, z + .3);
   INTER.push({ x: cx, z: z + 2.2, r: 2.6, label: 'Leaderboard', verb: 'View', act: openBoard });
-}
-
-function vHQ() {
-  const front = hq(0, -52);
-  INTER.push({ x: 0, z: front + 1.4, r: 1.8, label: 'HQ Office', verb: 'Read', act: () => talk('HQ Office', ['The doors are locked. A sign says: “Coming soon.”', 'Looking for the office? It\'s in the Calfus building, through the Pune gate.']) });
 }
 
 function vFence(x0, z0, x1, z1) {
@@ -429,10 +425,232 @@ function vTotem(x, z, title, body, name, talkLines) {
   INTER.push({ x, z: z + 1.2, r: 1.4, label: name, verb: 'Read', act: () => talk(name, talkLines) });
 }
 
+// the lobby's directory: a painted wooden signboard on two posts under a little roof, one coloured arrow plank per destination (pointing the way
+// it lies as you face the board), each with its picture, so it reads at a glance. Drawn at 512 x 640 and redrawn once the round sign face has loaded.
+const DIR_ROWS = [['Station', '🚆', 'up', '#3fa89c', '#23705f'], ['Airport', '✈️', 'left', '#4f9fe0', '#2a63a0'], ['Pune', '🛺', 'right', '#f08a3c', '#b0521a'], ['Glass Bridge', '🌉', 'down', '#e2a93a', '#9a6a14']];
+function drawDirectory(g, W, H) {
+  const F = (px) => `700 ${px}px "Fredoka", ${SIGN_FONT}`;
+  const rr = (x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
+  // the painted board: cream, with soft vertical grain and a darker rim
+  const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#fff6e2'); bg.addColorStop(1, '#f6e2c0'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+  g.globalAlpha = .07; g.fillStyle = '#8a5a34'; for (let x = 0; x < W; x += 18) g.fillRect(x + ((x * 7) % 5), 0, 2, H); g.globalAlpha = 1;
+  g.lineWidth = 14; g.strokeStyle = '#e2c49a'; g.strokeRect(7, 7, W - 14, H - 14);
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+  // the heading on a teal ribbon
+  g.fillStyle = '#2f8f86'; g.beginPath(); g.moveTo(40, 50); g.lineTo(W - 40, 50); g.lineTo(W - 62, 92); g.lineTo(W - 40, 134); g.lineTo(40, 134); g.lineTo(62, 92); g.closePath(); g.fill();
+  rr(70, 44, W - 140, 84, 22); g.fillStyle = '#4fb3a9'; g.fill();
+  g.font = F(56); g.lineWidth = 10; g.strokeStyle = '#1f5f58'; g.strokeText('Welcome!', W / 2, 88); g.fillStyle = '#ffffff'; g.fillText('Welcome!', W / 2, 88);
+  g.font = F(24); g.fillStyle = '#a07850'; g.fillText('TokenFall Lobby', W / 2, 160);
+  // the arrow planks
+  DIR_ROWS.forEach(([name, icon, dir, col, dk], i) => {
+    const y = 196 + i * 106, h = 84, x0 = 40, x1 = W - 40, tip = 40;
+    const plank = (dy) => {
+      g.beginPath();
+      if (dir === 'left') { g.moveTo(x0, y + dy + h / 2); g.lineTo(x0 + tip, y + dy); g.lineTo(x1 - 14, y + dy); g.arcTo(x1, y + dy, x1, y + dy + h, 14); g.arcTo(x1, y + dy + h, x0, y + dy + h, 14); g.lineTo(x0 + tip, y + dy + h); }
+      else if (dir === 'right') { g.moveTo(x1, y + dy + h / 2); g.lineTo(x1 - tip, y + dy + h); g.lineTo(x0 + 14, y + dy + h); g.arcTo(x0, y + dy + h, x0, y + dy, 14); g.arcTo(x0, y + dy, x1, y + dy, 14); g.lineTo(x1 - tip, y + dy); }
+      else rr(x0, y + dy, x1 - x0, h, 18);
+      g.closePath();
+    };
+    plank(8); g.fillStyle = dk; g.fill();
+    plank(0); const pg = g.createLinearGradient(0, y, 0, y + h); pg.addColorStop(0, col); pg.addColorStop(1, dk); g.fillStyle = col; g.fill(); g.globalAlpha = .25; g.fillStyle = pg; g.fill(); g.globalAlpha = 1;
+    g.fillStyle = 'rgba(255,255,255,.28)'; rr(x0 + 22, y + 8, x1 - x0 - 44, 10, 5); g.fill();
+    // the picture in a white disc, at the end the plank does not point to
+    const ix = dir === 'right' ? x0 + 52 : dir === 'left' ? x1 - 52 : x0 + 52;
+    g.beginPath(); g.arc(ix, y + h / 2, 30, 0, Math.PI * 2); g.fillStyle = '#fffaf0'; g.fill();
+    g.font = '36px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif'; g.fillText(icon, ix, y + h / 2 + 2);
+    // the name, and for up / down a round arrow badge
+    let tx = (x0 + x1) / 2 + (dir === 'left' ? -16 : dir === 'right' ? 16 : 22);
+    let fs = 40; g.font = F(fs); while (g.measureText(name).width > 250 && fs > 24) g.font = F(--fs);
+    g.lineWidth = 8; g.strokeStyle = dk; g.strokeText(name, tx, y + h / 2 + 2); g.fillStyle = '#ffffff'; g.fillText(name, tx, y + h / 2 + 2);
+    if (dir === 'up' || dir === 'down') {
+      const bx = x1 - 46, by = y + h / 2; g.beginPath(); g.arc(bx, by, 24, 0, Math.PI * 2); g.fillStyle = '#fffaf0'; g.fill();
+      g.beginPath(); const s = dir === 'up' ? -1 : 1; g.moveTo(bx, by + 13 * s); g.lineTo(bx - 13, by - 6 * s); g.lineTo(bx + 13, by - 6 * s); g.closePath(); g.fillStyle = dk; g.fill();
+    }
+  });
+}
+function vDirectory(x, z, name, talkLines) {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 640; const g = c.getContext('2d'); drawDirectory(g, 512, 640);
+  const t = new THREE.CanvasTexture(c); t.anisotropy = 8;
+  if (document.fonts && document.fonts.load) document.fonts.load('700 40px "Fredoka"').then(() => { g.clearRect(0, 0, 512, 640); drawDirectory(g, 512, 640); t.needsUpdate = true; }).catch(() => {});
+  const W = 1.5, H = 1.875, base = .55;
+  for (const dx of [-W / 2 - .02, W / 2 + .02]) box(.14, base + H + .25, .14, MAT.darkWood, x + dx, 0, z);   // the two posts
+  box(W + .16, H + .16, .1, MAT.darkWood, x, base - .08, z);                                                  // the frame behind the board
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshStandardMaterial({ map: t, roughness: .8, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: .18 }));
+  add(face, null, false); face.position.set(x, base + H / 2, z + .06);
+  // a little gabled roof over it
+  for (const s of [-1, 1]) { const r = box(W / 2 + .32, .07, .4, MAT.wood, x + s * (W / 4 + .1), base + H + .28, z); r.rotation.z = -s * .32; }
+  box(.4, .3, .3, MAT.darkWood, x - W / 2 + .1, 0, z + .32); box(.4, .3, .3, MAT.darkWood, x + W / 2 - .1, 0, z + .32);   // two planter boxes at its foot
+  colBox(x - W / 2 - .2, z - .2, x + W / 2 + .2, z + .5); contact(x, z, 1.2, .6);
+  INTER.push({ x, z: z + 1.2, r: 1.4, label: name, verb: 'Read', act: () => talk(name, talkLines) });
+}
+
+// the lobby map: a park-style interpretive board on two legs, tilted back for reading, beside the directory. A drawn plan of the village (north up):
+// the plaza and fountain in the middle, the station over the river, the airport west, Pune east, the pond and the Glass Bridge south, with a legend and a
+// "you are here" pin. 768 x 480, redrawn once the sign face has loaded.
+function drawLobbyMap(g, W, H) {
+  const F = (w, px) => `${w} ${px}px "Fredoka", ${SIGN_FONT}`;
+  const rr = (x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
+  g.fillStyle = '#4a2e36'; g.fillRect(0, 0, W, H);                                                    // the board's dark frame
+  g.fillStyle = '#9cc84a'; g.fillRect(14, 14, W - 28, 50);                                           // the title strip
+  g.textBaseline = 'middle'; g.textAlign = 'left'; g.font = F(700, 30); g.fillStyle = '#2f4a12'; g.fillText('TOKENFALL LOBBY  ·  MAP', 30, 40);
+  // the plan
+  const mx = 24, my = 78, mw = 470, mh = 378; rr(mx, my, mw, mh, 10); g.fillStyle = '#f4efe2'; g.fill();
+  g.save(); rr(mx, my, mw, mh, 10); g.clip();
+  const zone = (x, y, w, h, c, r = 18) => { rr(mx + x, my + y, w, h, r); g.fillStyle = c; g.fill(); };
+  g.fillStyle = '#7cc0e8'; g.beginPath(); g.moveTo(mx, my + 64); g.bezierCurveTo(mx + 150, my + 40, mx + 300, my + 92, mx + mw, my + 58); g.lineTo(mx + mw, my + 92); g.bezierCurveTo(mx + 300, my + 124, mx + 150, my + 72, mx, my + 98); g.closePath(); g.fill();   // the river
+  zone(170, 8, 130, 46, '#e04a5a');                // the station, over the river
+  zone(8, 120, 120, 170, '#f2b23a');               // the airport, west
+  zone(342, 120, 120, 170, '#3fa89c');             // Pune, east
+  zone(150, 128, 170, 150, '#ecdcc0', 75);         // the plaza
+  g.beginPath(); g.arc(mx + 235, my + 203, 26, 0, Math.PI * 2); g.fillStyle = '#7cc0e8'; g.fill(); g.lineWidth = 5; g.strokeStyle = '#fff'; g.stroke();   // the fountain
+  zone(130, 300, 90, 60, '#7cc0e8', 30);           // the pond
+  zone(250, 300, 110, 66, '#8f6ad8');              // the Glass Bridge, south
+  g.strokeStyle = '#fff'; g.lineWidth = 12; g.lineCap = 'round';                                    // the paths out of the plaza
+  for (const [x0, y0, x1, y1] of [[235, 128, 235, 54], [150, 203, 128, 203], [320, 203, 342, 203], [270, 278, 300, 300]]) { g.beginPath(); g.moveTo(mx + x0, my + y0); g.lineTo(mx + x1, my + y1); g.stroke(); }
+  g.textAlign = 'center'; g.fillStyle = '#ffffff'; g.font = F(700, 20);
+  for (const [t, x, y] of [['Station', 235, 31], ['Airport', 68, 205], ['Pune', 402, 205], ['Glass', 305, 324], ['Bridge', 305, 346]]) g.fillText(t, mx + x, my + y);
+  g.fillStyle = '#7a5a3a'; g.font = F(600, 15); g.fillText('Plaza', mx + 235, my + 250); g.fillText('Pond', mx + 175, my + 330);
+  // you are here: a red pin at the south-west of the plaza
+  const px = mx + 196, py = my + 262; g.beginPath(); g.arc(px, py - 16, 11, 0, Math.PI * 2); g.moveTo(px - 10, py - 12); g.lineTo(px, py + 2); g.lineTo(px + 10, py - 12); g.fillStyle = '#e8322a'; g.fill(); g.beginPath(); g.arc(px, py - 16, 4, 0, Math.PI * 2); g.fillStyle = '#fff'; g.fill();
+  g.restore();
+  // the compass
+  g.fillStyle = '#4a2e36'; g.font = F(700, 16); g.fillText('N', mx + mw - 24, my + mh - 46); g.beginPath(); g.moveTo(mx + mw - 24, my + mh - 38); g.lineTo(mx + mw - 31, my + mh - 18); g.lineTo(mx + mw - 17, my + mh - 18); g.closePath(); g.fill();
+  // the legend
+  const lx = 512; g.textAlign = 'left';
+  [['#e04a5a', 'Station', 'Trains to Bengaluru'], ['#f2b23a', 'Airport', 'Flights to Pleasanton'], ['#3fa89c', 'Pune', 'Crescent Bay · ABZ'], ['#8f6ad8', 'Glass Bridge', 'Guess the right tile'], ['#ecdcc0', 'Plaza', 'Fountain · leaderboard']].forEach(([c, t, sub], i) => {
+    const y = 92 + i * 66; g.fillStyle = c; g.fillRect(lx, y, W - lx - 26, 6);
+    rr(lx, y + 16, 22, 22, 5); g.fill(); g.fillStyle = '#ffffff'; g.font = F(700, 21); g.fillText(t, lx + 32, y + 28);
+    g.fillStyle = '#d9c3cb'; g.font = F(500, 15); g.fillText(sub, lx + 32, y + 50);
+  });
+  g.fillStyle = '#e8322a'; g.beginPath(); g.arc(lx + 11, 438, 9, 0, Math.PI * 2); g.fill(); g.fillStyle = '#ffffff'; g.font = F(700, 19); g.fillText('You are here', lx + 32, 439);
+}
+// the board's face around the illustrated map: a wooden frame with corner bolts, a green title strip with a pin, the map, and a "press E" tag
+// the board's plain map: sea, a green island, the river, sandy paths to the four places, each a big coloured disc with its name, and the pin
+function simpleMap(g, x, y, w, h) {
+  const F = (px) => `700 ${px}px "Fredoka", ${SIGN_FONT}`, cx = x + w / 2, cy = y + h / 2 + 4, RX = w * .44, RY = h * .41;
+  const rr = (px, py, pw, ph, r) => { g.beginPath(); g.moveTo(px + r, py); g.arcTo(px + pw, py, px + pw, py + ph, r); g.arcTo(px + pw, py + ph, px, py + ph, r); g.arcTo(px, py + ph, px, py, r); g.arcTo(px, py, px + pw, py, r); g.closePath(); };
+  // sea with a few wave ticks
+  g.fillStyle = '#9fd8f2'; g.fillRect(x, y, w, h); g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 2;
+  for (const [a, b] of [[.08, .12], [.86, .18], [.1, .85], [.9, .82], [.5, .06], [.32, .93]]) { g.beginPath(); g.arc(x + w * a, y + h * b, 6, Math.PI * 1.1, Math.PI * 1.9); g.stroke(); }
+  // the island: a soil edge under a grass top, a lighter meadow
+  g.fillStyle = '#8a5a34'; g.beginPath(); g.ellipse(cx, cy + 12, RX, RY, 0, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#5e9a2e'; g.beginPath(); g.ellipse(cx, cy + 5, RX, RY, 0, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#9ed35a'; g.beginPath(); g.ellipse(cx, cy, RX, RY, 0, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#b4e070'; g.beginPath(); g.ellipse(cx - RX * .45, cy - RY * .45, RX * .3, RY * .18, 0, 0, Math.PI * 2); g.fill(); g.beginPath(); g.ellipse(cx + RX * .5, cy + RY * .5, RX * .28, RY * .16, 0, 0, Math.PI * 2); g.fill();
+  // the river and its bridge
+  const rv = (t) => [x + w * (.13 + .74 * t), cy - RY * .55 - Math.sin(t * Math.PI * 2) * 10 + (t - .5) * 10];
+  g.strokeStyle = '#3e9fd8'; g.lineWidth = 18; g.lineCap = 'round'; g.beginPath(); for (let t = 0; t <= 1.001; t += .05) { const [px, py] = rv(t); t ? g.lineTo(px, py) : g.moveTo(px, py); } g.stroke();
+  g.strokeStyle = '#7cc8f0'; g.lineWidth = 6; g.stroke();
+  // paths from the plaza, with a darker edge
+  const ends = { Station: [cx, cy - RY * .82], Airport: [cx - RX * .8, cy], Pune: [cx + RX * .8, cy], 'Glass Bridge': [cx, cy + RY * .8] };
+  for (const [wd, col] of [[18, '#e2b06a'], [12, '#f8d8a0']]) { g.strokeStyle = col; g.lineWidth = wd; for (const k in ends) { g.beginPath(); g.moveTo(cx, cy); g.lineTo(ends[k][0], ends[k][1]); g.stroke(); } }
+  const [bx, by] = [cx, rv(.5)[1]]; g.fillStyle = '#a0683a'; g.fillRect(bx - 14, by - 13, 28, 26); g.fillStyle = '#c8915a'; for (let k = -10; k <= 10; k += 5) g.fillRect(bx - 14, by + k - 1, 28, 2.5);
+  // little buildings: the station, cafe, homes; the pond; the tower block
+  const house = (hx, hy, bw, bh, wall, roof) => { g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(hx - bw / 2 + 3, hy - bh + 4, bw, bh); g.fillStyle = wall; g.fillRect(hx - bw / 2, hy - bh, bw, bh); g.fillStyle = roof; g.beginPath(); g.moveTo(hx - bw / 2 - 4, hy - bh); g.lineTo(hx, hy - bh - bw * .45); g.lineTo(hx + bw / 2 + 4, hy - bh); g.fill(); g.fillStyle = '#5a3a2a'; g.fillRect(hx - 3, hy - 9, 6, 9); };
+  { const hx = cx + 46, hy = cy - RY * .8; g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(hx - 13, hy - 40, 30, 44); g.fillStyle = '#d8d4cc'; g.fillRect(hx - 16, hy - 44, 30, 44); g.fillStyle = '#e04a5a'; g.fillRect(hx - 16, hy - 48, 30, 6); g.fillStyle = '#7ab8e0'; for (let r = 0; r < 4; r++) for (let c = 0; c < 3; c++) g.fillRect(hx - 12 + c * 9, hy - 40 + r * 9, 6, 6); }
+  house(cx + RX * .4, cy - RY * .12, 26, 16, '#f6e2c0', '#c0503a'); g.fillStyle = '#e04a5a'; for (let k = 0; k < 4; k++) g.fillRect(cx + RX * .4 - 13 + k * 7, cy - RY * .12 - 18, 4, 4);   // Token Brew
+  house(cx - RX * .42, cy + RY * .2, 20, 14, '#f6e2c0', '#d06b4a'); house(cx - RX * .25, cy + RY * .32, 20, 14, '#f6e2c0', '#6a7cc0');
+  g.fillStyle = '#e8b04a'; for (let k = 0; k < 5; k++) g.fillRect(cx - RX * .38 - 6, cy - RY * .3 - k * 7, 14, 6); g.strokeStyle = '#a0701a'; g.lineWidth = 1; for (let k = 0; k < 5; k++) g.strokeRect(cx - RX * .38 - 6, cy - RY * .3 - k * 7, 14, 6);   // Token Tower
+  g.fillStyle = '#3e9fd8'; g.beginPath(); g.ellipse(cx - RX * .55, cy + RY * .52, 26, 13, 0, 0, Math.PI * 2); g.fill(); g.fillStyle = '#7fbf4a'; g.beginPath(); g.arc(cx - RX * .55 - 8, cy + RY * .52, 4, 0, Math.PI * 2); g.fill();
+  // trees round the edge
+  const tree = (tx, ty) => { g.fillStyle = 'rgba(0,0,0,.18)'; g.beginPath(); g.ellipse(tx + 2, ty + 2, 8, 4, 0, 0, Math.PI * 2); g.fill(); g.fillStyle = '#6a4a2a'; g.fillRect(tx - 1.5, ty - 6, 3, 7); g.fillStyle = '#3f8f3a'; g.beginPath(); g.arc(tx, ty - 11, 8, 0, Math.PI * 2); g.fill(); g.fillStyle = '#5fb04c'; g.beginPath(); g.arc(tx - 2.5, ty - 13, 4, 0, Math.PI * 2); g.fill(); };
+  for (let k = 0; k < 26; k++) { const a = k / 26 * Math.PI * 2 + .1, r = .78 + ((k * 37) % 10) / 70; const tx = cx + Math.cos(a) * RX * r, ty = cy + Math.sin(a) * RY * r; if (Math.abs(Math.cos(a)) > .95 || Math.abs(Math.sin(a)) > .93) continue; tree(tx, ty); }
+  for (const [a, b] of [[.25, .45], [-.3, -.6], [.6, .3], [-.65, -.15], [.15, .62], [-.1, -.35]]) tree(cx + RX * a, cy + RY * b);
+  // the plaza and fountain
+  g.fillStyle = '#efd6a6'; g.beginPath(); g.arc(cx, cy, 30, 0, Math.PI * 2); g.fill(); g.strokeStyle = '#d6b27a'; g.lineWidth = 3; g.stroke();
+  g.fillStyle = '#4fb0e6'; g.beginPath(); g.arc(cx, cy, 12, 0, Math.PI * 2); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 3; g.stroke(); g.fillStyle = '#fff'; g.beginPath(); g.arc(cx, cy, 3, 0, Math.PI * 2); g.fill();
+  // the portals at the ends of the paths, then their name tags
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  for (const [t, col] of [['Station', '#e04a5a'], ['Airport', '#f0a030'], ['Pune', '#3fae55'], ['Glass Bridge', '#8f6ad8']]) {
+    const [px, py] = ends[t];
+    if (t !== 'Station') { g.fillStyle = col; g.globalAlpha = .35; g.beginPath(); g.ellipse(px, py, 18, 9, 0, 0, Math.PI * 2); g.fill(); g.globalAlpha = 1; g.strokeStyle = col; g.lineWidth = 4; g.beginPath(); g.ellipse(px, py, 14, 7, 0, 0, Math.PI * 2); g.stroke(); }
+    g.font = F(19); const tw = g.measureText(t).width + 26, ty = t === 'Glass Bridge' ? py + 22 : py - 26;
+    g.fillStyle = 'rgba(0,0,0,.2)'; rr(px - tw / 2, ty - 14, tw, 32, 16); g.fill();
+    g.fillStyle = col; rr(px - tw / 2, ty - 17, tw, 32, 16); g.fill(); g.lineWidth = 3; g.strokeStyle = '#fff'; g.stroke(); g.fillStyle = '#fff'; g.fillText(t, px, ty - 1);
+  }
+  // you are here
+  const px = cx - 30, py = cy + 40; g.fillStyle = '#e8322a'; g.beginPath(); g.arc(px, py - 14, 10, 0, Math.PI * 2); g.moveTo(px - 9, py - 10); g.lineTo(px, py + 2); g.lineTo(px + 9, py - 10); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(px, py - 14, 4, 0, Math.PI * 2); g.fill();
+}
+function drawBoardArt(g, W, H) {
+  const F = (w, px) => `${w} ${px}px "Fredoka", ${SIGN_FONT}`;
+  const rr = (x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
+  const wood = g.createLinearGradient(0, 0, 0, H); wood.addColorStop(0, '#8a5a34'); wood.addColorStop(1, '#5e3a20'); g.fillStyle = wood; g.fillRect(0, 0, W, H);
+  g.globalAlpha = .12; g.fillStyle = '#2a160a'; for (let y = 4; y < H; y += 9) g.fillRect(0, y + ((y * 13) % 4), W, 1.5); g.globalAlpha = 1;
+  for (const [x, y] of [[14, 14], [W - 14, 14], [14, H - 14], [W - 14, H - 14]]) { g.beginPath(); g.arc(x, y, 5, 0, Math.PI * 2); g.fillStyle = '#d9c09a'; g.fill(); g.beginPath(); g.arc(x - 1, y - 1, 2, 0, Math.PI * 2); g.fillStyle = '#fff3dc'; g.fill(); }
+  // the title strip
+  rr(26, 22, W - 52, 54, 14); g.fillStyle = '#7cbf3a'; g.fill(); rr(26, 22, W - 52, 54, 14); g.lineWidth = 4; g.strokeStyle = '#4f8a22'; g.stroke();
+  g.beginPath(); g.arc(58, 49, 13, 0, Math.PI * 2); g.fillStyle = '#fff'; g.fill(); g.beginPath(); g.moveTo(58, 58); g.lineTo(51, 47); g.arc(58, 45, 7, Math.PI * .85, Math.PI * .15); g.closePath(); g.fillStyle = '#e8322a'; g.fill();
+  g.textBaseline = 'middle'; g.textAlign = 'left'; g.font = F(700, 30); g.lineWidth = 6; g.strokeStyle = '#3c6e18'; g.lineJoin = 'round'; g.strokeText('TokenFall Lobby Map', 82, 50); g.fillStyle = '#ffffff'; g.fillText('TokenFall Lobby Map', 82, 50);
+  // the map, cropped from the illustration's middle, on a cream mat
+  const mx = 26, my = 88, mw = W - 52, mh = H - 114; rr(mx, my, mw, mh, 16); g.fillStyle = '#fff8ec'; g.fill();
+  g.save(); rr(mx + 6, my + 6, mw - 12, mh - 12, 12); g.clip();
+  simpleMap(g, mx + 6, my + 6, mw - 12, mh - 12);
+  g.restore();
+  // press E
+  g.font = F(700, 18); const tw = g.measureText('Press E for the full map').width + 30; rr(W - 36 - tw, H - 50, tw, 32, 16); g.fillStyle = 'rgba(40,24,16,.85)'; g.fill();
+  g.fillStyle = '#ffe9b8'; g.textAlign = 'center'; g.fillText('Press E for the full map', W - 36 - tw / 2, H - 33);
+}
+function vLobbyMap(x, z, ry) {
+  const c = document.createElement('canvas'); c.width = 1536; c.height = 960; const g = c.getContext('2d'); g.scale(2, 2); drawLobbyMap(g, 768, 480);
+  const t = new THREE.CanvasTexture(c); t.anisotropy = 8;
+  // once the sign face has loaded, the board shows the same illustrated map as the full-screen one (world-map.js), framed as a park board
+  // the board keeps it simple from a distance: a few big shapes and names; the full illustrated map opens with E (world-map.js)
+  if (document.fonts && document.fonts.load) document.fonts.load('700 30px "Fredoka"').then(() => {
+    g.clearRect(0, 0, 768, 480); drawBoardArt(g, 768, 480, null); t.needsUpdate = true;
+  }).catch(() => {});
+  const grp = vGroup(x, z, ry), W = 2.2, H = 1.375;
+  for (const dx of [-W / 2 + .2, W / 2 - .2]) gbox(grp, .08, 1.05, .08, MAT.metal, dx, 0, 0);                  // the two legs
+  const board = new THREE.Mesh(new THREE.BoxGeometry(W + .06, H + .06, .06), [MAT.darkWood, MAT.darkWood, MAT.darkWood, MAT.darkWood, new THREE.MeshStandardMaterial({ map: t, roughness: .75, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: .15 }), MAT.darkWood]);
+  board.position.set(0, 1.05 + Math.sin(.5) * H / 2 - .1, .2); board.rotation.x = -.5; board.castShadow = true; board.userData.dyn = true; board.userData.click = () => WorldMap.open(); grp.add(board);   // dyn: kept out of the static merge, so a click can find it (walk-to.js)   // tilted back, like a park board
+  colBox(x - W / 2, z - .4, x + W / 2, z + .4); contact(x, z, 1.3, .5);
+  INTER.push({ x, z: z + 1.3, r: 1.5, label: 'Lobby map', verb: 'Open map', act: () => WorldMap.open() });   // the full-screen isometric map (world-map.js)
+}
+
+// the lobby's fingerpost: a weathered wooden post with a capped top and a brass knob, and four arrow arms pointing the real way to each place
+// (the station north, Airport west, Pune east, the Glass Bridge south), each with a cream name plate carved in dark letters on both faces. The whole
+// post is turned a little so every arm shows a face to the camera, the way a photo of one catches it.
+function fingerLabel(text) {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 128; const g = c.getContext('2d');
+  const draw = () => {
+    g.clearRect(0, 0, 512, 128);
+    g.fillStyle = '#f4ecdc'; g.beginPath(); g.roundRect ? g.roundRect(6, 10, 500, 108, 16) : g.rect(6, 10, 500, 108); g.fill();
+    g.strokeStyle = 'rgba(80,60,40,.35)'; g.lineWidth = 4; g.stroke();
+    let fs = 78; const font = () => `700 ${fs}px "Fredoka", ${SIGN_FONT}`; g.font = font(); while (g.measureText(text).width > 460 && fs > 40) { fs -= 2; g.font = font(); }
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = 'rgba(255,255,255,.7)'; g.fillText(text, 257, 69);   // the carved edge catching the light
+    g.fillStyle = '#2b2620'; g.fillText(text, 256, 66);
+  };
+  draw(); const t = new THREE.CanvasTexture(c); t.anisotropy = 8;
+  if (document.fonts && document.fonts.load) document.fonts.load('700 60px "Fredoka"').then(() => { draw(); t.needsUpdate = true; }).catch(() => {});
+  return t;
+}
+function vFingerpost(x, z, name, talkLines) {
+  const grp = vGroup(x, z, .55), H = 3.1;
+  const wood = MAT.wood, dark = MAT.darkWood;
+  gbox(grp, .26, H, .26, wood, 0, 0, 0);                                                       // the post
+  const cap = new THREE.Mesh(new THREE.ConeGeometry(.26, .2, 4), dark); cap.rotation.y = Math.PI / 4; cap.position.y = H + .1; cap.castShadow = true; grp.add(cap);
+  gbox(grp, .36, .06, .36, dark, 0, H - .02, 0);
+  const knob = new THREE.Mesh(new THREE.SphereGeometry(.09, 16, 12), new THREE.MeshStandardMaterial({ color: 0xc8a050, roughness: .4, metalness: .3 })); knob.position.y = H + .26; grp.add(knob);
+  // one arm: an arrow board 1.55 m long, pointed at its far end, along the arm's own +x; name plates on both faces
+  const L = 1.55, T = .34, D = .07, shape = new THREE.Shape();
+  shape.moveTo(-.12, -T / 2); shape.lineTo(L - .26, -T / 2); shape.lineTo(L, 0); shape.lineTo(L - .26, T / 2); shape.lineTo(-.12, T / 2); shape.closePath();
+  const armGeo = new THREE.ExtrudeGeometry(shape, { depth: D, bevelEnabled: true, bevelThickness: .012, bevelSize: .012, bevelSegments: 1 }); armGeo.translate(0, 0, -D / 2);
+  // [text, the world direction it points (rad: 0 east, PI/2 north, PI west, -PI/2 south), height]
+  for (const [text, dir, y] of [['Station', Math.PI / 2, 2.78], ['Pune', 0, 2.5], ['Airport', Math.PI, 2.16], ['Glass Bridge', -Math.PI / 2, 1.88]]) {
+    const arm = new THREE.Group(); arm.rotation.y = dir - .55; arm.position.y = y; grp.add(arm);
+    const board = new THREE.Mesh(armGeo, wood); board.castShadow = true; arm.add(board);
+    const lab = new THREE.MeshStandardMaterial({ map: fingerLabel(text), roughness: .85, transparent: true });
+    const plate = (side) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(1.08, .27), lab); m.position.set(.2 + .54, 0, side * (D / 2 + .016)); if (side < 0) { m.rotation.y = Math.PI; m.position.x = .2 + .54; } arm.add(m); };
+    plate(1); plate(-1);
+  }
+  colCirc(x, z, .3); contact(x, z, .5, .5);
+  INTER.push({ x, z: z + 1.2, r: 1.4, label: name, verb: 'Read', act: () => talk(name, talkLines) });
+}
+
 function vEvBay() {
   const ch = (x, z) => { box(.4, 1.5, .3, MAT.metal, x, 0, z); box(.3, .3, .04, MAT.screen, x, 1, z + .16, { cast: false }); box(.42, .06, .32, vGlow(V_LED), x, 1.5, z, { cast: false }); colBox(x - .25, z - .2, x + .25, z + .2); };
   ch(29.9, -7.2);
-  carBody(vGroup(32.3, -6.2, Math.PI / 2), PAL.teal);
+  sportsCar('cybertruck', 32.3, -6.2, Math.PI / 2);   // on charge; solid to the edges of its own 5.7 m body
   const cable = new THREE.MeshStandardMaterial({ color: V_LED, emissive: V_LED, emissiveIntensity: 1 });
   box(.06, .06, 1.4, cable, 30.4, .9, -6.6, { cast: false }).userData.dyn = true;
   anim.push((t) => { cable.emissiveIntensity = .6 + (Math.sin(t * 4) * .5 + .5) * 1.4; });
@@ -498,7 +716,7 @@ function vFoliage() {
   for (let i = 0, n = 0; i < 900 && n < 150; i++) {
     const x = rr(-75, 75), z = rr(-75, 75);
     if (Math.abs(x) < V_HALF + 2 && Math.abs(z) < V_HALF + 2 && z > -40) continue;
-    if (vWater(x, z, 1.5) || (Math.abs(x) < 12 && z < -40 && z > -60)) continue;
+    if (vWater(x, z, 1.5) || (Math.abs(x) < 12 && z < -40 && z > -60) || (z < -48 && z > -53) || vInRect(V_STATION, x, z, 1.5)) continue;   // nor on the railway or the station (station.js)
     tree(x, z, rr(1, 1.6), leaves[rnd() * 3 | 0], false); n++;
   }
   for (let i = 0, n = 0; i < 1200 && n < 120; i++) {
@@ -516,7 +734,7 @@ function vFoliage() {
 function vGrass(edgeAt) {
   // Clumps sit where something meets the lawn: just off a path, a wall, a fence, a trunk or a prop (the shade map says where), in small deliberate groups at least 2.4 m apart, with open grass between.
   // Each group is two blade clumps; every third one also has clover, a flower colour (cream, blush, butter, lilac in turn) or a fern. About half the count the lawn had before.
-  const open = (x, z) => !(vPaved(x, z, .3) || vWater(x, z, .3) || (walkable(x, z) && blocked(x, z, -.1)));
+  const open = (x, z) => !(vPaved(x, z, .3) || vWater(x, z, .3) || vInRect(V_STATION, x, z, .3) || (walkable(x, z) && blocked(x, z, -.1)));
   const spots = [];
   for (let i = 0; i < 9000 && spots.length < 110; i++) {
     const x = rr(-V_ISLAND + 2, V_ISLAND - 2), z = rr(-V_ISLAND + 2, V_ISLAND - 2), e = edgeAt(x, z);
@@ -566,7 +784,7 @@ function buildVillageLobby() {
   WALK.push([-V_HALF, -47.5, V_HALF, V_HALF]);
   vRiverAndBridge();
   vPond();
-  vHQ();
+  vStation();   // the railway station, where HQ's locked doors were (station.js)
   for (const c of V_HOMES) vHome(c);
   umbrellaTable(14.4, -6.6, MAT.umbrellaA); umbrellaTable(14.2, -4.2, MAT.umbrellaB);
   vFountain();
@@ -581,7 +799,8 @@ function buildVillageLobby() {
   for (const f of V_FENCES) vFence(...f);
   for (const [x, z] of [[-12.6, 3.6], [12.6, -3.6], [4.6, -10.8]]) pot(x, z);
   for (const [x, z, ry, text] of V_HOLOS) vHolo(x, z, ry, text);
-  vTotem(-5.6, 11.4, 'WELCOME', ['▲ HQ', '◀ Airport', 'Pune ▶', '▼ Glass Bridge'], 'Directory', ['Welcome to TokenFall!', 'West, past the food stalls: the airport, with flights to the Calfus US office in Pleasanton. East, past Token Brew: Pune, home of the Calfus office. South, past the pond: the Glass Bridge. North, over the river: HQ.', 'The lawn in front of Home has two games: Token Tower and Spot Shot. The carrom table is in the HQ office, through Pune.', 'The belt is running in Baggage Sorting at the airport! Token Mill: read the policy, route each crate to the right bin, and mind the pit. The policies on the board are a sample.', 'Token Brew is short-staffed! Take a shift in the kitchen, through the staff door at the cafe: pack the pot light, leave room for the reply, never reuse a pot between customers.', 'The leaderboard by the plaza shows who has the most correct answers.']);
+  vLobbyMap(-3.9, 10.9, 0);   // on the grass corner where the south road leaves the plaza (road edge x -2.6, plaza edge z 10)
+  vFingerpost(-6.4, 11.6, 'Signpost', ['Welcome to TokenFall!', 'West, past the food stalls: the airport, with flights to the Calfus US office in Pleasanton. East, past Token Brew: Pune, home of the Calfus office. South, past the pond: the Glass Bridge. North, over the river: the station, with trains to the Calfus Bengaluru office.', 'The lawn in front of Home has two games: Token Tower and Spot Shot. The carrom table is in the HQ office, through Pune.', 'Token Brew is short-staffed! Take a shift in the kitchen, through the staff door at the cafe: pack the pot light, leave room for the reply, never reuse a pot between customers.', 'The leaderboard by the plaza shows who has the most correct answers.']);
   vTotem(5.6, 11.4, 'AI TIP', ['Sounding sure is not the same as being right.'], 'AI Tips', V_AI_TIPS);
 
   gate(-40, 0, Math.PI / 2, 'Airport', 0xffb347, 'lobby', 'airport');
@@ -600,7 +819,7 @@ function buildVillageLobby() {
 
 const VILLAGE = {
   build: buildVillageLobby, spawn: V_SPAWN, spawnDir: 'up', npcBounds: [-11, -9, 11, 9],
-  returns: { airport: [-37, 0], pune: [37, 0], bridge: [0, 37] },
+  returns: { airport: [-37, 0], pune: [37, 0], bridge: [0, 37], blr: [.29, -47.7] },   // blr: off the train, on the station platform (station.js)
   petals: [[-10.6, -8.6], [-17, 12]], lightPoles: [],
   dof: { farStart: 14, farRange: 50, edgeBlur: .25 },
   minigameSpots: V_GAME_SPOTS,

@@ -3,8 +3,12 @@
 
 // marigold garlands: every bead is collected here and drawn as one instanced mesh at the end of buildOffice
 const BEADS = [];
-function garlandV(x, z, y0, y1, pink) { for (let y = y0; y < y1; y += .075) BEADS.push([x + Math.sin(y * 9) * .012, y, z, pink]); }
+// the zone the kit's lamps and room faders belong to: 'lab' by default, the 4th floor (office-hq4.js) sets it while it builds
+let KIT_ZONE = 'lab';
+function garlandV(x, z, y0, y1, pink) { return;   // the offices no longer have garlands
+  for (let y = y0; y < y1; y += .075) BEADS.push([x + Math.sin(y * 9) * .012, y, z, pink]); }
 function garlandSwag(x0, x1, z, y, sag, loops) {
+  return;   // the offices no longer have garlands
   const w = (x1 - x0) / loops;
   for (let l = 0; l < loops; l++) for (let t = 0; t <= 1; t += .028) BEADS.push([x0 + (l + t) * w, y - sag * 4 * t * (1 - t), z]);
 }
@@ -144,6 +148,9 @@ function officeMaterials() {
   MAT.charcoal = new THREE.MeshStandardMaterial({ color: PAL.plum, roughness: .8 });
   MAT.chrome = new THREE.MeshStandardMaterial({ color: 0xc4c8cc, roughness: .25, metalness: .8 });
   MAT.window = std(T.window, 2, { emissive: 0xffffff, emissiveMap: T.window, emissiveIntensity: .55 });
+  // the HQ and ABZ window walls: plain glass panes, and their frame posts in a warm stone grey that goes with the plaster and wood
+  MAT.paneGlass = new THREE.MeshStandardMaterial({ color: 0xe6f2f4, roughness: .05, metalness: 0, transparent: true, opacity: .18, depthWrite: false });
+  MAT.paneFrame = new THREE.MeshStandardMaterial({ color: 0xb9ad96, roughness: .7, metalness: 0 });
   MAT.pane = new THREE.MeshStandardMaterial({ color: 0xd2e8ee, transparent: true, opacity: .16, roughness: .05, depthWrite: false });
   MAT.ledStrip = new THREE.MeshStandardMaterial({ color: 0xffc070, emissive: 0xffa040, emissiveIntensity: 2.2 });
   MAT.shade = new THREE.MeshStandardMaterial({ color: 0xf3e6c8, emissive: 0xffc888, emissiveIntensity: .45, side: THREE.DoubleSide });
@@ -205,7 +212,7 @@ function chandelier(x, z, y = 3.25) {
     const s = new THREE.Mesh(shade, MAT.shade); s.position.set(sx, h + .02, sz); g.add(s);
     const c = new THREE.Mesh(cone, MAT.chrome); c.rotation.x = Math.PI; c.position.set(sx, h - .14, sz); g.add(c);
   }
-  pointLight('lab', 0xffcf94, 1.9, 10, x, y - .5, z);
+  pointLight(KIT_ZONE, 0xffcf94, 1.9, 10, x, y - .5, z);
   const pool = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 4.4), new THREE.MeshBasicMaterial({ map: TX.glow, transparent: true, opacity: .3, blending: THREE.AdditiveBlending, depthWrite: false }));
   pool.rotation.x = -Math.PI / 2; pool.position.set(x, .03, z); pool.userData.dyn = true; scene.add(pool);   // warm light pool on the floor
 }
@@ -213,19 +220,52 @@ function chair(x, z, side, p, m = MAT.charcoal) {
   box(.5, .08, .48, m, x, .42, z, { p }); box(.48, .56, .05, m, x, .55, z + side * .24, { p });
   box(.05, .38, .05, MAT.chrome, x, .05, z, { p }); box(.56, .04, .06, MAT.charcoal, x, .02, z, { p }); box(.06, .04, .56, MAT.charcoal, x, .02, z, { p });
 }
+// the mesh task chair (CB 3rd floor's, from the photos), in any colours: { frame, seat, mesh (hex), meshBg, meshDot (css) } -> a chair(x, z, side, p) like the kit's.
+// A fabric seat with a rounded front, a tall mesh back in a frame pinched at the waist and leaning back, T armrests, a gas column, a five-star base on twin casters.
+function meshTaskChair(o) {
+  const frameK = new THREE.MeshStandardMaterial({ color: o.frame, roughness: .55 }), seatK = new THREE.MeshStandardMaterial({ color: o.seat, roughness: .9 });
+  const meshK = new THREE.MeshStandardMaterial({ color: o.mesh, roughness: .8, transparent: true, opacity: .88, map: canvasTex(32, 32, (g) => { g.fillStyle = o.meshBg; g.fillRect(0, 0, 32, 32); g.fillStyle = o.meshDot; for (let y = 0; y < 32; y += 3) for (let x = (y / 3 % 2) * 1.5; x < 32; x += 3) g.fillRect(x, y, 1.6, 1.6); }, { keep: true }) });
+  meshK.map.wrapS = meshK.map.wrapT = THREE.RepeatWrapping; meshK.map.repeat.set(4, 5);
+  const seatGeo = (() => { const sh = new THREE.Shape(); sh.moveTo(-.25, -.22); sh.lineTo(.25, -.22); sh.quadraticCurveTo(.27, .2, .2, .26); sh.lineTo(-.2, .26); sh.quadraticCurveTo(-.27, .2, -.25, -.22); const g = new THREE.ExtrudeGeometry(sh, { depth: .07, bevelEnabled: true, bevelThickness: .025, bevelSize: .025, bevelSegments: 3 }); g.rotateX(Math.PI / 2); return g; })();
+  const casterGeo = new THREE.CylinderGeometry(.03, .03, .035, 10);
+  return (x, z, side, p) => {
+    const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = side > 0 ? 0 : Math.PI; (p || scene).add(g);   // built with its back on +z, like the kit chair at side +1
+    // the base: five legs, twin-wheel casters, the gas column
+    for (let i = 0; i < 5; i++) { const a = i * 1.2566, leg = new THREE.Mesh(new THREE.BoxGeometry(.04, .035, .3), frameK); leg.rotation.y = a; leg.position.set(Math.sin(a) * .15, .07, Math.cos(a) * .15); g.add(leg);
+      for (const o of [-.012, .012]) { const c = new THREE.Mesh(casterGeo, frameK); c.rotation.z = Math.PI / 2; c.position.set(Math.sin(a) * .3 + o, .03, Math.cos(a) * .3); g.add(c); } }
+    const col = new THREE.Mesh(new THREE.CylinderGeometry(.025, .03, .34, 8), frameK); col.position.y = .24; g.add(col);
+    // the seat, soft black fabric
+    const st = new THREE.Mesh(seatGeo, seatK); st.position.set(0, .5, -.02); g.add(st);
+    // the back: two black side rails pinched at the waist, a top bar and a lumbar bar, the mesh between them, leaning back
+    const bk = new THREE.Group(); bk.position.set(0, .5, .24); bk.rotation.x = .16; g.add(bk);
+    for (const sx of [-1, 1]) {
+      const lo = new THREE.Mesh(new THREE.BoxGeometry(.035, .3, .04), frameK); lo.position.set(sx * .2, .2, .02); lo.rotation.z = sx * -.12; bk.add(lo);
+      const hi = new THREE.Mesh(new THREE.BoxGeometry(.035, .42, .04), frameK); hi.position.set(sx * .23, .55, 0); hi.rotation.z = sx * .06; bk.add(hi);
+    }
+    const top = new THREE.Mesh(new THREE.BoxGeometry(.5, .045, .045), frameK); top.position.set(0, .77, 0); bk.add(top);
+    const lum = new THREE.Mesh(new THREE.BoxGeometry(.38, .04, .04), frameK); lum.position.set(0, .08, .03); bk.add(lum);
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(.44, .66, .012), meshK); mesh.position.set(0, .44, 0); bk.add(mesh);
+    const spine = new THREE.Mesh(new THREE.BoxGeometry(.08, .2, .05), frameK); spine.position.set(0, .45, .2); spine.rotation.x = .5; g.add(spine);
+    // T armrests on tall posts
+    for (const sx of [-1, 1]) {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(.04, .22, .07), frameK); post.position.set(sx * .27, .63, .02); g.add(post);
+      const pad = new THREE.Mesh(new THREE.BoxGeometry(.08, .03, .26), frameK); pad.position.set(sx * .27, .75, -.02); g.add(pad);
+    }
+  };
+}
 function deskPlant(x, y, z, p) {
   const pot = add(new THREE.Mesh(new THREE.CylinderGeometry(.09, .07, .16, 8), MAT.pink), p); pot.position.set(x, y + .08, z);
   const l = add(new THREE.Mesh(jitterSphere(.13, 1), MAT.leafA), p); l.position.set(x, y + .24, z);
 }
 // two rows of benching desks facing each other across a fabric screen, centred on (cx, cz);
-// ns = true turns the row to run north-south; o.pitch is the width per seat, o.tight uses real 60 cm desks
+// ns = true turns the row to run north-south; o.pitch is the width per seat, o.tight uses real 60 cm desks; o.top and o.leg the desk tops' and legs' materials (walnut, white)
 function deskCluster(cx, cz, cols, ns, o = {}) {
   const g = new THREE.Group(); g.position.set(cx, 0, cz); if (ns) g.rotation.y = Math.PI / 2; scene.add(g);
   const P = o.pitch ?? 1.6, len = cols * P, x0 = -len / 2 + P / 2, dd = o.tight ? .32 : .45, cz2 = o.tight ? .9 : 1.15;
   for (const side of [-1, 1]) {
     const dz = side * dd;
-    box(len, .05, o.tight ? .62 : .86, MAT.walnut, 0, .72, dz, { p: g });
-    for (let i = 0; i <= cols; i++) box(.06, .72, o.tight ? .56 : .8, MAT.white, x0 - P / 2 + i * P, 0, dz, { p: g });
+    box(len, .05, o.tight ? .62 : .86, o.top || MAT.walnut, 0, .72, dz, { p: g });
+    for (let i = 0; i <= cols; i++) box(.06, .72, o.tight ? .56 : .8, o.leg || MAT.white, x0 - P / 2 + i * P, 0, dz, { p: g });
     for (let i = 0; i < cols; i++) {
       const x = x0 + i * P;
       box(.42, .58, .5, MAT.white, x + .5, 0, dz, { p: g });
@@ -244,9 +284,11 @@ function deskCluster(cx, cz, cols, ns, o = {}) {
   if (ns) colBox(cx - hz, cz - hx, cx + hz, cz + hx); else colBox(cx - hx, cz - hz, cx + hx, cz + hz);
 }
 // walnut meeting room. `front` ('n', 'e' or 'w') gets the glass, door and garlands; the south wall is cut low so you can look in
-// o.table 'long' or 'round', o.seats per side, o.doorAt (distance of the door along the front), o.sMat for a full-height south wall, o.sGlass for a glass one
+// o.table 'long' or 'round', o.seats per side, o.doorAt (distance of the door along the front), o.sMat for a full-height south wall, o.sGlass for a glass one,
+// o.wall the walls' and frames' material (walnut by default), o.top the table top's, o.doorW the doorway's width (1.2),
+// o.table 'none' and o.tv false leave the room empty for o.dress(g) to furnish
 function room(x0, z0, x1, z1, front, name, lines, o = {}) {
-  const g = grp(), H = 3, czr = (z0 + z1) / 2;
+  const g = grp(), H = 3, czr = (z0 + z1) / 2, WM = o.wall || MAT.walnut, zn = KIT_ZONE;
   const sides = { n: [x0, z0, x1, z0], s: [x0, z1, x1, z1], w: [x0, z0, x0, z1], e: [x1, z0, x1, z1] };
   let door, plate;
   for (const k in sides) {
@@ -257,29 +299,30 @@ function room(x0, z0, x1, z1, front, name, lines, o = {}) {
     };
     const col = (t0, t1) => horiz ? colBox(a + t0, b - .12, a + t1, b + .12) : colBox(a - .12, b + t0, a + .12, b + t1);
     if (k === front) {
-      const dm = o.doorAt ?? Math.min(len / 2 + .5, len - Math.min(.8, len * .15) - .65), d0 = dm - .6, d1 = dm + .6, e = Math.min(.8, len * .15, d0 - .05);
-      put(0, e, 0, H, MAT.walnut, .2); put(len - e, len, 0, H, MAT.walnut, .2); col(0, e); col(len - e, len);
-      for (const [t0, t1] of [[e, d0], [d1, len - e]]) if (t1 - t0 > .05) { put(t0, t1, .1, H - .22, MAT.pane, .05, false); put(t0, t1, 0, .1, MAT.walnut, .14); put(t0, t1, H - .12, .12, MAT.walnut, .14); col(t0, t1); }
-      put(d0, d1, H - .5, .5, MAT.walnut, .2);
+      const hw = (o.doorW ?? 1.7) / 2, dm = o.doorAt ?? Math.min(len / 2 + .5, len - Math.min(.8, len * .15) - hw - .05), d0 = dm - hw, d1 = dm + hw, e = Math.min(.8, len * .15, d0 - .05, len - d1 - .05);   // the end posts never cover a door near a corner
+      put(0, e, 0, H, WM, .2); put(len - e, len, 0, H, WM, .2); col(0, e); col(len - e, len);
+      for (const [t0, t1] of [[e, d0], [d1, len - e]]) if (t1 - t0 > .05) { put(t0, t1, .1, H - .22, MAT.pane, .05, false); put(t0, t1, 0, .1, WM, .14); put(t0, t1, H - .12, .12, WM, .14); col(t0, t1); }
+      put(d0, d1, H - .5, .5, WM, .2);
       const off = k === 'e' ? .14 : -.14;
       for (const t of [e, d0 - .08, d1 + .08, len - e]) horiz ? garlandV(a + t, b + off, .1, H - .15) : garlandV(a + off, b + t, .1, H - .15);
       door = horiz ? [a + dm, b - .9] : [a + (k === 'e' ? .9 : -.9), b + dm];
       plate = horiz ? [a + dm, H - .25, b + off * .8, 0] : [a + off * .8, H - .25, b + dm, Math.PI / 2];
     } else if (k === 's') {
-      if (o.sGlass) { put(0, len, .1, H - .22, MAT.pane, .05, false); put(0, len, 0, .1, MAT.walnut, .14); put(0, len, H - .12, .12, MAT.walnut, .14); }
-      else put(0, len, 0, o.sMat ? H : 1.1, o.sMat || MAT.walnut, .2);
+      if (o.sGlass) { put(0, len, .1, H - .22, MAT.pane, .05, false); put(0, len, 0, .1, WM, .14); put(0, len, H - .12, .12, WM, .14); }
+      else put(0, len, 0, o.sMat ? H : 1.1, o.sMat || WM, .2);
       col(0, len);
     }
-    else { put(0, len, 0, H, MAT.walnut, .2); col(0, len); }
+    else { put(0, len, 0, H, WM, .2); col(0, len); }
   }
   g.add(signBoard(name, plate[0], plate[1], plate[2], 1.15, .36, plate[3], { size: 17, bg: PAL.brown, w: 160, h: 52 }));
+  if (o.bare) { const kz = KIT_ZONE; makeFader(compact(g), () => hero.zone === kz && hero.x > x0 - .6 && hero.x < x1 + .6 && hero.y < z1 && hero.y > z0 - 8); INTER.push({ x: door[0], z: door[1], r: 1.4, label: name, verb: 'Read', act: () => talk(name, lines) }); return g; }   // o.bare: the walls, glass, door and sign only; the caller furnishes it
   // inside: round table, four chairs, a TV on the wall facing the door
   const tx = (x0 + x1) / 2, tz = czr;
   const W = x1 - x0, D = z1 - z0;
-  if (o.table ? o.table === 'long' : !o.small && Math.max(W, D) > 7 && Math.min(W, D) > 4.4) {
+  if (o.table === 'none') { /* the caller furnishes it, in o.dress */ } else if (o.table ? o.table === 'long' : !o.small && Math.max(W, D) > 7 && Math.min(W, D) > 4.4) {
     // conference room: long table down the long side of the room, chairs on both sides
     const along = o.along ?? W >= D, L = (along ? W : D) * (along === (W >= D) ? .58 : .75), n = o.seats ?? Math.floor(L / .9);
-    along ? box(L, .06, 1.4, MAT.walnut, tx, .72, tz, { p: g }) : box(1.4, .06, L, MAT.walnut, tx, .72, tz, { p: g });
+    along ? box(L, .06, 1.4, o.top || MAT.walnut, tx, .72, tz, { p: g }) : box(1.4, .06, L, o.top || MAT.walnut, tx, .72, tz, { p: g });
     for (const t of [-L / 2 + .4, L / 2 - .4]) along ? box(.1, .72, 1.1, MAT.charcoal, tx + t, 0, tz, { p: g }) : box(1.1, .72, .1, MAT.charcoal, tx, 0, tz + t, { p: g });
     for (let i = 0; i < n; i++) for (const sd of [-1, 1]) {
       const t = -L / 2 + (i + .5) * L / n;
@@ -288,7 +331,7 @@ function room(x0, z0, x1, z1, front, name, lines, o = {}) {
     along ? colBox(tx - L / 2 - .2, tz - 1.4, tx + L / 2 + .2, tz + 1.4) : colBox(tx - 1.4, tz - L / 2 - .2, tx + 1.4, tz + L / 2 + .2);
   } else {
     const tr = Math.min(.75, Math.min(W, D) / 2 - .65), cr = tr + .35;
-    const top = add(new THREE.Mesh(new THREE.CylinderGeometry(tr, tr, .05, 20), MAT.walnut), g); top.position.set(tx, .74, tz);
+    const top = add(new THREE.Mesh(new THREE.CylinderGeometry(tr, tr, .05, 20), o.top || MAT.walnut), g); top.position.set(tx, .74, tz);
     box(.12, .72, .12, MAT.charcoal, tx, 0, tz, { p: g });
     for (let i = 0; i < 4; i++) { const an = i * 1.57 + .6; box(.42, .45, .42, MAT.fabric, tx + Math.cos(an) * cr, 0, tz + Math.sin(an) * cr, { p: g }); }
     colCirc(tx, tz, cr + .2);
@@ -296,8 +339,9 @@ function room(x0, z0, x1, z1, front, name, lines, o = {}) {
   const slide = std(ledTex([name, 'AI literacy · 101'], '#e8f0ff', 256, 128), 0);
   const tv = new THREE.Mesh(new THREE.BoxGeometry(2, 1.12, .06), [MAT.charcoal, MAT.charcoal, MAT.charcoal, MAT.charcoal, slide, MAT.charcoal]);
   if (front === 'w') { tv.position.set(x1 - .15, 1.65, czr); tv.rotation.y = -Math.PI / 2; } else { tv.position.set(x0 + .15, 1.65, czr); tv.rotation.y = Math.PI / 2; }
-  g.add(tv);
-  makeFader(compact(g), () => hero.zone === 'lab' && hero.x > x0 - .6 && hero.x < x1 + .6 && hero.y < z1 && hero.y > z0 - 8);
+  if (o.tv !== false) g.add(tv);
+  if (o.dress) o.dress(g);   // the caller's own furniture, inside the room's group so it fades with it
+  makeFader(compact(g), () => hero.zone === zn && hero.x > x0 - .6 && hero.x < x1 + .6 && hero.y < z1 && hero.y > z0 - 8);
   INTER.push({ x: door[0], z: door[1], r: 1.4, label: name, verb: 'Read', act: () => talk(name, lines) });
 }
 function sofa(x, z, ry, s = 1, m = MAT.navy3) {

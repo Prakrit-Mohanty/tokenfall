@@ -143,6 +143,7 @@ function box(w, h, d, m, x, y, z, o = {}) {
   const me = new THREE.Mesh(stick ? new THREE.CylinderGeometry(r, r, h, 20) : boxGeo(w, h, d, o.s ?? m.userData.s), m);
   me.position.set(x, y + h / 2, z);
   if (o.ry) me.rotation.y = o.ry;
+  else if (!o.p && y <= .12 && y + h > .05 && y + h <= .5 && w >= .6 && d >= .6) FLOORS.push([x - w / 2, z - d / 2, x + w / 2, z + d / 2, y + h]);   // a low slab (a deck, a door step) somebody can stand on: floorAt lifts them onto it
   return add(me, o.p, o.cast !== false);
 }
 function plane(w, d, m, x, y, z, s) {
@@ -154,17 +155,21 @@ function plane(w, d, m, x, y, z, s) {
 // ================= world bookkeeping =================
 const COL = [];        // colliders: {x,z,r} circle | {x0,z0,x1,z1} box | {ex,ez,rx,rz} ellipse
 const WALK = [];       // walkable rects [x0,z0,x1,z1]
+const FLOORS = [];     // raised floors [x0,z0,x1,z1,top], registered by box() (low slabs); where one is walkable, characters stand on it
 const INTER = [];      // interactables {x,z,r,label,verb,act}
 const PORTALS = [];
-const ZONE_LIGHTS = { lobby: [], lab: [], airport: [], us: [], archive: [], pune: [], abz: [], bridge: [] };
+const ZONE_LIGHTS = { lobby: [], lab: [], lab4: [], airport: [], us: [], pune: [], abz: [], bridge: [], blr: [], cb3: [], stairs: [] };
 const anim = [];       // per-frame callbacks
 anim.push(() => { const d = window.TokenFall && TokenFall.daylight, w = d ? d.state.warm : 0; PAVE_U.uWarm.value.set(Math.pow(1 + .07 * w, -.7), 1, Math.pow(1 - .12 * w, -.7)); });
 const FADERS = [];     // things that turn see-through when they would hide the player
 const colBox = (x0, z0, x1, z1) => COL.push({ x0, z0, x1, z1 });
 const colCirc = (x, z, r) => COL.push({ x, z, r });
 function walkable(x, z) { for (const r of WALK) if (x > r[0] && x < r[2] && z > r[1] && z < r[3]) return true; return false; }
-function blocked(x, z, pad = .32) {
+function floorAt(x, z) { let y = 0, sunk = null; for (const f of FLOORS) if (x > f[0] && x < f[2] && z > f[1] && z < f[3]) { if (f[4] > y) y = f[4]; else if (f[4] < 0 && (sunk === null || f[4] < sunk)) sunk = f[4]; } return y > 0 || sunk === null ? y : sunk; }   // a floor below 0 (a stair going down) counts where nothing stands higher
+const VEH = [];        // moving vehicles' footprints this frame ({ x0, z0, x1, z1 }), kept by stepTraffic: nobody walks through traffic
+function blocked(x, z, pad = .32, veh = true) {
   if (!walkable(x, z)) return true;
+  if (veh) for (const c of VEH) if (x > c.x0 - pad && x < c.x1 + pad && z > c.z0 - pad && z < c.z1 + pad) return true;
   for (const c of COL) {
     if (c.r !== undefined) { if ((x - c.x) ** 2 + (z - c.z) ** 2 < (c.r + pad) ** 2) return true; }
     else if (c.ex !== undefined) { if (((x - c.ex) / (c.rx + pad)) ** 2 + ((z - c.ez) / (c.rz + pad)) ** 2 < 1) return true; }

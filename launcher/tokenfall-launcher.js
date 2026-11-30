@@ -1,6 +1,6 @@
 /*!
  * Tokenfall Launcher — standalone, zero dependencies.
- * A pixel-art retro PC in a dusk grass field; power it on to boot into the Tokenfall menu.
+ * A cosy, toy-like retro PC on a sunny office desk (Three.js); power it on to boot into the Tokenfall menu.
  *
  *   <div id="launcher" style="width:100%;height:100vh"></div>
  *   <script src="tokenfall-launcher.js"><\/script>
@@ -18,7 +18,7 @@
   if (typeof window !== 'undefined') window.TokenfallLauncher = api;
 })(this, function () {
 'use strict';
-var DESIGN_W = 1280, DESIGN_H = 800;
+var DESIGN_W = 1280, DESIGN_H = 800, DESIGN_A = 1280 / 800;   // the stage is 800 tall and as wide as the window's shape (fit() resizes DESIGN_W), so the scene fills any window
 function DCLogic() {}
 DCLogic.prototype.setState = function (o) { Object.assign(this.state, o); this._render && this._render(); };
 DCLogic.prototype.forceUpdate = function () { this._render && this._render(); };
@@ -28,7 +28,7 @@ var MENU_START = 0, MENU_CONTROLS = 1, MENU_SETTINGS = 2;
 var VOLS = [['LOW', 0.22], ['MEDIUM', 0.45], ['HIGH', 0.75]];
 function sanitizeCfg(sv) {
   var vol = Number.isInteger(sv.vol) && sv.vol >= 0 && sv.vol < VOLS.length ? sv.vol : 1;
-  return { vol: vol, sfx: sv.sfx !== false, motion: sv.motion !== false, scan: sv.scan !== false };
+  return { vol: vol, sfx: sv.sfx !== false, motion: sv.motion !== false, scan: sv.scan === true };
 }
 
 /* ---------- tiny chiptune: square lead, pulse arp, triangle bass, noise drums ---------- */
@@ -136,133 +136,196 @@ Chip.prototype.stop = function () {
 Chip.prototype.close = function () { if (this.timer) clearInterval(this.timer); try { this.ctx.close(); } catch (e) {} };
 var BOOT = ['CALFUS-86 BIOS v1.0', 'MEMORY CHECK ... 640K OK', 'LOADING OFFICE ... OK', 'STARTING TOKENFALL'];
 
-/* ---------- tiny pixel-art 3D renderer (orthographic, painter's sort, palette snap) ---------- */
-var CWID = 320, CHGT = 200, UP = 4;
-var SCREEN = { x0: -36, x1: 36, y0: 40, y1: 95, z: 27 };
-var MAT = {
-  cream:  ['#FBE7C8', '#F3D1AA', '#E3AFC6', '#C994C0'],
-  stand:  ['#F6DDBC', '#EBC39C', '#D6A0C0', '#BE86B6'],
-  plum:   ['#8A5A80', '#74496B', '#5E3858', '#4C2B48'],
-  key:    ['#B98AAE', '#A57899', '#8E6585', '#7A5574']
-};
-function v3(x, y, z) { return [x, y, z]; }
-function sub(a, b) { return [a[0] - b[0], a[1] - b[1], a[2] - b[2]]; }
-function cross(a, b) { return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]; }
-function norm(a) { var l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }
-function dot(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
-var LIGHT = norm([-0.5, 0.8, 0.55]);
-var SHADOW_DIR = [0.75, 1, -0.45];
-
-// solid from front rect (z=zf) and back rect (z=zb), each {x0,x1,y0,y1}
-function solid(list, mat, f, b, zf, zb, shadow) {
-  var V = [v3(f.x0, f.y0, zf), v3(f.x1, f.y0, zf), v3(f.x1, f.y1, zf), v3(f.x0, f.y1, zf),
-           v3(b.x0, b.y0, zb), v3(b.x1, b.y0, zb), v3(b.x1, b.y1, zb), v3(b.x0, b.y1, zb)];
-  var c = [0, 0, 0]; V.forEach(function (p) { c[0] += p[0] / 8; c[1] += p[1] / 8; c[2] += p[2] / 8; });
-  [[0, 1, 2, 3], [5, 4, 7, 6], [4, 0, 3, 7], [1, 5, 6, 2], [3, 2, 6, 7], [4, 5, 1, 0]].forEach(function (ix) {
-    var P = ix.map(function (i) { return V[i]; });
-    var n = norm(cross(sub(P[1], P[0]), sub(P[3], P[0])));
-    var fc = [(P[0][0] + P[2][0]) / 2, (P[0][1] + P[2][1]) / 2, (P[0][2] + P[2][2]) / 2];
-    if (dot(n, sub(fc, c)) < 0) n = [-n[0], -n[1], -n[2]];
-    list.push({ pts: P, n: n, mat: mat, g: list.g });
+/* ---------- the PC, built from soft rounded Three.js shapes; the office around it is launcher/office-room.js ---------- */
+var SCREEN = { x0: -48, x1: 48, y0: 34, y1: 88, z: -2 };
+function drawStartScreen(g, w, h, blink) {
+  var room = window.TokenfallOfficeRoom, F = room.FONT_UI;
+  var bg = g.createLinearGradient(0, 0, 0, h);
+  bg.addColorStop(0, '#A9DDF2'); bg.addColorStop(0.5, '#D6EEF2'); bg.addColorStop(1, '#FFF1D6');
+  g.fillStyle = bg; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#9DD17A'; g.beginPath(); g.ellipse(w / 2, h * 1.18, w * 0.75, h * 0.36, 0, 0, Math.PI * 2); g.fill();
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+  // the sticker logo (as css/sticker-logo.css draws it on the menu): a white cut-out with a drop shadow, a coloured rim pushed back into a deeper 3D side, a sky-white face
+  var fs = Math.round(h * 0.21), ext = fs * 0.1;
+  g.font = '700 ' + fs + 'px ' + F;
+  [['TOKEN', 0.27, '#FF6A1E', '#C2321E'], ['FALL', 0.48, '#E838C4', '#7A2CB0']].forEach(function (l) {
+    var x = w / 2, y = h * l[1], k;
+    g.save(); g.shadowColor = 'rgba(20,30,90,.35)'; g.shadowBlur = fs * 0.12; g.shadowOffsetY = fs * 0.06;
+    g.lineWidth = fs * 0.5; g.strokeStyle = '#FFFFFF'; g.strokeText(l[0], x, y + ext); g.restore();
+    g.lineWidth = fs * 0.5; g.strokeStyle = '#FFFFFF'; for (k = 0; k <= ext; k += 2) g.strokeText(l[0], x, y + k);
+    g.lineWidth = fs * 0.2; g.strokeStyle = l[3]; for (k = 1; k <= ext; k += 1.5) g.strokeText(l[0], x, y + k);
+    g.strokeStyle = l[2]; g.strokeText(l[0], x, y);
+    var face = g.createLinearGradient(0, y - fs * 0.4, 0, y + fs * 0.4); face.addColorStop(0, '#FFFFFF'); face.addColorStop(0.5, '#F4FBFF'); face.addColorStop(1, '#C9E8FF');
+    g.fillStyle = face; g.fillText(l[0], x, y);
   });
-  if (shadow) list.shadows.push(V);
-}
-function box(list, mat, x0, x1, y0, y1, z0, z1, shadow) {
-  solid(list, mat, { x0: x0, x1: x1, y0: y0, y1: y1 }, { x0: x0, x1: x1, y0: y0, y1: y1 }, z1, z0, shadow);
-}
-// flat decal on an axis plane, pushed 0.4 out along normal
-function decal(list, col, axis, at, a0, a1, b0, b1, n) {
-  var o = at + 0.4 * (n[0] + n[1] + n[2]);
-  var P;
-  if (axis === 'z') P = [v3(a0, b0, o), v3(a1, b0, o), v3(a1, b1, o), v3(a0, b1, o)];
-  else if (axis === 'x') P = [v3(o, b0, a0), v3(o, b0, a1), v3(o, b1, a1), v3(o, b1, a0)];
-  else P = [v3(a0, o, b0), v3(a1, o, b0), v3(a1, o, b1), v3(a0, o, b1)];
-  list.push({ pts: P, n: n, col: col, decal: true, g: list.g });
-}
-function buildScene() {
-  var L = []; L.shadows = [];
-  var push = L.push; L.push = function (f) { if (f.g === undefined) f.g = L.g; return push.call(L, f); };
-  L.g = 'tower';
-  box(L, 'cream', -128, -74, 0, 112, -58, 22, true);
-  decal(L, '#6E4766', 'z', 22, -120, -82, 92, 98, [0, 0, 1]);
-  decal(L, '#6E4766', 'z', 22, -120, -96, 82, 86, [0, 0, 1]);
-  decal(L, '#D6A0C0', 'z', 22, -120, -82, 62, 64, [0, 0, 1]);
-  decal(L, '#D6A0C0', 'z', 22, -120, -82, 56, 58, [0, 0, 1]);
-  decal(L, '#7CF29A', 'z', 22, -88, -84, 14, 17, [0, 0, 1]);
-  decal(L, '#F4DC74', 'x', -128, -36, -8, 62, 88, [-1, 0, 0]);
-  decal(L, '#F4DC74', 'x', -128, -30, -24, 54, 62, [-1, 0, 0]);
-  decal(L, '#F4DC74', 'x', -128, -16, -12, 57, 62, [-1, 0, 0]);
-  decal(L, '#F4DC74', 'z', -58, -116, -92, 70, 92, [0, 0, -1]);
-  L.g = 'stand';
-  solid(L, 'stand', { x0: -40, x1: 40, y0: 0, y1: 7 }, { x0: -40, x1: 40, y0: 0, y1: 7 }, 26, -34, true);
-  box(L, 'stand', -20, 20, 7, 20, -22, 6, false);
-  L.g = 'monitor';
-  var zf = 30, zb = 12;
-  box(L, 'cream', -52, 52, 20, 40, zb, zf, true);
-  box(L, 'cream', -52, 52, 95, 108, zb, zf, true);
-  box(L, 'cream', -52, -36, 40, 95, zb, zf, false);
-  box(L, 'cream', 36, 52, 40, 95, zb, zf, false);
-  L.push({ pts: [v3(-36, 40, zf), v3(36, 40, zf), v3(36, 40, SCREEN.z), v3(-36, 40, SCREEN.z)], n: [0, 1, 0], mat: 'stand' });
-  L.push({ pts: [v3(-36, 95, SCREEN.z), v3(36, 95, SCREEN.z), v3(36, 95, zf), v3(-36, 95, zf)], n: [0, -1, 0], mat: 'plum' });
-  L.push({ pts: [v3(-36, 40, SCREEN.z), v3(-36, 40, zf), v3(-36, 95, zf), v3(-36, 95, SCREEN.z)], n: [1, 0, 0], mat: 'stand' });
-  L.push({ pts: [v3(36, 40, zf), v3(36, 40, SCREEN.z), v3(36, 95, SCREEN.z), v3(36, 95, zf)], n: [-1, 0, 0], mat: 'plum' });
-  L.push({ pts: [v3(-36, 40, SCREEN.z), v3(36, 40, SCREEN.z), v3(36, 95, SCREEN.z), v3(-36, 95, SCREEN.z)], n: [0, 0, 1], screen: true });
-  solid(L, 'cream', { x0: -50, x1: 50, y0: 22, y1: 106 }, { x0: -34, x1: 34, y0: 34, y1: 94 }, zb, -46, true);
-  decal(L, '#D6A0C0', 'x', 50, -6, 8, 40, 42, [1, 0, 0]);
-  decal(L, '#C994C0', 'z', zf, -8, 34, 28, 32, [0, 0, 1]);
-  decal(L, '#5E3858', 'z', zf, -6, 32, 29, 31, [0, 0, 1]);
-  decal(L, '#C2603F', 'z', zf, -46, -36, 25, 33, [0, 0, 1]);
-  decal(L, '#F28C55', 'z', zf, -45, -37, 27, 33, [0, 0, 1]);
-  L.push({ pts: [v3(-31, 28, zf + 0.5), v3(-27, 28, zf + 0.5), v3(-27, 31, zf + 0.5), v3(-31, 31, zf + 0.5)], n: [0, 0, 1], led: true, decal: true });
-  L.g = 'keyboard';
-  solid(L, 'cream', { x0: -56, x1: 56, y0: 0, y1: 4 }, { x0: -56, x1: 56, y0: 0, y1: 10 }, 92, 52, true);
-  var kt = function (z) { return 4 + (92 - z) / 40 * 6; };
-  for (var r = 0; r < 4; r++) {
-    for (var k = 0; k < 12; k++) {
-      var z0 = 58 + r * 8, z1 = z0 + 5, x0 = -50 + k * 8.5, x1 = x0 + 6.5;
-      if (r === 3 && (k < 3 || k > 8)) continue;
-      if (r === 3 && k === 3) x1 = -50 + 8.5 * 8 + 6.5;
-      if (r === 3 && k > 3) continue;
-      L.push({ pts: [v3(x0, kt(z0) + 0.5, z0), v3(x1, kt(z0) + 0.5, z0), v3(x1, kt(z1) + 0.5, z1), v3(x0, kt(z1) + 0.5, z1)], n: norm([0, 1, 0.15]), mat: 'key', decal: true });
-    }
+  if (blink) {
+    room.rr(g, w * 0.32, h * 0.66, w * 0.36, h * 0.16, h * 0.08, '#FFF6E6');
+    g.lineWidth = 4; g.strokeStyle = '#8A5A34'; g.stroke();
+    g.fillStyle = '#7A4A26'; g.font = '600 ' + Math.round(h * 0.1) + 'px ' + F;
+    g.fillText('▶ START', w / 2, h * 0.745);
   }
-  L.g = 'mouse';
-  solid(L, 'cream', { x0: 76, x1: 88, y0: 0, y1: 3 }, { x0: 77, x1: 87, y0: 0, y1: 6 }, 84, 66, true);
-  decal(L, '#A57899', 'y', 6, 81.5, 82.5, 68, 75, [0, 1, 0]);
-  return L;
 }
-var CABLE = [[0, 0, -40], [30, 0, -30], [46, 0, 10], [60, 0, 40], [82, 0, 66]];
-var FONT = {
-  W: ['10001', '10001', '10101', '10101', '01010'], A: ['01110', '10001', '11111', '10001', '10001'],
-  K: ['10010', '10100', '11000', '10100', '10010'], E: ['11111', '10000', '11110', '10000', '11111'],
-  U: ['10001', '10001', '10001', '10001', '01110'], P: ['11110', '10001', '11110', '10000', '10000'], ' ': ['000', '000', '000', '000', '000'],
-  L: ['10000', '10000', '10000', '10000', '11111'], O: ['01110', '10001', '10001', '10001', '01110'], F: ['11111', '10000', '11110', '10000', '10000'], S: ['01111', '10000', '01110', '00001', '11110'], T: ['11111', '00100', '00100', '00100', '00100'], R: ['11110', '10001', '11110', '10100', '10010'], '>': ['100', '110', '111', '110', '100'], I: ['111', '010', '010', '010', '111'], N: ['10001', '11001', '10101', '10011', '10001']
-};
-var FONT_S = {
-  P: ['110', '101', '110', '100', '100'], O: ['111', '101', '101', '101', '111'], W: ['101', '101', '101', '111', '101'],
-  E: ['111', '100', '110', '100', '111'], R: ['110', '101', '110', '101', '101'], N: ['101', '111', '111', '111', '101'],
-  C: ['111', '100', '100', '100', '111'], L: ['100', '100', '100', '100', '111'], I: ['111', '010', '010', '010', '111'],
-  K: ['101', '101', '110', '101', '101'], '>': ['100', '110', '111', '110', '100'], ' ': ['00', '00', '00', '00', '00']
-};
-var WOOD = ['#7A5034', '#8A5A3A', '#9E6842', '#A87046', '#B07A4C'];
-var WOOD_GRAIN = '#8E5E3A';
-var PROP_SCALE = 1.3;
-var PROPS = [['plant', -245, 25], ['binders', -205, -20], ['pens', -172, -10], ['mug', 110, 30], ['phone', 155, -15], ['tray', 212, -35]];
-function hash2(x, y) { var h = (x * 374761393 + y * 668265263) | 0; h = (h ^ (h >>> 13)) * 1274126177 | 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967295; }
-function hexToRgb(h) { var n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
-function hull(points) {
-  var p = points.slice().sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; });
-  var cr = function (o, a, b) { return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]); };
-  var lo = [], up = [];
-  p.forEach(function (q) { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], q) <= 0) lo.pop(); lo.push(q); });
-  p.slice().reverse().forEach(function (q) { while (up.length >= 2 && cr(up[up.length - 2], up[up.length - 1], q) <= 0) up.pop(); up.push(q); });
-  return lo.slice(0, -1).concat(up.slice(0, -1));
+function buildPC(THREE) {
+  var room = window.TokenfallOfficeRoom, group = new THREE.Group();
+  var M = function (col, o) { return room.mat(THREE, col, o); };
+  var add = function (parent, geo, material, x, y, z) { var m = new THREE.Mesh(geo, material); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; parent.add(m); return m; };
+  var box = function (parent, material, w, h, d, r, x, y, z) { return add(parent, room.roundedBox(THREE, w, h, d, r), material, x, y, z); };
+  var alu = M('#E6E6EA', { roughness: 0.3, metalness: 0.55, emissive: '#5A4A40', emissiveIntensity: 0.55 }), white = M('#F7F7F5', { roughness: 0.35 });
+  var pink = M('#F7C3CF', { roughness: 0.32, metalness: 0.35, emissive: '#5A3A3A', emissiveIntensity: 0.4 }), pinkDeep = M('#EFA9BA', { roughness: 0.32, metalness: 0.35, emissive: '#4A2E30', emissiveIntensity: 0.4 }), pinkStand = M('#EDB3C1', { roughness: 0.3, metalness: 0.4, emissive: '#4A2E30', emissiveIntensity: 0.4 });
+  var bezel = M('#FBF9F6', { roughness: 0.2, emissive: '#5A4A40', emissiveIntensity: 0.35 });
+  var W = SCREEN.x1 - SCREEN.x0, H = SCREEN.y1 - SCREEN.y0, cy = (SCREEN.y0 + SCREEN.y1) / 2, B = 1.8, CHIN = 15;
+  // pastel-pink all-in-one: white bezel round the screen, a soft pink chin and a pink blade stand
+  var bodyH = H + 2 * B + CHIN, bodyY = SCREEN.y0 - B - CHIN + bodyH / 2;
+  box(group, pinkDeep, W + 2 * B + 0.6, bodyH + 0.6, 2.2, 1.1, 0, bodyY, SCREEN.z - 1.7);
+  box(group, pink, W + 2 * B - 0.4, CHIN + 0.6, 0.8, 0.35, 0, SCREEN.y0 - B - CHIN / 2, SCREEN.z - 0.45);
+  box(group, bezel, W + 2 * B, H + 2 * B, 0.6, 0.28, 0, cy, SCREEN.z - 0.35);
+  add(group, new THREE.SphereGeometry(0.3, 10, 8), M('#2A2A30', { roughness: 0.2 }), 0, SCREEN.y1 + B * 0.5, SCREEN.z - 0.02);
+  var mark = room.canvasTex(THREE, 128, 32, function (g, w, h) { g.fillStyle = 'rgba(190,110,130,.35)'; g.font = '600 18px ' + room.FONT_UI; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('tokenfall', w / 2, h / 2 + 1); });
+  var markM = new THREE.Mesh(new THREE.PlaneGeometry(9, 2.2), new THREE.MeshBasicMaterial({ map: mark, transparent: true }));
+  markM.position.set(0, SCREEN.y0 - B - CHIN / 2, SCREEN.z - 0.38); group.add(markM);
+  // flat pink blade stand on a rectangular foot
+  var blade = box(group, pinkStand, 24, 32, 1.4, 0.6, 0, 17, SCREEN.z - 6); blade.rotation.x = -0.12;
+  box(group, pinkStand, 24, 1, 18, 0.45, 0, 0.5, SCREEN.z - 9);
+  // the screen itself
+  var scrGeo = new THREE.PlaneGeometry(W, H), blink = true;
+  var scrTex = room.canvasTex(THREE, 640, 360, function (g, w, h) { drawStartScreen(g, w, h, blink); });
+  var screen = new THREE.Mesh(scrGeo, new THREE.MeshBasicMaterial({ map: scrTex, toneMapped: false })); screen.position.set(0, cy, SCREEN.z); group.add(screen);
+  var off = new THREE.Mesh(scrGeo, M('#0B0C0F', { roughness: 0.2 })); off.position.set(0, cy, SCREEN.z - 0.02); group.add(off);
+  // soft warm reflection streak across the glass
+  var streakTex = room.canvasTex(THREE, 256, 128, function (g, w, h) {
+    var gr = g.createLinearGradient(0, 0, w, h);
+    gr.addColorStop(0.3, 'rgba(255,220,170,0)'); gr.addColorStop(0.45, 'rgba(255,220,170,.55)'); gr.addColorStop(0.52, 'rgba(255,230,190,.2)'); gr.addColorStop(0.6, 'rgba(255,220,170,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  });
+  var streak = new THREE.Mesh(new THREE.PlaneGeometry(W + 2 * B, H + 2 * B), new THREE.MeshBasicMaterial({ map: streakTex, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false }));
+  streak.position.set(0, cy, SCREEN.z + 0.08); group.add(streak);
+  var glowTex = room.canvasTex(THREE, 128, 128, function (g) {
+    var gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+    gr.addColorStop(0, 'rgba(255,255,255,.9)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+  });
+  var glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: '#9FF0C8', transparent: true, opacity: 0.08, blending: THREE.AdditiveBlending, depthWrite: false }));
+  glow.scale.set(W * 1.2, H * 1.25, 1); glow.position.set(0, cy, SCREEN.z + 1); group.add(glow);
+  var led = add(group, new THREE.SphereGeometry(0.18, 8, 6), M('#555', { emissive: '#7CF29A', emissiveIntensity: 0 }), 1.2, SCREEN.y1 + B * 0.5, SCREEN.z - 0.02);
+  // ---- the desk set: a full-layout keyboard with real key sizes and legends, and a wireless sculpted mouse on a leather pad ----
+  // The sun pours in from the upper right and behind, so every shadow falls toward the camera and to the left. The shadow map is too coarse
+  // (a ~1000 cm frustum) to draw a keycap's shadow, so each one is painted: soft contact shade on the desk under each device, and on the
+  // keyboard's deck a dark well round every key with its shadow thrown down-left. The real shadow map still adds the long soft fall-off.
+  var shade = function (w, d, x, z, rad, k, ox, oz) {   // a soft shadow patch on the desk top: w x d footprint, blurred out by rad, offset toward the camera-left
+    var pad = rad * 2.2, tw = w + 2 * pad, td = d + 2 * pad;
+    var t = room.canvasTex(THREE, 256, Math.max(32, Math.round(256 * td / tw)), function (g, cw, ch) {
+      var sx = cw / tw; g.filter = 'blur(' + Math.round(rad * sx) + 'px)';
+      room.rr(g, pad * sx, pad * sx, w * sx, d * sx, Math.min(w, d) * .25 * sx, 'rgba(70,30,20,' + k + ')');
+    });
+    var m = new THREE.Mesh(new THREE.PlaneGeometry(tw, td), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false }));
+    m.rotation.x = -Math.PI / 2; m.position.set(x + (ox || 0), 0.03, z + (oz || 0)); m.renderOrder = 1; group.add(m); return t;
+  };
+  var extra = [];
+
+  // keyboard: a slim pink aluminium wedge, ANSI layout in 1u = 2.62 units
+  var U = 2.62, ROWS = [   // [width in u, legend] per key, front to back is bottom row last
+    [[1, 'esc'], [1, 'F1'], [1, 'F2'], [1, 'F3'], [1, 'F4'], [1, 'F5'], [1, 'F6'], [1, 'F7'], [1, 'F8'], [1, 'F9'], [1, 'F10'], [1, 'F11'], [1, 'F12'], [1, '']],
+    [[1, '`'], [1, '1'], [1, '2'], [1, '3'], [1, '4'], [1, '5'], [1, '6'], [1, '7'], [1, '8'], [1, '9'], [1, '0'], [1, '-'], [1, '='], [1.5, 'delete']],
+    [[1.5, 'tab'], [1, 'Q'], [1, 'W'], [1, 'E'], [1, 'R'], [1, 'T'], [1, 'Y'], [1, 'U'], [1, 'I'], [1, 'O'], [1, 'P'], [1, '['], [1, ']'], [1, '\\']],
+    [[1.8, 'caps'], [1, 'A'], [1, 'S'], [1, 'D'], [1, 'F'], [1, 'G'], [1, 'H'], [1, 'J'], [1, 'K'], [1, 'L'], [1, ';'], [1, "'"], [1.7, 'return']],
+    [[2.3, 'shift'], [1, 'Z'], [1, 'X'], [1, 'C'], [1, 'V'], [1, 'B'], [1, 'N'], [1, 'M'], [1, ','], [1, '.'], [1, '/'], [2.2, 'shift']],
+    [[1, 'fn'], [1, 'ctrl'], [1, 'opt'], [1.25, 'cmd'], [5.25, ''], [1.25, 'cmd'], [1, 'opt'], [1, '◀'], [1, '▲▼'], [1, '▶']]
+  ];
+  var KW = 14.5 * U, rowZ = function (r) { return -6.3 + (r === 0 ? 0 : 1.75 + (r - 1) * 2.45); }, rowD = function (r) { return r === 0 ? 1.35 : 2.12; };
+  var keys = [];
+  ROWS.forEach(function (row, r) {
+    var tot = row.reduce(function (s, k) { return s + k[0]; }, 0), x = -KW / 2;
+    var scale = KW / (tot * U);   // every row runs edge to edge, as on a real board
+    row.forEach(function (k) { var w = k[0] * U * scale; keys.push({ x: x + w / 2, z: rowZ(r), w: w - 0.42, d: rowD(r), t: k[1], fn: r === 0 }); x += w; });
+  });
+  var BW = KW + 2.2, BD = rowZ(5) + rowD(5) / 2 - (rowZ(0) - rowD(0) / 2) + 2.2, BZ = (rowZ(0) - rowD(0) / 2 + rowZ(5) + rowD(5) / 2) / 2;
+  var kb = new THREE.Group(); kb.position.set(-6, 0, 16); kb.rotation.x = 0.045; group.add(kb);   // a gentle wedge, higher at the back
+  extra.push(shade(BW, BD, -6, 16 + BZ, 1.6, .5, -0.9, 0.7));
+  box(kb, pinkDeep, BW, 0.9, BD, 0.42, 0, 0.45, BZ);
+  // the deck: a recessed tray painted with each key's well and the shadow it throws
+  var PX = 22, deckTex = room.canvasTex(THREE, Math.round(BW * PX), Math.round(BD * PX), function (g, cw, ch) {
+    g.fillStyle = '#E9A3B4'; g.fillRect(0, 0, cw, ch);
+    var gr = g.createLinearGradient(0, 0, 0, ch); gr.addColorStop(0, 'rgba(255,255,255,.18)'); gr.addColorStop(1, 'rgba(90,30,40,.12)'); g.fillStyle = gr; g.fillRect(0, 0, cw, ch);
+    var X = function (x) { return (x + BW / 2) * PX; }, Z = function (z) { return (z - BZ + BD / 2) * PX; };
+    g.save(); g.filter = 'blur(3px)';
+    keys.forEach(function (k) { room.rr(g, X(k.x - k.w / 2) - 0.45 * PX, Z(k.z - k.d / 2) + 0.1 * PX, (k.w + 0.35) * PX, (k.d + 0.45) * PX, 0.45 * PX, 'rgba(80,20,35,.55)'); });   // thrown toward the camera-left
+    g.restore(); g.save(); g.filter = 'blur(1px)';
+    keys.forEach(function (k) { room.rr(g, X(k.x - k.w / 2) - 0.12 * PX, Z(k.z - k.d / 2) - 0.12 * PX, (k.w + 0.24) * PX, (k.d + 0.24) * PX, 0.4 * PX, 'rgba(60,15,28,.5)'); });   // the dark well round each key
+    g.restore();
+  });
+  var deck = new THREE.Mesh(new THREE.PlaneGeometry(BW - 1.1, BD - 1.1), M('#FFFFFF', { map: deckTex, roughness: 0.4, metalness: 0.25 }));
+  deck.rotation.x = -Math.PI / 2; deck.position.set(0, 0.905, BZ); deck.receiveShadow = true; kb.add(deck); extra.push(deckTex);
+  deckTex.repeat.set((BW - 1.1) / BW, (BD - 1.1) / BD); deckTex.offset.set(0.55 / BW, 0.55 / BD);
+  // keycaps: a soft sculpted cap, white top and a faintly warmer skirt so the edges read, cast and receive real shadows too
+  var capM = M('#FBFAF7', { roughness: 0.42, emissive: '#3A2A26', emissiveIntensity: 0.18 });
+  // legends: one atlas, one merged mesh of little quads on the cap tops
+  var cols = 10, cell = 64, rowsA = Math.ceil(keys.length / cols);
+  var atlas = room.canvasTex(THREE, cols * cell * 2, rowsA * cell, function (g) {
+    g.fillStyle = '#5B4A52'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    keys.forEach(function (k, i) {
+      if (!k.t) return;
+      var cx = (i % cols) * cell * 2 + cell, cy = Math.floor(i / cols) * cell + cell / 2, big = k.t.length === 1;
+      g.font = (big ? '600 34px ' : '600 20px ') + room.FONT_UI; g.fillText(k.t, cx, cy + 1);
+    });
+  });
+  extra.push(atlas);
+  var lp = [], lu = [], li = [];
+  keys.forEach(function (k, i) {
+    var h = k.fn ? 0.42 : 0.62, cap = add(kb, room.roundedBox(THREE, k.w, h, k.d, Math.min(0.32, k.d * .22)), capM, k.x, 0.9 + h / 2, k.z);
+    cap.castShadow = true;
+    if (!k.t) return;
+    var lw = Math.min(k.w * .9, k.d * 1.6), ld = lw / 2, y = 0.9 + h + 0.012, cx = k.x, cz = k.z, b = lp.length / 3;
+    if (k.t.length > 1 && k.w > U * 1.3) cx = k.x - k.w / 2 + lw / 2 + 0.1;   // wide modifier legends sit to the left, like a real board
+    lp.push(cx - lw / 2, y, cz + ld / 2, cx + lw / 2, y, cz + ld / 2, cx + lw / 2, y, cz - ld / 2, cx - lw / 2, y, cz - ld / 2);
+    var u0 = (i % cols) * 2 / (cols * 2), u1 = u0 + 2 / (cols * 2), v1 = 1 - Math.floor(i / cols) / rowsA, v0 = v1 - 1 / rowsA;
+    lu.push(u0, v0, u1, v0, u1, v1, u0, v1); li.push(b, b + 1, b + 2, b, b + 2, b + 3);
+  });
+  var lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(lp, 3)); lg.setAttribute('uv', new THREE.Float32BufferAttribute(lu, 2)); lg.setIndex(li); lg.computeVertexNormals();
+  var legends = new THREE.Mesh(lg, new THREE.MeshStandardMaterial({ map: atlas, transparent: true, depthWrite: false, roughness: 0.5, polygonOffset: true, polygonOffsetFactor: -2 }));
+  legends.renderOrder = 2; kb.add(legends);
+
+  // the mouse: wireless, on a leather pad; a sculpted shell, a seam between the buttons, a pink scroll wheel and a pink base
+  var MX = 32, MZ = 19.5;
+  // the pad: soft dusty-rose leather, a fine grain, a darker bevelled rim, tone-on-tone stitching inset from the edge and a tiny Calfus mark in the corner
+  var padTex = room.canvasTex(THREE, 512, 448, function (g, cw, ch) {
+    g.beginPath(); room.rr(g, 2, 2, cw - 4, ch - 4, 10); g.clip();
+    var gr = g.createLinearGradient(0, 0, cw, ch); gr.addColorStop(0, '#E7B9B4'); gr.addColorStop(1, '#D9A39F'); g.fillStyle = gr; g.fillRect(0, 0, cw, ch);
+    var sd = 9; var rnd = function () { return (sd = (sd * 16807) % 2147483647) / 2147483647; };
+    for (var i = 0; i < 9000; i++) { g.fillStyle = rnd() < .5 ? 'rgba(120,60,60,.07)' : 'rgba(255,240,235,.09)'; g.beginPath(); g.arc(rnd() * cw, rnd() * ch, .6 + rnd() * 1.4, 0, 7); g.fill(); }   // pebbled grain
+    var sh = g.createRadialGradient(cw * .35, ch * .3, 10, cw * .5, ch * .5, cw * .75); sh.addColorStop(0, 'rgba(255,245,240,.18)'); sh.addColorStop(1, 'rgba(90,40,40,.12)'); g.fillStyle = sh; g.fillRect(0, 0, cw, ch);   // a soft sheen
+    g.setLineDash([9, 6]); g.lineWidth = 2.5; g.strokeStyle = 'rgba(255,236,230,.75)'; room.rr(g, 20, 20, cw - 40, ch - 40, 18); g.stroke(); g.setLineDash([]);
+    g.font = '500 26px "Helvetica Neue", Helvetica, Arial, sans-serif'; g.fillStyle = 'rgba(120,60,62,.45)'; g.textAlign = 'right'; g.fillText('Calfus', cw - 44, ch - 40);
+    g.fillStyle = 'rgba(64,194,177,.75)'; g.beginPath(); g.arc(cw - 44 - g.measureText('Calfus').width + 14, ch - 56, 4, 0, 7); g.fill();
+  });
+  extra.push(padTex, shade(16, 14, MX, MZ, 0.9, .4, -0.5, 0.4));
+  var padSide = M('#B9827F', { roughness: 0.7 });
+  var pad = box(group, padSide, 16, 0.45, 14, 0.2, MX, 0.225, MZ); pad.castShadow = false;
+  var padTop = new THREE.Mesh(new THREE.PlaneGeometry(15.5, 13.5), M('#FFFFFF', { map: padTex, roughness: 0.75, transparent: true }));   // the leather face, its corners rounded by the canvas
+  padTop.rotation.x = -Math.PI / 2; padTop.position.set(MX, 0.452, MZ); padTop.receiveShadow = true; group.add(padTop);
+  extra.push(shade(5.6, 9, MX, MZ, 1.1, .55, -1.0, 0.8));
+  var shellG = new THREE.SphereGeometry(1, 40, 24, 0, Math.PI * 2, 0, Math.PI / 2), sp = shellG.attributes.position;
+  for (var vi = 0; vi < sp.count; vi++) { var vz = sp.getZ(vi); sp.setY(vi, sp.getY(vi) * (1 + 0.28 * vz)); }   // higher toward the palm (the back), sloping down to the buttons, like a real mouse
+  shellG.computeVertexNormals();
+  var shell = add(group, shellG, M('#FCFBF8', { roughness: 0.28, emissive: '#3A2A26', emissiveIntensity: 0.15 }), MX, 0.83, MZ); shell.scale.set(2.9, 1.55, 4.6);
+  add(group, new THREE.CylinderGeometry(1, 1, 0.38, 40), pinkDeep, MX, 0.64, MZ).scale.set(2.95, 1, 4.65);   // the pink base
+  var seam = add(group, new THREE.BoxGeometry(0.07, 0.2, 2.6), M('#C9B8B8', { roughness: 0.5 }), MX, 0.83 + 1.55 * 0.7, MZ - 2.7); seam.rotation.x = -0.3; seam.castShadow = false;   // the split between the buttons
+  var wheel = add(group, new THREE.CylinderGeometry(0.42, 0.42, 0.34, 20), M('#E58AA2', { roughness: 0.6 }), MX, 0.83 + 1.55 * 0.76, MZ - 2.0); wheel.rotation.z = Math.PI / 2;
+  return {
+    group: group, textures: [scrTex, glowTex, mark, streakTex].concat(extra),
+    setOn: function (on, t) {
+      screen.visible = !on;
+      glow.material.color.set(on ? '#FFE9C0' : '#CFEFFF');
+      led.material.emissiveIntensity = on ? 1.2 : 0;
+      var b = Math.floor(t * 1.6) % 2 === 0;
+      if (b !== blink) { blink = b; scrTex.redraw(); }
+    }
+  };
 }
 
+// camera orbits a target point; dist/fov set the zoom
 var POSES = {
-  idle: { s: 0.68, pitch: 9, yaw: 18, fx: -20, fy: 104, fz: 10, hz: 136 },
-  near: { s: 2.1, pitch: 2, yaw: 0, fx: 0, fy: 62, fz: 27, hz: 118 },
-  into: { s: 7.5, pitch: 0, yaw: 0, fx: 0, fy: 67.5, fz: 27, hz: 118 }
+  idle: { dist: 360, fov: 50, pitch: -6, yaw: 2, tx: 0, ty: 61, tz: SCREEN.z, swing: 4 },   // aimed at the screen centre, so the start button sits in the middle of the window
+  near: { dist: 178, fov: 30, pitch: 1, yaw: 0, tx: 0, ty: 60.4, tz: SCREEN.z },
+  into: { dist: 42, fov: 30, pitch: 0, yaw: 0, tx: 0, ty: 61, tz: SCREEN.z }
 };
 
 class Component extends DCLogic {
@@ -273,11 +336,10 @@ class Component extends DCLogic {
     this.cam = Object.assign({}, POSES.idle);
     this.t = 0;
     this.timers = [];
-    this.scene = buildScene();
     this.ov = { l: 0, t: 0, w: 0, h: 0, o: 0 };
     var self = this;
     this.musicOn = true;
-    this.cfg = { vol: 1, sfx: true, motion: true, scan: true };
+    this.cfg = { vol: 1, sfx: true, motion: true, scan: false };
     try { var sv = JSON.parse(localStorage.getItem('tokenfall.settings') || 'null'); if (sv && typeof sv === 'object') { this.musicOn = sv.music !== false; this.cfg = sanitizeCfg(sv); } } catch (e) {}
     this.settingsOpen = false; this.setSel = 0;
     this.saveCfg = function () { try { localStorage.setItem('tokenfall.settings', JSON.stringify(Object.assign({ music: self.musicOn }, self.cfg))); } catch (e) {} };
@@ -286,7 +348,7 @@ class Component extends DCLogic {
       { label: 'Volume', get: function () { return VOLS[self.cfg.vol][0]; }, change: function (dir) { self.cfg.vol = (self.cfg.vol + (dir || 1) + 3) % 3; if (self.chip) self.chip.setVolume(VOLS[self.cfg.vol][1]); } },
       { label: 'Sound effects', get: function () { return self.cfg.sfx ? 'ON' : 'OFF'; }, change: function () { self.cfg.sfx = !self.cfg.sfx; } },
       { label: 'Camera motion', get: function () { return self.cfg.motion ? 'ON' : 'OFF'; }, change: function () { self.cfg.motion = !self.cfg.motion; } },
-      { label: 'CRT scanlines', get: function () { return self.cfg.scan ? 'ON' : 'OFF'; }, change: function () { self.cfg.scan = !self.cfg.scan; } }
+      { label: 'Screen texture', get: function () { return self.cfg.scan ? 'ON' : 'OFF'; }, change: function () { self.cfg.scan = !self.cfg.scan; } }
     ];
     this.rowChange = this.ROWS.map(function (r, i) { return function (e, dir) { if (e && e.stopPropagation) e.stopPropagation(); self.setSel = i; r.change(typeof dir === 'number' ? dir : 1); if (i !== 0) self.sfx('select'); self.saveCfg(); self.forceUpdate(); }; });
     this.rowHover = this.ROWS.map(function (_, i) { return function () { if (self.setSel !== i) { self.setSel = i; self.sfx('move'); self.forceUpdate(); } }; });
@@ -355,141 +417,50 @@ class Component extends DCLogic {
     else if (i === MENU_SETTINGS) { this.settingsOpen = true; this.setSel = 0; this.forceUpdate(); }
     else if (i === MENU_CONTROLS) this.setState({ phase: 'controls' });
   }
-  project(p) {
-    var c = this.cam, yaw = c.yaw * Math.PI / 180, pit = c.pitch * Math.PI / 180;
-    var x = p[0] - c.fx, y = p[1] - c.fy, z = p[2] - c.fz;
-    var x1 = x * Math.cos(yaw) + z * Math.sin(yaw), z1 = -x * Math.sin(yaw) + z * Math.cos(yaw);
-    var y2 = y * Math.cos(pit) - z1 * Math.sin(pit), z2 = y * Math.sin(pit) + z1 * Math.cos(pit);
-    return [CWID / 2 + x1 * c.s, CHGT / 2 - y2 * c.s, z2];
+  setupGL() {
+    var THREE = window.THREE, cv = this.canvasEl;
+    var r = this.renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'high-performance' });
+    r.outputEncoding = THREE.sRGBEncoding; r.toneMapping = THREE.NoToneMapping;
+    r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.setPixelRatio(1);
+    var scene = this.scene = new THREE.Scene();
+    this.camera = new THREE.PerspectiveCamera(30, DESIGN_W / DESIGN_H, 2, 20000);
+    this.room = window.TokenfallOfficeRoom.build(THREE); scene.add(this.room.group);
+    scene.fog = this.room.fog; r.setClearColor(this.room.clear);
+    this.pc = buildPC(THREE); scene.add(this.pc.group);
+    var self = this;
+    // canvas text waits for the rounded UI font
+    if (document.fonts && document.fonts.load) Promise.all([document.fonts.load('600 40px "Fredoka"')]).then(function () { if (self.renderer) { self.room.redraw(); self.pc.textures.forEach(function (t) { t.redraw(); }); } }).catch(function () {});
   }
-  rotN(n) {
-    var c = this.cam, yaw = c.yaw * Math.PI / 180, pit = c.pitch * Math.PI / 180;
-    var z1 = -n[0] * Math.sin(yaw) + n[2] * Math.cos(yaw);
-    return n[1] * Math.sin(pit) + z1 * Math.cos(pit);
-  }
-  shade(mat, n) {
-    var d = dot(n, LIGHT), m = MAT[mat];
-    return d > 0.62 ? m[0] : d > 0.2 ? m[1] : d > -0.25 ? m[2] : m[3];
+  setPixelRatio(k) {
+    if (!this.renderer) return;
+    this.renderer.setPixelRatio(Math.min(3, (window.devicePixelRatio || 1) * k));
+    this.renderer.setSize(DESIGN_W, DESIGN_H, false);
   }
   draw() {
-    var cv = this.canvasEl; if (!cv) return;
-    var ctx = cv.getContext('2d'), self = this, on = this.state.phase !== 'off', c = this.cam, t = this.t;
-    ctx.setTransform(2, 0, 0, 2, 0, 0);
-    var used = {};
-    var fill = function (pts, col) {
-      used[col] = 1; ctx.fillStyle = col; ctx.beginPath();
-      pts.forEach(function (q, i) { if (i) ctx.lineTo(q[0], q[1]); else ctx.moveTo(q[0], q[1]); });
-      ctx.closePath(); ctx.fill();
-    };
-    var rect = function (x, y, w, h, col) { used[col] = 1; ctx.fillStyle = col; ctx.fillRect(Math.round(x), Math.round(y), w, h); };
-    // ---- office back wall (parallax with the camera swing) and the desk top the PC stands on
-    var hz = Math.round(c.hz);
-    var par = -c.yaw * 1.1;
-    var room = window.TokenfallOfficeRoom;
-    ctx.imageSmoothingEnabled = false;
-    rect(0, 0, CWID, hz, room.WALL_FILL);
-    var wallX = Math.round(CWID / 2 - room.WALL_W / 2 + par * 0.5), wallY = hz - room.WALL_H;
-    ctx.drawImage(room.wall(), wallX, wallY);
-    room.drawWallLive(ctx, wallX, wallY, t, new Date());
-    Object.keys(room.COLORS).forEach(function (col) { used[col] = 1; });
-    var gh = CHGT - hz;
-    for (var y2 = hz; y2 < CHGT; y2++) {
-      var d = (y2 - hz) / Math.max(1, gh);
-      rect(0, y2, CWID, 1, WOOD[Math.min(WOOD.length - 1, Math.floor(d * WOOD.length))]);
-      if ((y2 - hz) % 3 !== 1) continue;
-      for (var gi = 0; gi < 6; gi++) {
-        var gx0 = ((hash2(gi, y2) * CWID * 1.5 + par * (0.4 + d)) % CWID + CWID) % CWID;
-        rect(gx0, y2, 3 + Math.round(hash2(y2, gi) * 8 * (1 + d)), 1, WOOD_GRAIN);
-      }
-    }
-    rect(0, hz, CWID, 1, '#C99260');
-    // shadows
-    this.scene.shadows.forEach(function (V) {
-      var flat = V.map(function (p) { var k = p[1] / SHADOW_DIR[1]; return [p[0] + SHADOW_DIR[0] * k, p[2] + SHADOW_DIR[2] * k]; });
-      fill(hull(flat).map(function (q) { return self.project([q[0], 0, q[1]]); }), '#5E3D28');
+    if (!this.renderer) return;
+    var THREE = window.THREE, c = this.cam, cam = this.camera, on = this.state.phase !== 'off';
+    var yaw = c.yaw * Math.PI / 180, pit = c.pitch * Math.PI / 180;
+    // a window narrower than the 16:10 design keeps the same width of scene in view (wider vertical angle) rather than cropping the sides
+    var a = DESIGN_W / DESIGN_H; cam.aspect = a;
+    cam.fov = a >= DESIGN_A ? c.fov : 2 * Math.atan(Math.tan(c.fov * Math.PI / 360) * DESIGN_A / a) * 180 / Math.PI; cam.updateProjectionMatrix();
+    cam.position.set(c.tx + c.dist * Math.sin(yaw) * Math.cos(pit), c.ty + c.dist * Math.sin(pit), c.tz + c.dist * Math.cos(yaw) * Math.cos(pit));
+    cam.lookAt(c.tx, c.ty, c.tz);
+    cam.updateMatrixWorld();
+    this.room.update(this.t, new Date());
+    this.pc.setOn(on, this.t);
+    this.renderer.render(this.scene, cam);
+    // where the screen lands on the stage, for the HTML overlay
+    var xs = [], ys = [], v = new THREE.Vector3();
+    [[SCREEN.x0, SCREEN.y0], [SCREEN.x1, SCREEN.y0], [SCREEN.x1, SCREEN.y1], [SCREEN.x0, SCREEN.y1]].forEach(function (q) {
+      v.set(q[0], q[1], SCREEN.z).project(cam); xs.push((v.x + 1) / 2 * DESIGN_W); ys.push((1 - v.y) / 2 * DESIGN_H);
     });
-    // cable
-    used['#2A2734'] = 1; ctx.strokeStyle = '#2A2734'; ctx.lineWidth = Math.max(1, c.s * 0.8); ctx.beginPath();
-    CABLE.forEach(function (p, i) { var q = self.project(p); if (i) ctx.lineTo(q[0], q[1]); else ctx.moveTo(q[0], q[1]); });
-    ctx.stroke();
-    // desk props, farthest first; they stand beside the PC so they never interleave with its faces
-    PROPS.map(function (p) { return { key: p[0], q: self.project([p[1], 0, p[2]]) }; })
-      .sort(function (a, b) { return a.q[2] - b.q[2]; })
-      .forEach(function (o) {
-        var spr = room.SPRITES[o.key], sc = c.s * PROP_SCALE, w = spr.width * sc, h = spr.height * sc;
-        var x = Math.round(o.q[0] - w / 2), y = Math.round(o.q[1] - h);
-        ctx.drawImage(spr, x, y, w, h);
-        room.drawPropLive(ctx, o.key, x, y, sc, t);
-      });
-    // faces
-    // faces
-    var faces = [], gd = {};
-    this.scene.forEach(function (f) {
-      var P = f.pts.map(function (p) { return self.project(p); });
-      var avg = (P[0][2] + P[1][2] + P[2][2] + P[3][2]) / 4;
-      var G = gd[f.g] || (gd[f.g] = { s: 0, n: 0 }); G.s += avg; G.n++;
-      if (self.rotN(f.n) <= 0.02) return;
-      faces.push({ f: f, P: P, d: avg + (f.decal ? 0.6 : 0) });
-    });
-    faces.forEach(function (o) { o.gd = gd[o.f.g].s / gd[o.f.g].n; });
-    faces.sort(function (a, b) { return (a.gd - b.gd) || ((a.f.decal ? 1 : 0) - (b.f.decal ? 1 : 0)) || (a.d - b.d); });
-    faces.forEach(function (o) {
-      var f = o.f, col;
-      if (f.screen) col = on ? '#140F24' : '#123A2C';
-      else if (f.led) col = on ? '#7CF29A' : '#5E3858';
-      else col = f.col || self.shade(f.mat, f.n);
-      fill(o.P, col);
-      if (f.screen && !on) {
-        var z = SCREEN.z + 0.3;
-        var px = function (x, y, w, h, col) { fill([self.project([x, y, z]), self.project([x + w, y, z]), self.project([x + w, y + h, z]), self.project([x, y + h, z])], col); };
-        var write = function (text, font, cell, cy, col) {
-          var w = 0; text.split('').forEach(function (ch) { w += (font[ch][0].length + 1) * cell; }); w -= cell;
-          var x = -w / 2;
-          text.split('').forEach(function (ch) {
-            var g = font[ch];
-            g.forEach(function (row, r) { row.split('').forEach(function (bit, k) { if (bit === '1') px(x + k * cell, cy - (r + 1) * cell, cell, cell, col); }); });
-            x += (g[0].length + 1) * cell;
-          });
-        };
-        px(-33, 91, 66, 1, '#2E7A5C');
-        write('TOKEN', FONT, 1.8, 89, '#B8FFDA');
-        write('FALL', FONT, 1.8, 78.5, '#B8FFDA');
-        px(-33, 66, 66, 1, '#2E7A5C');
-        write('> START', FONT, 1.4, 60, Math.floor(t * 1.6) % 2 === 0 ? '#8CF5BE' : '#2E7A5C');
-      }
-    });
-    // snap every pixel to the palette    // snap every pixel to the palette -> crisp pixel art, no anti-aliasing
-    var pal = Object.keys(used).map(hexToRgb);
-    var img = ctx.getImageData(0, 0, cv.width, cv.height), u = new Uint32Array(img.data.buffer);
-    var cache = this.qCache || (this.qCache = new Map());
-    if (cache.size > 20000) cache.clear();
-    var palKey = pal.map(function (q) { return q.join(','); }).join('|');
-    if (palKey !== this.palKey) { cache.clear(); this.palKey = palKey; }
-    var palU = pal.map(function (q) { return (255 << 24) | (q[2] << 16) | (q[1] << 8) | q[0]; });
-    var prev = -1, prevOut = 0;
-    for (var i = 0; i < u.length; i++) {
-      var v = u[i];
-      if (v === prev) { u[i] = prevOut; continue; }
-      var out = cache.get(v);
-      if (out === undefined) {
-        var r = v & 255, g = (v >> 8) & 255, b = (v >> 16) & 255, bd = 1e9, best = 0;
-        for (var j = 0; j < pal.length; j++) {
-          var dr = r - pal[j][0], dg = g - pal[j][1], db = b - pal[j][2], dd = dr * dr + dg * dg + db * db;
-          if (dd < bd) { bd = dd; best = j; if (dd === 0) break; }
-        }
-        out = palU[best]; cache.set(v, out);
-      }
-      prev = v; prevOut = out; u[i] = out;
-    }
-    ctx.putImageData(img, 0, 0);
-    // where the screen lands on the page, for the HTML overlay
-    var S = [[SCREEN.x0, SCREEN.y0], [SCREEN.x1, SCREEN.y0], [SCREEN.x1, SCREEN.y1], [SCREEN.x0, SCREEN.y1]].map(function (q) { return self.project([q[0], q[1], SCREEN.z]); });
-    var xs = S.map(function (q) { return q[0]; }), ys = S.map(function (q) { return q[1]; });
-    var c = this.cam, facing = Math.abs(c.yaw) < 1.5 && Math.abs(c.pitch) < 4 && c.s > 1.95;
-    this.ov = { l: Math.min.apply(0, xs) * UP, t: Math.min.apply(0, ys) * UP, w: (Math.max.apply(0, xs) - Math.min.apply(0, xs)) * UP, h: (Math.max.apply(0, ys) - Math.min.apply(0, ys)) * UP, o: on && facing ? 1 : 0 };
+    var facing = Math.abs(c.yaw) < 1.5 && Math.abs(c.pitch) < 4 && c.dist < 260;
+    this.ov = { l: Math.min.apply(0, xs), t: Math.min.apply(0, ys), w: Math.max.apply(0, xs) - Math.min.apply(0, xs), h: Math.max.apply(0, ys) - Math.min.apply(0, ys), o: on && facing ? 1 : 0 };
   }
   componentDidMount() {
     this.init();
+    try { this.setupGL(); } catch (e) { this.renderer = null; console.error(e); }
     var self = this, last = 0, lastO = -1;
     var step = function (now) {
       var dt = last ? Math.min(50, now - last) / 1000 : 0.016;
@@ -497,11 +468,11 @@ class Component extends DCLogic {
       var p = self.state.phase, target;
       if (p === 'off') {
         target = Object.assign({}, POSES.idle);
-        if ((self.props.orbit ?? true) && self.cfg.motion) target.yaw = 18 + Math.sin(self.t * 2 * Math.PI / 20) * 15;
+        if ((self.props.orbit ?? true) && self.cfg.motion) target.yaw = POSES.idle.yaw + Math.sin(self.t * 2 * Math.PI / 20) * POSES.idle.swing;
       } else if (p === 'zoom' || p === 'done') target = POSES.into;
       else target = POSES.near;
       var k = Math.min(1, dt * (p === 'zoom' ? 3.2 : 2.4)), c = self.cam;
-      ['s', 'pitch', 'yaw', 'fx', 'fy', 'fz', 'hz'].forEach(function (key) { c[key] += (target[key] - c[key]) * k; });
+      ['dist', 'fov', 'pitch', 'yaw', 'tx', 'ty', 'tz'].forEach(function (key) { c[key] += (target[key] - c[key]) * k; });
       if (p !== 'done') self.draw();
       var o = self.ov;
       if (o.o !== lastO || (o.o && (Math.abs(o.l - (self.lastL || 0)) > 0.5 || Math.abs(o.w - (self.lastW || 0)) > 0.5))) {
@@ -511,13 +482,19 @@ class Component extends DCLogic {
     };
     this.raf = requestAnimationFrame(step);
   }
-  componentWillUnmount() { this.clear(); if (this.raf) cancelAnimationFrame(this.raf); if (this.chip) this.chip.close(); }
+  componentWillUnmount() {
+    this.clear(); if (this.raf) cancelAnimationFrame(this.raf); if (this.chip) this.chip.close();
+    if (this.renderer) {
+      this.scene.traverse(function (o) { if (o.isMesh || o.isSprite) { if (o.geometry) o.geometry.dispose(); if (o.material.map) o.material.map.dispose(); o.material.dispose(); } });
+      this.renderer.dispose(); this.renderer.forceContextLoss(); this.renderer = null;
+    }
+  }
   renderVals() {
     this.init();
     var self = this, st = this.state, p = st.phase, o = this.ov;
     var on = p !== 'off';
     return {
-      bg: '#0B1917',
+      bg: '#F6E2C2',
       cursor: on ? 'default' : 'pointer',
       showSettings: this.settingsOpen,
       scanDisplay: this.cfg.scan ? 'block' : 'none',
@@ -525,14 +502,13 @@ class Component extends DCLogic {
       settingRows: this.ROWS.map(function (r, i) {
         var on3 = i === self.setSel, v = r.get();
         return { label: r.label, value: v, mark: on3 ? '▶' : '', change: self.rowChange[i], hover: self.rowHover[i],
-          bg: on3 ? '#2A1F4A' : 'transparent', color: on3 ? '#FF6F91' : '#EDE9F7', valColor: v === 'OFF' ? '#8A7FA8' : '#9FE7FF' };
+          bg: on3 ? '#FFE9C4' : '#F7EBD8', color: on3 ? '#B5651D' : '#6B5B45', valColor: v === 'OFF' ? '#B3A28A' : '#5FA88E' };
       }),
       musicLabel: !this.musicOn ? '♪ Music: off' : this.musicPlaying ? '♪ Music: on' : '♪ Click to play music',
       musicPressed: this.musicOn && this.musicPlaying ? 'true' : 'false',
       onAnyInput: this.onAnyInput, toggleMusic: this.toggleMusic,
       ovLeft: o.l.toFixed(1), ovTop: o.t.toFixed(1), ovW: o.w.toFixed(1), ovH: o.h.toFixed(1),
-      ovScale: (o.w / 552 || 0.01).toFixed(4), ovOpacity: o.o, ovPointer: o.o ? 'auto' : 'none',
-      isOff: p === 'off',
+      ovScale: (o.w / 640 || 0.01).toFixed(4), ovOpacity: o.o, ovPointer: o.o ? 'auto' : 'none',
       showOff: on && p !== 'done' && p !== 'zoom',
       isOn: on && p !== 'done',
       isBoot: p === 'boot',
@@ -543,7 +519,7 @@ class Component extends DCLogic {
       bootPct: Math.min(100, st.step * 20),
       menu: MENU.map(function (label, i) {
         var sel = i === st.sel;
-        return { label: label, mark: sel ? '▶' : '', color: sel ? '#FF6F91' : '#EDE9F7', go: self.menuGo[i], hover: self.menuHover[i] };
+        return { label: label, mark: sel ? '▶' : '', color: sel ? '#FFC46A' : '#FFF1D6', go: self.menuGo[i], hover: self.menuHover[i] };
       }),
       rootRef: this.rootRef, canvasRef: this.canvasRef,
       onKey: this.onKey, onPower: this.onPower, onPcClick: this.onPcClick,
@@ -553,47 +529,77 @@ class Component extends DCLogic {
 }
 
 /* ---------------- DOM layer (replaces the design-tool template) ---------------- */
-var CSS = "\na{color:#FF6F91}a:hover{color:#FFB3C6}\n.root:focus{outline:none}\n.spr{background-repeat:no-repeat;image-rendering:pixelated}\n.scan{background:repeating-linear-gradient(to bottom,rgba(255,255,255,.04) 0 2px,rgba(0,0,0,.22) 2px 4px);pointer-events:none}\n.vig{background:radial-gradient(ellipse at center,rgba(0,0,0,0) 55%,rgba(0,0,0,.5) 100%);pointer-events:none}\n.stars{width:2px;height:2px;background:transparent;box-shadow:24px 40px #9FE7FF,80px 120px #fff,140px 60px #9FE7FF,210px 150px #fff,300px 50px #fff,350px 130px #9FE7FF,420px 70px #fff,480px 160px #9FE7FF,520px 40px #fff,60px 220px #fff,170px 250px #9FE7FF,260px 200px #fff,390px 240px #fff,460px 210px #9FE7FF,530px 270px #fff,110px 290px #9FE7FF,330px 290px #fff,30px 160px #fff,250px 100px #9FE7FF,500px 110px #fff,90px 380px #fff,300px 400px #9FE7FF,470px 360px #fff}\n.blink{animation:blink 1s steps(1) infinite}\n@keyframes blink{50%{opacity:0}}\n.crton{animation:crton .45s ease-out both}\n@keyframes crton{0%{transform:scale(1,.004);filter:brightness(4)}60%{transform:scale(1,.004);filter:brightness(4)}100%{transform:scale(1,1);filter:brightness(1)}}\n.item{background:none;border:0;padding:6px 10px;min-height:44px;font-family:'Silkscreen',monospace;font-size:30px;cursor:pointer;text-align:left;display:flex;gap:12px;align-items:center}\n.back{background:none;border:2px solid #FF6F91;color:#FF6F91;font-family:'Silkscreen',monospace;font-size:16px;padding:8px 16px;min-height:44px;cursor:pointer}\n.back:hover{background:#FF6F91;color:#140F24}\n.setrow{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:48px;padding:0 14px;border:0;font-family:'Silkscreen',monospace;font-size:18px;cursor:pointer;text-align:left}\n.setrow:focus-visible{outline:3px solid #9FE7FF;outline-offset:1px}\n.hud{background:#3A2470;color:#FFE6EC;border:0;font-family:'Silkscreen',monospace;font-size:16px;padding:0 22px;min-height:48px;cursor:pointer;box-shadow:4px 4px 0 rgba(42,24,48,.35)}\n.hud:hover{background:#55349A}\n.hud:focus-visible,.back:focus-visible,.item:focus-visible{outline:3px solid #FFE6EC;outline-offset:2px}\n.enter{display:inline-flex;align-items:center;justify-content:center;min-height:56px;padding:0 32px;background:#FF6F91;color:#140F24;font-family:'Silkscreen',monospace;font-size:24px;text-decoration:none;box-shadow:6px 6px 0 #8B6CFF}\n.enter:hover{background:#FFB3C6;color:#140F24}\n\n.tf-host{position:relative;overflow:hidden;background:#0B1917}\n.tf-stage{position:absolute;left:0;top:0;width:1280px;height:800px;transform-origin:0 0}\n.tf-crt{position:absolute;inset:0;background:#140F24}\n.tf-host button{font-family:'Silkscreen',monospace}\n.tf-host .enter{border:0;cursor:pointer}\n";
+var CSS = "\n.root:focus{outline:none}\n.scan{background:repeating-linear-gradient(to bottom,rgba(255,255,255,.05) 0 2px,rgba(90,60,30,.04) 2px 4px);pointer-events:none}\n.vig{background:radial-gradient(ellipse at center,rgba(0,0,0,0) 60%,rgba(120,80,40,.18) 100%);pointer-events:none}\n.blink{animation:blink 1.2s ease-in-out infinite}\n@keyframes blink{50%{opacity:.25}}\n.crton{animation:crton .5s ease-out both}\n@keyframes crton{0%{transform:scale(1,.01);filter:brightness(3)}55%{transform:scale(1,.01);filter:brightness(3)}100%{transform:scale(1,1);filter:brightness(1)}}\n.item{background:none;border:0;border-radius:999px;padding:4px 22px 4px 12px;min-height:48px;font-family:'Fredoka','Nunito',sans-serif;font-weight:600;font-size:30px;cursor:pointer;text-align:left;display:flex;gap:12px;align-items:center;transition:background .15s}\n.item.on{background:rgba(255,196,106,.16)}\n.back{background:#FFF6E6;border:0;border-radius:999px;color:#6B5B45;font-family:'Fredoka','Nunito',sans-serif;font-weight:600;font-size:16px;padding:8px 18px;min-height:44px;cursor:pointer;box-shadow:0 3px 0 #E2C9A4}\n.back:hover{background:#FFE9C4}\n.setrow{box-sizing:border-box!important;display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;margin:0;min-height:48px;padding:0 16px;border:0;border-radius:16px;font-family:'Fredoka','Nunito',sans-serif;font-weight:600;font-size:18px;cursor:pointer;text-align:left;transition:background .15s}\n.setrow:focus-visible{outline:3px solid #E98A3A;outline-offset:1px}\n.hud{display:inline-flex;align-items:center;gap:8px;background:#FFF6E6;color:#6B5B45;border:0;border-radius:999px;font-family:'Fredoka','Nunito',sans-serif;font-weight:600;font-size:17px;padding:0 24px;min-height:50px;cursor:pointer;box-shadow:0 4px 0 #E2C9A4,0 10px 24px rgba(120,80,40,.25);transition:transform .15s,box-shadow .15s}\n.hud:hover{transform:translateY(-2px);box-shadow:0 6px 0 #E2C9A4,0 14px 28px rgba(120,80,40,.28)}\n.hud:active{transform:translateY(2px);box-shadow:0 2px 0 #E2C9A4,0 6px 14px rgba(120,80,40,.25)}\n.hud:focus-visible,.back:focus-visible,.item:focus-visible{outline:3px solid #E98A3A;outline-offset:3px}\n\n.tf-host{position:relative;overflow:hidden;background:#F6E2C2}\n.tf-stage{position:absolute;left:0;top:0;width:1280px;height:800px;transform-origin:0 0}\n.tf-crt{position:absolute;inset:0;background:#D6EEF2}\n.tf-sky{position:absolute;inset:0;overflow:hidden;background:linear-gradient(180deg,#A9DDF2 0%,#D6EEF2 45%,#FFF1D6 100%)}\n.tf-sky i{position:absolute;background:#FFFFFF;border-radius:999px;opacity:.9;box-shadow:24px -14px 0 4px #FFFFFF,52px 0 0 -2px #FFFFFF;animation:tfdrift 40s linear infinite}\n.tf-sky .c1{left:40px;top:40px;width:70px;height:26px}.tf-sky .c2{left:470px;top:70px;width:60px;height:22px;animation-duration:55s}.tf-sky .c3{left:250px;top:24px;width:46px;height:18px;opacity:.7;animation-duration:70s}\n@keyframes tfdrift{from{transform:translateX(-30px)}to{transform:translateX(30px)}}\n.tf-hill{position:absolute;left:-60px;right:-60px;bottom:-150px;height:210px;border-radius:50%;background:radial-gradient(ellipse at 50% 20%,#B8E08E,#8CC46A);box-shadow:inset 0 6px 0 rgba(255,255,255,.35)}\n.tf-hill.b{left:300px;right:-200px;bottom:-170px;background:#9DD17A;opacity:.85}\n.tf-pane{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;box-sizing:border-box}\n.tf-logo{position:relative;display:flex;flex-direction:column;align-items:center;transform-origin:50% 0;animation:tfbob 3.2s ease-in-out infinite}\n@keyframes tfbob{0%,100%{translate:0 0}50%{translate:0 -3px}}\n.tf-welcome{margin:0 0 -6px;font-family:'Nunito',sans-serif;font-style:italic;font-weight:700;font-size:17px;color:#7A4A26;position:relative;z-index:2;background:#FFF6E6;padding:0 12px;border-radius:999px;border:2px solid #C79A6A}\n.tf-plaque{position:relative;padding:10px 34px 12px;border-radius:26px;background:linear-gradient(180deg,#F2C98F,#D99E5E);border:4px solid #8A5A34;box-shadow:0 6px 0 #8A5A34,0 14px 22px rgba(120,70,30,.28),inset 0 0 0 3px rgba(255,236,200,.35),inset 0 4px 0 rgba(255,255,255,.35),inset 0 -5px 0 rgba(120,70,30,.18);background-image:repeating-linear-gradient(180deg,rgba(150,90,40,.10) 0 2px,transparent 2px 13px),linear-gradient(180deg,#F4CF98,#D89A58)}\n.tf-plaque::before,.tf-plaque::after{content:'';position:absolute;top:50%;width:9px;height:9px;margin-top:-5px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#FFE7BE,#9A6A3E);box-shadow:0 1px 0 rgba(90,50,20,.5)}.tf-plaque::before{left:12px}.tf-plaque::after{right:12px}\n.tf-word{margin:0;font-family:'Fredoka','Nunito',sans-serif;font-weight:600;font-size:60px;line-height:1.05;letter-spacing:2px;white-space:nowrap}\n.tf-l{position:relative;display:inline-block;color:#FFDA85;-webkit-text-stroke:7px #6E4020;paint-order:stroke fill;text-shadow:0 5px 0 #6E4020,0 9px 8px rgba(80,40,10,.32)}\n.tf-l::after{content:attr(data-t);position:absolute;left:0;top:0;color:transparent;-webkit-text-stroke:0;background:linear-gradient(180deg,#FFF6D8 0%,#FFE29A 42%,#F7B955 100%);-webkit-background-clip:text;background-clip:text;text-shadow:none;pointer-events:none}\n.tf-leaf{position:absolute;top:-12px;right:22px;z-index:3;width:30px;height:24px}\n.tf-leaf i{position:absolute;width:20px;height:12px;border-radius:0 100% 0 100%;background:#6FBF5A;border:2px solid #3F7F3A}.tf-leaf i+i{left:12px;top:6px;transform:rotate(60deg);background:#8FD06A}\n.tf-stk{margin:0 0 2px;font-size:66px}.tf-hd-logo .stk{font-size:74px;margin:0}\n.tf-tag{margin-top:-8px;position:relative;z-index:2;padding:1px 14px;border-radius:999px;background:#4FB3A9;color:#FFFFFF;font-family:'Fredoka',sans-serif;font-weight:600;font-size:15px;border:2px solid #2F7F78;rotate:-3deg}\n.tf-start{position:relative;display:inline-flex;align-items:center;gap:10px;margin-top:8px;padding:2px 34px;min-height:50px;border-radius:999px;background:#FFF6E6;border:3px solid #8A5A34;color:#7A4A26;font-family:'Fredoka',sans-serif;font-weight:600;font-size:28px;cursor:pointer;box-shadow:0 5px 0 #8A5A34,0 10px 16px rgba(120,70,30,.18);transition:transform .15s,box-shadow .15s,background .15s}\n.tf-start:active,.tf-sub:active{transform:translateY(3px)!important;box-shadow:0 2px 0 #9A5418!important}\n.tf-start.on{background:linear-gradient(180deg,#FFE29A 0%,#FFCB6B 55%,#F2AE4E 100%);border-color:#9A5418;color:#6E3A10;box-shadow:0 5px 0 #9A5418,0 12px 20px rgba(150,80,20,.25),0 0 0 6px rgba(255,240,200,.75),inset 0 3px 0 rgba(255,255,255,.55);transform:translateY(-2px) scale(1.04)}\n.tf-arrow{font-size:16px;display:inline-block;opacity:0}.tf-start.on .tf-arrow{opacity:1;animation:tfnudge .8s ease-in-out infinite}\n@keyframes tfnudge{50%{transform:translateX(5px)}}\n.tf-sub{padding:2px 20px;min-height:36px;border-radius:999px;background:#FFF6E6;border:2px solid #B88A5C;color:#7A4A26;font-family:'Fredoka',sans-serif;font-weight:600;font-size:17px;cursor:pointer;box-shadow:0 3px 0 #B88A5C;transition:transform .15s,box-shadow .15s,background .15s}\n.tf-sub.on{background:#FFE3A8;border-color:#9A5418;box-shadow:0 4px 0 #9A5418,0 0 0 4px rgba(255,236,190,.7);transform:translateY(-2px)}\n.tf-start:focus-visible,.tf-sub:focus-visible{outline:3px solid #E98A3A;outline-offset:3px}\n.tf-press{margin:6px 0 0;animation:tfsoft 2.4s ease-in-out infinite;font-family:'Fredoka',sans-serif;font-weight:600;font-size:15px;color:#4E6B3A;background:rgba(255,246,230,.75);padding:0 12px;border-radius:999px}\n@keyframes tfsoft{50%{opacity:.6}}\n.tf-press kbd{font:inherit;padding:0 8px;border-radius:999px;background:#7A4A26;color:#FFF6E6}\n.tf-ver{position:absolute;right:14px;bottom:8px;font-family:'Fredoka',sans-serif;font-weight:600;font-size:12px;color:#5E7A48}\n.tf-card{display:flex;flex-direction:column;padding:14px 20px;border-radius:22px;background:rgba(255,248,236,.94);border:3px solid #C79A6A;box-shadow:0 4px 0 #C79A6A;color:#6B4A2E;font-family:'Fredoka',sans-serif;font-weight:600}\n.tf-h2{margin:0;font-size:26px;color:#7A4A26}\n.tf-key{justify-self:start;padding:1px 10px;border-radius:10px;background:#FFE3A8;border:2px solid #C79A6A;color:#6E3A10;font-size:14px}\n.tf-bar{margin-top:6px;height:18px;border-radius:999px;background:#EADBC4;border:2px solid #C79A6A;padding:2px;box-sizing:border-box}.tf-bar div{height:100%;border-radius:999px;background:linear-gradient(90deg,#8FD06A,#F6B85A);transition:width .3s}\n.tf-loading{margin:6px 0 0;font-family:'Fredoka',sans-serif;font-weight:600;font-size:26px;color:#7A4A26}\n.tf-loading span{display:inline-block;animation:tfhop 1s ease-in-out infinite}.tf-loading span+span{animation-delay:.15s}.tf-loading span+span+span{animation-delay:.3s}\n@keyframes tfhop{50%{transform:translateY(-6px)}}\n.tf-host button{font-family:'Fredoka','Nunito',sans-serif}\n\n.tf-hd{position:absolute;inset:0;overflow:hidden;background:linear-gradient(180deg,#4FA6EE 0%,#8CCBF6 45%,#BFE6FA 75%,#D8F1FB 100%)}\n.tf-hd-sun{position:absolute;left:150px;top:40px;width:56px;height:56px;border-radius:50%;background:#FFFFFF;box-shadow:0 0 30px 18px rgba(255,255,255,.75),0 0 90px 50px rgba(255,255,255,.3)}\n.tf-cl{position:absolute;width:200px;height:90px;transform-origin:0 0}\n.tf-cl i{position:absolute;border-radius:50%;background:radial-gradient(circle at 50% 30%,#FFFFFF 55%,#E6E4F8 80%,#CFCDEE 100%)}\n.tf-hd .tf-cl.d1{animation:tfcl 9s ease-in-out infinite}.tf-hd .tf-cl.d2{animation:tfcl 12s ease-in-out infinite reverse}.tf-hd .tf-cl.d3{animation:tfcl 15s ease-in-out infinite}\n@keyframes tfcl{50%{translate:22px 0}}\n.tf-hd-logo{position:absolute;left:0;right:0;top:46px;display:flex;flex-direction:column;align-items:center;line-height:.86;animation:tfhdin .7s cubic-bezier(.2,1.6,.4,1) both,tffloat 3.4s 0.7s ease-in-out infinite}\n@keyframes tfhdin{from{transform:scale(.4);opacity:0}}@keyframes tffloat{50%{translate:0 -5px}}\n.tf-hd-logo b.x{position:relative;font-family:'Fredoka',sans-serif;font-weight:800;font-size:76px;letter-spacing:2px;color:#FFD45E;-webkit-text-stroke:10px #6A3E1C;paint-order:stroke fill;text-shadow:0 6px 0 #6A3E1C,0 12px 14px rgba(40,60,110,.3)}\n.tf-hd-logo b.x::after{content:attr(data-t);position:absolute;left:0;top:0;color:transparent;-webkit-text-stroke:0;background:linear-gradient(180deg,#FFF7CF 0%,#FFE07A 38%,#FFC83E 62%,#F29A22 100%);-webkit-background-clip:text;background-clip:text;text-shadow:none}\n.tf-hd-coin{position:absolute;left:50%;top:-18px;margin-left:140px;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font:800 22px 'Fredoka',sans-serif;color:#8A5212;background:radial-gradient(circle at 35% 30%,#FFF3B8,#FFC93E 55%,#E39A1E);border:3px solid #6A3E1C;box-shadow:0 4px 0 #6A3E1C;z-index:2;animation:tfcoin 2.2s ease-in-out infinite}\n@keyframes tfcoin{0%,100%{transform:translateY(0) rotate(-12deg)}50%{transform:translateY(8px) rotate(10deg)}}\n.tf-hd-bar{position:absolute;left:50%;bottom:44px;width:300px;height:34px;margin-left:-150px;box-sizing:border-box;padding:5px;border-radius:999px;background:linear-gradient(180deg,#E8F6FF,#A9D4EE);box-shadow:0 3px 0 #6E9FC0,0 8px 16px rgba(40,80,130,.25);overflow:hidden}\n.tf-hd-bar::before{content:'';position:absolute;inset:5px;border-radius:999px;background:#4A86B0;box-shadow:inset 0 3px 4px rgba(0,30,60,.35)}\n.tf-hd-fill{position:absolute;left:5px;top:5px;bottom:5px;width:0;border-radius:999px;background:linear-gradient(180deg,#FFF6B0,#FFD84A 50%,#F2B428);box-shadow:inset 0 -3px 0 rgba(200,120,0,.35);animation:tffill 2.9s cubic-bezier(.4,.1,.3,1) .2s forwards}\n@keyframes tffill{to{width:calc(100% - 10px)}}\n.tf-hd-bar span{position:relative;display:block;text-align:center;line-height:24px;font:800 17px 'Fredoka',sans-serif;letter-spacing:1px;color:#FFFFFF;-webkit-text-stroke:4px #1F3550;paint-order:stroke fill}\n.tf-hd-bar span i{font-style:normal;animation:tfdot 1.2s infinite}.tf-hd-bar span i+i{animation-delay:.2s}.tf-hd-bar span i+i+i{animation-delay:.4s}@keyframes tfdot{0%,20%{opacity:0}40%,100%{opacity:1}}\n.tf-bank{position:absolute;inset:0;pointer-events:none}.tf-bank i{position:absolute;border-radius:50%}.tf-bank b{position:absolute;left:0;right:0;bottom:0}\n.tf-bank.t0 i,.tf-bank.t0 b{background:#B9CDF2}.tf-bank.t0 i{background:radial-gradient(circle at 45% 30%,#E4ECFF 0%,#C8D6F6 55%,#AFC2EC 100%)}.tf-bank.t0{animation:tfcl 16s ease-in-out infinite}\n.tf-bank.t1 i,.tf-bank.t1 b{background:#DCDDF6}.tf-bank.t1 i{background:radial-gradient(circle at 45% 28%,#FFFFFF 0%,#EEEEFC 50%,#D4D3F2 100%)}.tf-bank.t1{animation:tfcl 12s ease-in-out infinite reverse}\n.tf-bank.t2 i,.tf-bank.t2 b{background:#F1F0FC}.tf-bank.t2 i{background:radial-gradient(circle at 45% 25%,#FFFFFF 0%,#FFFFFF 45%,#ECEBFB 75%,#DAD8F4 100%);box-shadow:0 -2px 6px rgba(255,255,255,.6)}.tf-bank.t2{animation:tfcl 9s ease-in-out infinite}\n.tf-bank.t3 i{background:radial-gradient(circle at 45% 25%,#FFFFFF 0%,#FFFFFF 50%,#F0EFFC 78%,#E0DEF6 100%)}.tf-bank.t3 b{background:linear-gradient(180deg,#F4F3FD 0%,#DCEBF8 60%,#B9E0F4 100%)}.tf-bank.t3{animation:tfcl 7s ease-in-out infinite reverse}\n.tf-part{position:absolute;inset:0;pointer-events:none;display:none}\n.tf-arrive .tf-part{display:block;animation:tfpanup 1.4s cubic-bezier(.6,0,.25,1) forwards}\n.tf-arrive .tf-sky,.tf-arrive .tf-pane{animation:tfrise 1.4s cubic-bezier(.6,0,.25,1) both}\n.tf-part .tf-hd-fill{animation:none;width:calc(100% - 10px)}.tf-part .tf-hd-logo{animation:none}\n@keyframes tfpanup{to{transform:translateY(-100%)}}@keyframes tfrise{from{transform:translateY(100%)}}\n";
 function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 
+// the New Horizons-style wooden sign logo; k scales it for the smaller boot / loading headers
+function logoHTML(k) {
+  var letters = '<span class="tf-l" data-t="TokenFall">TokenFall</span>';
+  return '<div class="tf-logo" style="transform:scale(' + k + ')">' +
+    '<div class="tf-leaf"><i></i><i></i></div>' +
+    '<p class="tf-welcome">Welcome to</p>' +
+    '<h1 class="stk tf-stk" aria-label="TokenFall"><b data-t="TOKEN">TOKEN</b><b class="b2" data-t="FALL">FALL</b></h1>' +
+    '<span class="tf-tag">Calfus</span></div>';
+}
+// a puffy cartoon cloud: overlapping white balls with a lavender belly; x, y in screen px, s its scale
+function cloudHTML(x, y, s, cls) {
+  var balls = [[0, 26, 46], [30, 6, 62], [74, 0, 70], [118, 14, 56], [150, 30, 40]];
+  return '<div class="tf-cl ' + (cls || '') + '" style="left:' + x + 'px;top:' + y + 'px;transform:scale(' + s + ')">' +
+    balls.map(function (b) { return '<i style="left:' + b[0] + 'px;top:' + b[1] + 'px;width:' + b[2] + 'px;height:' + b[2] + 'px"></i>'; }).join('') + '</div>';
+}
+// a cloud bank across the screen: puffs of mixed sizes along a wavy line, on a flat base so no gaps show; tone 0 is the back (bluish), 2 the front (white)
+function bankHTML(y, tone, seed) {
+  var h = '', x = -40, n = seed;
+  var rnd = function () { n = (n * 9301 + 49297) % 233280; return n / 233280; };
+  while (x < 700) { var d = 70 + rnd() * 70; h += '<i style="left:' + x.toFixed(0) + 'px;top:' + (y - d / 2 + rnd() * 26 - 13).toFixed(0) + 'px;width:' + d.toFixed(0) + 'px;height:' + d.toFixed(0) + 'px"></i>'; x += d * (.45 + rnd() * .2); }
+  return '<div class="tf-bank t' + tone + '">' + h + '<b style="top:' + y + 'px"></b></div>';
+}
+// the loading screen: high in the clouds, the chunky TOKEN / FALL logo and a pill-shaped bar that fills while the office "boots"
+function loaderHTML() {
+  return '<div class="tf-hd"><div class="tf-hd-sun"></div>' +
+    cloudHTML(60, 70, .9, 'd1') + cloudHTML(420, 40, .7, 'd2') +
+    '<div class="tf-hd-logo"><h1 class="stk" aria-label="TokenFall"><b data-t="TOKEN">TOKEN</b><b class="b2" data-t="FALL">FALL</b></h1></div>' +
+    bankHTML(232, 0, 7) + bankHTML(262, 1, 31) + bankHTML(296, 2, 59) + bankHTML(346, 3, 83) +
+    '<div class="tf-hd-bar"><div class="tf-hd-fill"></div><span>Loading<i>.</i><i>.</i><i>.</i></span></div></div>';
+}
+// the clouds the camera falls back through when the menu arrives: they part to the sides and fade, revealing the field
+function partHTML() {
+  return '<div class="tf-part">' + loaderHTML() + '</div>';
+}
 function screenHTML(v) {
   if (!v.isOn) return '';
-  var h = '';
-  if (v.isBoot) {
-    h += '<div style="position:absolute;inset:0;padding:36px 34px;display:flex;flex-direction:column;gap:12px;color:#9FE7FF;font-size:19px">';
-    v.bootLines.forEach(function (l) { h += '<p style="margin:0">' + esc(l.text) + '</p>'; });
-    h += '<div style="margin-top:14px;width:360px;height:22px;border:2px solid #9FE7FF;padding:2px;box-sizing:border-box"><div style="height:100%;width:' + v.bootPct + '%;background:#FF6F91"></div></div></div>';
-  }
+  var h = '<div class="tf-sky"><i class="c1"></i><i class="c2"></i><i class="c3"></i><div class="tf-hill"></div><div class="tf-hill b"></div></div>';
+  if (v.isBoot) return loaderHTML();
   if (v.isMenu) {
-    h += '<div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;border-top:14px solid #FF6F91;border-bottom:14px solid #5B3FA8;box-sizing:border-box">' +
-      '<div style="border:4px solid #8B6CFF;padding:10px 36px;box-shadow:0 0 0 4px #140F24,0 0 0 8px #5B3FA8"><h1 style="margin:0;font-size:44px;font-weight:700;letter-spacing:3px;color:#FF6F91;text-shadow:4px 4px 0 #5B3FA8">TOKENFALL</h1></div>' +
-      '<div style="display:flex;flex-direction:column;gap:2px">';
-    v.menu.forEach(function (m, i) { h += '<button class="item" data-act="menu" data-i="' + i + '" style="color:' + m.color + '"><span style="width:22px;color:#FF6F91">' + m.mark + '</span><span>' + esc(m.label) + '</span></button>'; });
-    h += '</div>' +
-      '<p class="blink" style="margin:0;font-size:14px;color:#9FE7FF">↑ ↓ to choose · Enter to select</p></div>';
+    var m = v.menu;
+    h += '<div class="tf-pane" style="padding-top:8px">' + logoHTML(0.9) +
+      '<button class="tf-start' + (m[0].mark ? ' on' : '') + '" data-act="menu" data-i="0"><span class="tf-arrow">▶</span>' + esc(m[0].label) + '</button>' +
+      '<div style="display:flex;gap:12px;margin-top:2px">' +
+      [1, 2].map(function (i) { return '<button class="tf-sub' + (m[i].mark ? ' on' : '') + '" data-act="menu" data-i="' + i + '">' + esc(m[i].label.charAt(0) + m[i].label.slice(1).toLowerCase()) + '</button>'; }).join('') +
+      '</div><p class="tf-press">Press <kbd>Enter</kbd> · ↑ ↓ to choose</p></div><span class="tf-ver">Ver. 1.0</span>' + partHTML();
   }
   if (v.isControls) {
-    h += '<div style="position:absolute;inset:0;padding:28px;box-sizing:border-box;display:flex;flex-direction:column;gap:18px">' +
-      '<div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0;font-size:26px;color:#FF6F91;text-shadow:3px 3px 0 #5B3FA8">CONTROLS</h2><button class="back" data-act="toMenu">Back · Esc</button></div>' +
-      '<div style="display:grid;grid-template-columns:200px 1fr;gap:14px 16px;font-size:17px">' +
-      [['Arrows / WASD', 'Walk'], ['Shift', 'Run'], ['Space', 'Jump'], ['E', 'Interact'], ['V', 'Switch view'], ['G', 'Glitch Log']].map(function (r) { return '<span style="color:#9FE7FF">' + r[0] + '</span><span style="color:#EDE9F7">' + r[1] + '</span>'; }).join('') +
-      '</div></div>';
+    h += '<div class="tf-pane" style="padding:22px 36px">' +
+      '<div class="tf-card" style="width:100%;box-sizing:border-box;gap:12px">' +
+      '<div style="display:flex;justify-content:space-between;align-items:center"><h2 class="tf-h2">Controls</h2><button class="back" data-act="toMenu">Back · Esc</button></div>' +
+      '<div style="display:grid;grid-template-columns:repeat(2,auto 1fr);gap:10px 12px;align-items:center;font-size:16px">' +
+      [['Arrows / WASD', 'Walk'], ['Shift', 'Run'], ['Space', 'Jump'], ['E', 'Interact'], ['V', 'Switch view'], ['G', 'Glitch Log']].map(function (r) { return '<span class="tf-key">' + r[0] + '</span><span>' + r[1] + '</span>'; }).join('') +
+      '</div></div></div>';
   }
-  if (v.isZoom) h += '<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center"><p class="blink" style="margin:0;font-size:24px;color:#FF6F91">LOADING…</p></div>';
+  if (v.isZoom) h += '<div class="tf-pane">' + logoHTML(0.75) + '<p class="tf-loading">Loading<span>.</span><span>.</span><span>.</span></p></div>';
   return h;
 }
 function chromeHTML(v) {
   var h = '';
   if (v.showSettings) {
-    h += '<div data-act="closeSettings" style="position:absolute;inset:0;z-index:6;background:rgba(8,6,20,.55);display:flex;align-items:center;justify-content:center">' +
-      '<div role="dialog" aria-label="Settings" data-act="stop" style="width:460px;background:#1A1430;border:4px solid #8B6CFF;box-shadow:0 0 0 4px #140F24,8px 8px 0 4px rgba(0,0,0,.35);padding:24px 28px;display:flex;flex-direction:column;gap:18px">' +
-      '<div style="display:flex;align-items:center;justify-content:space-between"><h2 style="margin:0;font-size:26px;color:#FF6F91;text-shadow:3px 3px 0 #5B3FA8">SETTINGS</h2><button class="back" data-act="closeSettings">Close · Esc</button></div><div style="display:flex;flex-direction:column;gap:6px">';
+    h += '<div data-act="closeSettings" style="position:absolute;inset:0;z-index:6;background:rgba(120,80,50,.28);backdrop-filter:blur(3px);display:flex;align-items:center;justify-content:center">' +
+      '<div role="dialog" aria-label="Settings" data-act="stop" style="box-sizing:border-box;width:460px;background:#FFF8EC;border-radius:28px;box-shadow:0 8px 0 #E8CFA8,0 24px 50px rgba(110,70,40,.3);padding:26px 30px;display:flex;flex-direction:column;gap:18px">' +
+      '<div style="display:flex;align-items:center;justify-content:space-between"><h2 style="margin:0;font-size:28px;font-weight:600;color:#6B5B45">Settings</h2><button class="back" data-act="closeSettings">Close · Esc</button></div><div style="display:flex;flex-direction:column;gap:6px">';
     v.settingRows.forEach(function (r, i) {
-      h += '<button class="setrow" data-act="setting" data-i="' + i + '" style="background:' + r.bg + ';color:' + r.color + '"><span style="display:flex;gap:10px;align-items:center"><span style="width:18px;color:#FF6F91">' + r.mark + '</span>' + esc(r.label) + '</span><span style="color:' + r.valColor + '">◀ ' + r.value + ' ▶</span></button>';
+      h += '<button class="setrow" data-act="setting" data-i="' + i + '" style="box-sizing:border-box;width:100%;background:' + r.bg + ';color:' + r.color + '"><span style="display:flex;gap:10px;align-items:center"><span style="width:18px;color:#E98A3A">' + r.mark + '</span>' + esc(r.label) + '</span><span style="margin-left:auto;text-align:right;white-space:nowrap;color:' + r.valColor + '">◀ ' + r.value + ' ▶</span></button>';
     });
-    h += '</div><p style="margin:0;font-size:12px;color:#9FE7FF">↑ ↓ choose · ← → or Enter change · Esc close</p></div></div>';
+    h += '</div><p style="margin:0;font-size:14px;color:#9C8468">↑ ↓ choose · ← → or Enter change · Esc close</p></div></div>';
   }
-  if (v.isOff) h += '<div style="position:absolute;left:0;right:0;bottom:36px;display:flex;justify-content:center"><button class="hud" data-act="power"><span class="blink">▶</span>&nbsp; Power on</button></div>';
   if (v.showOff) h += '<div style="position:absolute;right:24px;bottom:24px"><button class="hud" data-act="power">Power off</button></div>';
   return h;
 }
@@ -603,21 +609,21 @@ function injectStyle() {
   if (styleInjected || typeof document === 'undefined') return; styleInjected = true;
   if (!document.querySelector('link[data-tf-font]')) {
     var l = document.createElement('link'); l.rel = 'stylesheet'; l.setAttribute('data-tf-font', '');
-    l.href = 'https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&display=swap'; document.head.appendChild(l);
+    l.href = 'https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Nunito:wght@400;700&display=swap'; document.head.appendChild(l);
   }
   var st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
 }
 
 function mount(container, opts) {
   opts = opts || {};
-  if (!window.TokenfallOfficeRoom) throw new Error('TokenfallLauncher: load launcher/office-room.js before mounting');
+  if (!window.TokenfallOfficeRoom || !window.THREE) throw new Error('TokenfallLauncher: load three.js and launcher/office-room.js before mounting');
   injectStyle();
   container.classList.add('tf-host');
-  container.innerHTML = '<div class="tf-stage"><div class="root" tabindex="0" style="width:1280px;height:800px;position:relative;overflow:hidden;background:#0B1917;font-family:\'Silkscreen\',monospace">' +
-    '<canvas width="640" height="400" role="img" aria-label="A retro beige computer with a tower, keyboard and mouse on an office desk at dusk, between binders, a plant, a mug, a desk phone and a corkboard" style="position:absolute;left:0;top:0;width:1280px;height:800px;image-rendering:pixelated"></canvas>' +
-    '<div class="tf-ov" style="position:absolute;overflow:hidden;background:#140F24"><div class="tf-ovin" style="position:absolute;left:0;top:0;width:552px;height:421px;transform-origin:0 0"><div class="tf-screen"></div>' +
+  container.innerHTML = '<div class="tf-stage"><div class="root" tabindex="0" style="width:1280px;height:800px;position:relative;overflow:hidden;background:#F6E2C2;font-family:\'Fredoka\',\'Nunito\',sans-serif">' +
+    '<canvas role="img" aria-label="A pink all-in-one computer on a long oak counter in front of tall office windows, looking over a golden-hour city. Its screen says Token Fall, Start: press Enter or click to power on" style="position:absolute;left:0;top:0;width:1280px;height:800px"></canvas>' +
+    '<div class="tf-ov" style="position:absolute;overflow:hidden;background:#D6EEF2"><div class="tf-ovin" style="position:absolute;left:0;top:0;width:640px;height:360px;transform-origin:0 0"><div class="tf-screen"></div>' +
     '<div class="scan" style="position:absolute;inset:0"></div><div class="vig" style="position:absolute;inset:0"></div></div></div>' +
-    '<div style="position:absolute;right:24px;top:24px;z-index:5"><button class="hud" data-act="openSettings" aria-haspopup="dialog"><svg width="16" height="16" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true" style="vertical-align:-2px;margin-right:8px"><path fill="currentColor" d="M7 0h2v2h2v2h2v2h2v4h-2v2h-2v2H9v2H7v-2H5v-2H3v-2H1V6h2V4h2V2h2zm0 5v1H6v4h1v1h2v-1h1V6H9V5z"/></svg>Settings</button></div>' +
+    '<div style="position:absolute;right:24px;top:24px;z-index:5"><button class="hud" data-act="openSettings" aria-haspopup="dialog"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/><circle cx="12" cy="12" r="5" fill="none" stroke="currentColor" stroke-width="2.4"/></svg>Settings</button></div>' +
     '<div class="tf-chrome"></div></div></div>';
   var stage = container.querySelector('.tf-stage'), rootEl = container.querySelector('.root'), canvas = container.querySelector('canvas');
   var ov = container.querySelector('.tf-ov'), ovin = container.querySelector('.tf-ovin'), scr = container.querySelector('.tf-screen');
@@ -628,12 +634,12 @@ function mount(container, opts) {
   c.state = {};
   c.init();
   c.rootRef(rootEl); c.canvasRef(canvas);
-  var lastScreen = null, lastChrome = null, vals = null, crt = null, crtBody = null;
+  var lastScreen = null, lastPhase = null, lastChrome = null, vals = null, crt = null, crtBody = null;
   // the CRT node lives for the whole power-on so its squash animation plays once, not on every re-render
   function syncCrt(isOn) {
     if (isOn && !crt) {
       crt = document.createElement('div'); crt.className = 'tf-crt crton';
-      crt.innerHTML = '<div class="stars" style="position:absolute;left:0;top:0"></div><div class="tf-crt-body"></div>';
+      crt.innerHTML = '<div class="tf-crt-body"></div>';
       crtBody = crt.lastChild; scr.appendChild(crt); lastScreen = null;
     } else if (!isOn && crt) {
       scr.removeChild(crt); crt = crtBody = null; lastScreen = null;
@@ -642,11 +648,13 @@ function mount(container, opts) {
   c._render = function () {
     vals = c.renderVals();
     var hadFocus = rootEl.contains(document.activeElement);
-    ov.style.cssText = 'position:absolute;overflow:hidden;background:#140F24;left:' + vals.ovLeft + 'px;top:' + vals.ovTop + 'px;width:' + vals.ovW + 'px;height:' + vals.ovH + 'px;opacity:' + vals.ovOpacity + ';pointer-events:' + vals.ovPointer;
+    ov.style.cssText = 'position:absolute;overflow:hidden;background:#D6EEF2;border-radius:' + (vals.ovW * 0.012).toFixed(1) + 'px;left:' + vals.ovLeft + 'px;top:' + vals.ovTop + 'px;width:' + vals.ovW + 'px;height:' + vals.ovH + 'px;opacity:' + vals.ovOpacity + ';pointer-events:' + vals.ovPointer;
     ovin.style.transform = 'scale(' + vals.ovScale + ')';
     scan.style.display = vals.scanDisplay;
     canvas.style.cursor = vals.cursor;
     syncCrt(vals.isOn);
+    if (crtBody && vals.isMenu && lastPhase === 'boot') { crtBody.classList.add('tf-arrive'); var body = crtBody; setTimeout(function () { body.classList.remove('tf-arrive'); }, 1500); }
+    lastPhase = vals.isBoot ? 'boot' : vals.isMenu ? 'menu' : 'other';
     var s = screenHTML(vals); if (crtBody && s !== lastScreen) { crtBody.innerHTML = s; lastScreen = s; }
     var ch = chromeHTML(vals); if (ch !== lastChrome) { chrome.innerHTML = ch; lastChrome = ch; }
     // a clicked button may just have been replaced; keep keyboard input inside the launcher
@@ -679,17 +687,20 @@ function mount(container, opts) {
     if (a === 'menu') vals.menu[i].hover(); else if (a === 'setting') vals.settingRows[i].hover();
   });
 
-  // fit 1280x800 design into the container
+  // fit the design (800 tall, the window's width) into the container
   function fit() {
     var w = container.clientWidth || DESIGN_W, h = container.clientHeight || DESIGN_H;
+    if (opts.fit !== false) { DESIGN_W = Math.max(480, Math.round(DESIGN_H * w / h)); rootEl.style.width = canvas.style.width = DESIGN_W + 'px'; }   // match the window's shape: no bars at the sides
     var k = opts.fit === false ? 1 : Math.min(w / DESIGN_W, h / DESIGN_H);
     stage.style.transform = 'translate(' + ((w - DESIGN_W * k) / 2) + 'px,' + ((h - DESIGN_H * k) / 2) + 'px) scale(' + k + ')';
+    // render at the real on-screen resolution, not the 1280x800 design size
+    c.setPixelRatio(k);
   }
   var ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(fit) : null;
   if (ro) ro.observe(container); else window.addEventListener('resize', fit);
-  fit();
   c._render();
   c.componentDidMount();
+  fit();
   if (opts.autofocus !== false) rootEl.focus({ preventScroll: true });
 
   return {
