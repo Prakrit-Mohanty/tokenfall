@@ -258,7 +258,8 @@ function deskPlant(x, y, z, p) {
   const l = add(new THREE.Mesh(jitterSphere(.13, 1), MAT.leafA), p); l.position.set(x, y + .24, z);
 }
 // two rows of benching desks facing each other across a fabric screen, centred on (cx, cz);
-// ns = true turns the row to run north-south; o.pitch is the width per seat, o.tight uses real 60 cm desks; o.top and o.leg the desk tops' and legs' materials (walnut, white)
+// ns = true turns the row to run north-south; o.pitch is the width per seat, o.tight uses real 60 cm desks; o.top and o.leg the desk tops' and legs' materials (walnut, white);
+// o.hz the collider's half-depth (1.5 takes in the chairs; the desks alone are about .95, which leaves an aisle between close rows)
 function deskCluster(cx, cz, cols, ns, o = {}) {
   const g = new THREE.Group(); g.position.set(cx, 0, cz); if (ns) g.rotation.y = Math.PI / 2; scene.add(g);
   const P = o.pitch ?? 1.6, len = cols * P, x0 = -len / 2 + P / 2, dd = o.tight ? .32 : .45, cz2 = o.tight ? .9 : 1.15;
@@ -280,7 +281,7 @@ function deskCluster(cx, cz, cols, ns, o = {}) {
   }
   box(len, .46, .05, MAT.fabric, 0, .77, 0, { p: g });
   box(len - .1, .42, .03, MAT.white, 0, .22, 0, { p: g });   // white modesty panel under the screens
-  const hx = len / 2 + .1, hz = o.tight ? 1.2 : 1.5;
+  const hx = len / 2 + .1, hz = o.hz ?? (o.tight ? 1.2 : 1.5);
   if (ns) colBox(cx - hz, cz - hx, cx + hz, cz + hx); else colBox(cx - hx, cz - hz, cx + hx, cz + hz);
 }
 // walnut meeting room. `front` ('n', 'e' or 'w') gets the glass, door and garlands; the south wall is cut low so you can look in
