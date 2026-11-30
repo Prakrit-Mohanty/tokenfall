@@ -35,7 +35,8 @@ js/game/            the game, one file per system (classic scripts sharing one g
   river.js            the lobby river: flowing water shader, leaves, fish shadows, ten kinds of leaping fish, the waterfall off the island (tested: river-tests.js)
   arch-bridge.js      the stone footbridge over the river, paved with the road's own stones
   lobby-village.js    the lobby: a village of homes, plaza, roads, river, pond, the minigame lawn
-  station.js          the railway station north of the river: platform, station house, footbridge, the Bengaluru Express (a steam locomotive and four coaches: board it to travel)
+  station.js          the railway station north of the river: platform, station house, footbridge, the Bengaluru Express (a steam locomotive and four coaches: board it to travel); its wheels and rods turn as it pulls away
+  far-country.js      the countryside north of the line: fields, a village, hills and mountains, a branch line where a goods train passes now and then
   village-ai.js       AI set pieces: TOKEN-1's body, neural-net sculpture, ticker, model servers, art wall, robot dog
   game-events.js      minigame start / answer / end, re-fired as TokenFall.on('game')
   token1.js           TOKEN-1: waits by the spawn until you accept its mission, then follows you; accuracy meter
@@ -82,4 +83,5 @@ Files in `js/game/` see each other's functions and constants directly, so a new 
 
 ## Credits
 
-- The station's locomotive is "Hogwarts Express - Locomotive" by [Nathaniel Onandia](https://sketchfab.com/nathanielonandia), from [Sketchfab](https://sketchfab.com/3d-models/hogwarts-express-locomotive-373a1594ecd24ee59f4517cb2d5a7b96), licensed [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/). Changed for the game: compressed by `tools/train-pack.mjs` (meshes joined, textures shrunk to WebP) into `assets/models/train-loco.glb`, recoloured a little in the game, and its lettering and crests redrawn as TokenFall's own (`station.js`). The original is `hogwarts_express_-_locomotive.glb`.
+- The station's locomotive is "Hogwarts Express - Locomotive" by [Nathaniel Onandia](https://sketchfab.com/nathanielonandia), from [Sketchfab](https://sketchfab.com/3d-models/hogwarts-express-locomotive-373a1594ecd24ee59f4517cb2d5a7b96), licensed [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/). Changed for the game: compressed by `tools/train-pack.mjs` (meshes joined, textures shrunk to WebP) into `assets/models/train-loco.glb`, recoloured a little in the game, and its lettering and crests redrawn as TokenFall's own (`station.js`). The original is `hogwarts_express_-_locomotive.glb`. Its painted lettering on the coaches is taken off and replaced with the train's own name (`carriage.js`, `station.js`).
+- The goods train on the far country's branch line is from Kenney's [Train Kit](https://kenney.nl/assets/train-kit), and the extra cars in Pune's traffic and parking from Kenney's [Car Kit](https://kenney.nl/assets/car-kit), both [CC0](http://creativecommons.org/publicdomain/zero/1.0/) by [Kenney](https://www.kenney.nl). Packed by `tools/kenney-pack.mjs` into `assets/models/kenney-train.glb` and `assets/models/kenney-cars.glb` (unzip the kits to `kenney/car-kit` and `kenney/train-kit` first; that folder is not in git).

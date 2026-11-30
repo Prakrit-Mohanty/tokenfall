@@ -11,7 +11,8 @@
 
 const FC = {
   z0: -61.5,           // the country's near edge, just behind the far platform's buildings
-  track: -73.5,        // the branch line (the passing goods train runs here: far-train.js)
+  track: -73.5,        // the branch line (the passing goods train runs here: farTrain)
+  bank: 5.2,           // the height of its embankment
   x: [-250, 250],
   z1: -222,
   fogK: .4,            // fog distance multiplier for the backdrop's materials
@@ -24,11 +25,11 @@ function fcHeight(x, z) {
   const d = -z, s = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
   const bump = (c, w) => Math.exp(-(((d - c) / w) ** 2));
   let h = .35 * Math.sin(x * .031 + 1) * Math.sin(z * .045) + .22 * Math.sin(x * .071 + z * .05);
-  h += (1 - s(0, 5, Math.abs(z - FC.track))) * (-.1 - h) * .9;                       // the embankment's bed is levelled
   h += s(88, 210, d) * 9;                                                            // the land climbs away from the line
   h += bump(122, 15) * (8 + 5 * Math.sin(x * .023 + .7) + 2.5 * Math.sin(x * .061 + 2));       // the first ridge, green
   h += bump(160, 18) * (17 + 8 * Math.sin(x * .017 - 1.1) + 4 * Math.sin(x * .049 + .3));       // the second, bluer
   h += s(178, 215, d) * (30 + 14 * Math.sin(x * .013 + 2.2) + 7 * Math.sin(x * .037 - .4) + 4 * Math.abs(Math.sin(x * .09)));   // the mountains
+  h = Math.max(h, FC.bank * (1 - s(2.4, 10, Math.abs(z - FC.track))));               // the branch line runs along a high embankment, so its trains show over the far platform's roofs
   const lip = s(-FC.z0 - .5, -FC.z0 + 2.5, d);                                       // the near edge rolls down into the clouds
   return h * lip - (1 - lip) * 9;
 }
@@ -88,7 +89,8 @@ function farCountry() {
     out.lerp(tmp.set('#a99ccf'), Math.min(1, Math.max(0, (d - 150) / 40)) * .9);       // the far ridge and the mountains: lilac
     out.lerp(tmp.set('#f3eef4'), Math.min(1, Math.max(0, (y - 44) / 12)));            // soft snow on the high tops
     out.lerp(tmp.set('#8a7a9a'), Math.max(0, .55 - ny) * .45);                         // plum in the steep shade
-    if (Math.abs(z - FC.track) < 2.2) out.set('#c9bda8');                             // the embankment's gravel
+    if (Math.abs(z - FC.track) < 2.3) out.set('#c9bda8');                             // the embankment's gravel top
+    else if (Math.abs(z - FC.track) < 10) out.lerp(tmp.set('#9cbf86'), .7);             // and its grassy sides
     if (z > FC.z0 - 1.5) out.lerp(tmp.set('#e8dcea'), Math.min(1, (z - FC.z0 + 1.5) / 3));   // fading into the cloud at the lip
     return out;
   };
@@ -131,7 +133,7 @@ function farCountry() {
   // ---- hedgerows along some field seams, and trees in them ----
   for (let z = FC.z0 - 5; z > -98; z -= 11) {
     for (let x = X0 + 6; x < X1 - 6; x += 1.6) {
-      if (Math.abs(z - FC.track) < 4) continue;
+      if (Math.abs(z - FC.track) < 10) continue;
       const zz = z + 3 * Math.sin(x * .05);
       if (((Math.floor((x + 7 * Math.sin(zz * .09)) / 26) * 7 + Math.floor(z / 11) * 3) & 3) === 0) continue;   // gaps: not every seam has a hedge
       if (r() < .12) continue;
@@ -147,7 +149,7 @@ function farCountry() {
     for (let k = 0; k < n; k++) tree(cx + rr(-6, 6), cz + rr(-4, 4), rr(1.2, 1.9), leaf);
   }
   for (let i = 0; i < 26; i++) if (r() < .75) poplar(-120 + i * 9 + rr(-2, 2), -97 + Math.sin(i * 1.7) * 1.5, rr(.9, 1.2));   // a lane of poplars, with gaps
-  for (let i = 0; i < 40; i++) { const x = rr(X0 + 10, X1 - 10), z = rr(FC.z0 - 6, -100); if (Math.abs(z - FC.track) > 5) tree(x, z, rr(.9, 1.4)); }
+  for (let i = 0; i < 40; i++) { const x = rr(X0 + 10, X1 - 10), z = rr(FC.z0 - 6, -100); if (Math.abs(z - FC.track) > 10) tree(x, z, rr(.9, 1.4)); }
 
   // ---- the village: pastel cottages with gable roofs round a green, a church with a spire, a water tower by the line ----
   const WALLS = [PAL.cream, PAL.peach, PAL.butter, PAL.mint, PAL.sky, PAL.blush, PAL.lilac, PAL.cream, PAL.sand], ROOFS = ['#c97a5c', '#b8684e', '#7d6a86', '#9a7060', '#c98a5a'];
@@ -179,7 +181,7 @@ function farCountry() {
     for (const dx of [-2.5, 0, 2.5]) put(B.lit, plainG, x + dx, y + 1.6, z + 2.53, 0, .8, 1.8, .06, hex('#ffe2b0'));
   }
   { // the water tower by the branch line: a timber tank on a red-painted steel frame, a spout towards the track
-    const x = 38, z = FC.track - 5.2, y = H(x, z) - .1, red = hex('#b8473f'), timber = hex('#a87650');
+    const x = 38, z = FC.track - 11, y = H(x, z) - .1, red = hex('#b8473f'), timber = hex('#a87650');
     for (const [dx, dz] of [[-1.4, -1.4], [1.4, -1.4], [-1.4, 1.4], [1.4, 1.4]]) put(B.house, plainG, x + dx, y, z + dz, 0, .28, 6.5, .28, red);
     put(B.house, boxG, x, y + 3.2, z, 0, 3.2, .2, 3.2, red); put(B.house, boxG, x, y + 6.4, z, 0, 3.6, .25, 3.6, red);
     put(B.house, tankG, x, y + 6.6, z, 0, 2, 3.2, 2, timber); put(B.house, cone8, x, y + 9.8, z, 0, 2.2, 1.2, 2.2, hex('#7d6a86'));
@@ -208,7 +210,7 @@ function farCountry() {
     poleTops.push([x, y + h - .2, z]);
   };
   const branchPoles = [], mainW = [], mainE = [];
-  for (let x = X0 + 4; x < X1; x += 26) { pole(x, FC.track + 3, H(x, FC.track + 3)); branchPoles.push(poleTops.length - 1); }
+  for (let x = X0 + 4; x < X1; x += 26) { pole(x, FC.track + 2.3, H(x, FC.track + 2.3)); branchPoles.push(poleTops.length - 1); }
   for (let x = -94; x <= -34; x += 12) { pole(x, STATION.z - 1.72, Math.abs(x) > 53.1 ? .22 : 0, 6.2); mainW.push(poleTops.length - 1); }
   for (let x = 22; x <= 94; x += 12) { pole(x, STATION.z - 1.72, Math.abs(x) > 53.1 ? .22 : 0, 6.2); mainE.push(poleTops.length - 1); }
   { // the wires: three per run, sagging between the poles; drawn as lines (one draw for all of them)
@@ -237,6 +239,8 @@ function farCountry() {
   const bm = new THREE.PointsMaterial({ map: puffTex, size: 16, transparent: true, opacity: .85, depthWrite: false });
   const clouds = new THREE.Points(bg, bm); clouds.frustumCulled = false; g.add(clouds);
 
+  farTrain(g);
+
   life.push(() => {
     const here = zone === 'lobby'; if (g.visible !== here) g.visible = here; if (!here) return;
     const dl = window.daylight && window.daylight.state.p, u = Math.min(1, Math.max(0, ((dl ? dl.eLamp : 0) - .45) / .85));
@@ -244,5 +248,72 @@ function farCountry() {
     bm.color.copy(scene.fog.color).lerp(tmp.set(0xffffff), .45);
   });
 }
+
+// ---- the goods train: every minute or so, while you are in the lobby, a little steam engine pulls a string of wagons along the branch line,
+// east or west, puffing as it goes. The engine and wagons are Kenney's Train Kit (CC0: assets/models/kenney-train.glb, tools/kenney-pack.mjs),
+// fetched once you are in the lobby and baked into one mesh (one draw); hidden between runs ----
+const FAR_TRAIN = { speed: 15, gap: [42, 75], wagons: ['train-carriage-container-red', 'train-carriage-tank', 'train-carriage-lumber', 'train-carriage-container-blue', 'train-carriage-coal', 'train-carriage-container-green', 'train-carriage-box', 'train-carriage-tank', 'train-carriage-container-red'] };
+function kenneyLook(mat) {   // as carriage.js look(): the texture as painted, the colour factor back to the scene's space, no mirror metal
+  if (mat.userData.looked) return mat; mat.userData.looked = true;
+  if (mat.map) { mat.map.encoding = THREE.LinearEncoding; mat.map.needsUpdate = true; }
+  mat.color.convertLinearToSRGB(); mat.metalness = Math.min(mat.metalness, .3); mat.roughness = Math.max(mat.roughness, .55); mat.needsUpdate = true;
+  return mat;
+}
+// a packed model's normalised integer attributes (meshopt's FILTER packs normals as int8 and may pack UVs as int16) as plain floats: three
+// r128's applyMatrix4, which compact() and mergeSiblings() use, writes packed normals back as zeros (NaN light: black blocks through the bloom),
+// and the merge copies raw arrays
+function floatAttributes(geo) {
+  for (const k of Object.keys(geo.attributes)) {
+    const a = geo.attributes[k]; if (!a.normalized && !(a.array instanceof Int8Array || a.array instanceof Int16Array || a.array instanceof Uint8Array || a.array instanceof Uint16Array)) continue;
+    const arr = a.array, div = !a.normalized ? 1 : arr instanceof Int8Array ? 127 : arr instanceof Uint8Array ? 255 : arr instanceof Int16Array ? 32767 : arr instanceof Uint16Array ? 65535 : 1;
+    const f = new Float32Array(a.count * a.itemSize); for (let i = 0; i < a.count; i++) for (let c = 0; c < a.itemSize; c++) f[i * a.itemSize + c] = Math.max(-1, arr[(a.isInterleavedBufferAttribute ? i * a.data.stride + a.offset : i * a.itemSize) + c] / div);
+    geo.setAttribute(k, new THREE.BufferAttribute(f, a.itemSize));
+  }
+  return geo;
+}
+function farTrain(parent) {
+  const T = { g: new THREE.Group(), state: 'wait', wait: 8, dir: 1, len: 0, puffs: null, chim: null };
+  T.g.visible = false; parent.add(T.g);
+  const y = fcHeight(0, FC.track) + .3, K = [2.6, 2.5, 3.3];   // the kit's toys made long and low enough to read as a real goods train
+  ModelFiles.when(parent).then(() => ModelFiles.parse('kenney-train', window.KENNEY_MODELS && window.KENNEY_MODELS['kenney-train'])).then((gl) => {
+    const lib = {}; for (const c of gl.scene.children) lib[c.name] = c;
+    const consist = new THREE.Group(); let at = 0;
+    for (const name of ['train-locomotive-b', ...FAR_TRAIN.wagons]) {
+      const src = lib[name]; if (!src) continue;
+      const m = src.clone(true), b = new THREE.Box3().setFromObject(src), l = (b.max.z - b.min.z) * K[2];
+      m.scale.set(K[0], K[1], K[2]); m.rotation.y = Math.PI / 2; m.position.x = at - l / 2;   // nose to the east (+x), each one coupled behind the last
+      consist.add(m); at -= l + .35;
+      m.traverse((o) => { if (o.isMesh) { kenneyLook(o.material); o.geometry = floatAttributes(o.geometry.clone()); } });
+    }
+    T.len = -at;
+    const meshes = compact(consist); for (const o of meshes) { o.castShadow = false; o.receiveShadow = true; }
+    T.g.add(consist); consist.position.y = y;
+    T.chim = new THREE.Vector3(-2, y + 1.66 * K[1] + .1, 0);   // the chimney, near the engine's front (the train's frame: its nose at x 0)
+  }).catch((e) => console.warn('far country: the goods train did not load', e));
+  const puffTex = canvasTex(64, 64, (c) => { const gr = c.createRadialGradient(32, 32, 0, 32, 32, 30); gr.addColorStop(0, 'rgba(255,255,255,.95)'); gr.addColorStop(.6, 'rgba(236,236,242,.7)'); gr.addColorStop(1, 'rgba(220,220,230,0)'); c.fillStyle = gr; c.fillRect(0, 0, 64, 64); }, { keep: true, smooth: true });
+  T.puffs = fwParticles(parent, 90, puffTex, 3.2, .9);
+  let puffT = 0;
+  const tint = new THREE.Color();
+  life.push((t, dt) => {
+    if (zone !== 'lobby' || !T.len) return;
+    if (T.state === 'wait') {
+      if ((T.wait -= dt) > 0) return;
+      T.state = 'run'; T.dir = Math.random() < .5 ? 1 : -1; T.x = -T.dir * (FC.x[1] + 20); T.g.rotation.y = T.dir > 0 ? 0 : Math.PI; T.g.visible = true;
+    }
+    T.x += T.dir * FAR_TRAIN.speed * dt;
+    T.g.position.set(T.x, 0, FC.track);
+    if (REDUCED_MOTION) T.puffs.step(dt);
+    else {
+      if ((puffT -= dt) <= 0) { puffT = .16 + Math.random() * .08; T.puffs.emit(T.x + T.dir * T.chim.x, T.chim.y, FC.track + (Math.random() - .5) * .2, -T.dir * FAR_TRAIN.speed * .35, 1.6 + Math.random() * .8, (Math.random() - .5) * .4, 2.6 + Math.random(), 1.1 + Math.random() * .6, 0); }
+      tint.copy(scene.fog.color).lerp(tmp0.set(0xffffff), .55); T.puffs.material.color.copy(tint);
+      T.puffs.step(dt);
+    }
+    const tail = T.x - T.dir * T.len;
+    if (T.dir > 0 ? tail > FC.x[1] + 10 : tail < FC.x[0] - 10) { T.state = 'wait'; T.wait = FAR_TRAIN.gap[0] + Math.random() * (FAR_TRAIN.gap[1] - FAR_TRAIN.gap[0]); T.g.visible = false; }
+  });
+  window.farTrainState = T;
+  return T;
+}
+const tmp0 = new THREE.Color();
 
 if (typeof module === 'object' && module.exports) module.exports = { FC, fcHeight };

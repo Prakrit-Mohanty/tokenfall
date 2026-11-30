@@ -1,0 +1,2620 @@
+{
+ "base": "http://localhost:8092",
+ "when": "2026-11-30T13:22:57.894Z",
+ "viewport": [
+  1280,
+  720
+ ],
+ "runs": 2,
+ "zones": {
+  "lobby": {
+   "zone": "lobby",
+   "run": 1,
+   "playableMs": 4527,
+   "settledMs": 4527,
+   "totalBytes": 51545506,
+   "requests": 190,
+   "failed": [
+    "favicon.ico: HTTP 404"
+   ],
+   "lastFiles": [
+    "favicon.ico @ 4.2 s",
+    "assets/models/train-carriage.glb @ 3.3 s",
+    "assets/models/train-loco.glb @ 3.3 s",
+    "assets/models/robodog.glb @ 3.3 s",
+    "assets/models/car-cybertruck.glb @ 3.3 s"
+   ],
+   "bytes": {
+    "index.html": 11984,
+    "js/fresh-start.js": 2307,
+    "css/typography.css": 2369,
+    "css/game.css": 13045,
+    "css/storybook.css": 8421,
+    "css/token1.css": 5771,
+    "css/encounter.css": 8208,
+    "css/char-select.css": 13468,
+    "css/settings.css": 10495,
+    "css/world-map.css": 4617,
+    "css/sticker-logo.css": 2403,
+    "css/mode-cards.css": 6785,
+    "cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js": 121546,
+    "launcher/office-city.js": 25766,
+    "launcher/office-room.js": 30951,
+    "launcher/tokenfall-launcher.js": 65478,
+    "launcher/start.js": 1314,
+    "launcher/char-select-screen.js": 10348,
+    "cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js": 19124,
+    "js/libs/anime.umd.min.js": 118259,
+    "js/sprites/sprite.js": 7023,
+    "js/sprites/chars-data.js": 90153,
+    "js/sprites/chars-sheet-files.js": 2608,
+    "js/bridge/bridge-content.js": 41342,
+    "js/bridge/bridge-generator.js": 15248,
+    "js/bridge/bridge-world.js": 49435,
+    "js/game/game-hud.js": 10009,
+    "js/game/key-click.js": 1836,
+    "js/game/intro-screen.js": 17798,
+    "js/mode-cards.js": 6290,
+    "js/bridge/bridge-play.js": 47780,
+    "js/bridge/bridge-progress.js": 18221,
+    "js/carrom-content.js": 56908,
+    "js/carrom-physics.js": 16178,
+    "js/carrom-generator.js": 13632,
+    "js/carrom-world.js": 22145,
+    "js/carrom-play.js": 51585,
+    "js/carrom-progress.js": 17076,
+    "js/jenga-content.js": 46915,
+    "js/jenga-engine.js": 19361,
+    "js/jenga-generator.js": 15328,
+    "js/jenga-world.js": 48029,
+    "js/jenga-play.js": 36239,
+    "js/jenga-progress.js": 27797,
+    "js/gallery-content.js": 65010,
+    "js/gallery-engine.js": 26426,
+    "js/gallery-world.js": 48943,
+    "js/gallery-play.js": 40399,
+    "js/gallery-progress.js": 17888,
+    "js/kitchen-orders.js": 19608,
+    "js/kitchen-decor.js": 17020,
+    "js/kitchen-world.js": 11383,
+    "js/kitchen-play.js": 48507,
+    "js/kitchen-progress.js": 9034,
+    "js/storycorner.js": 11707,
+    "js/ambience.js": 15882,
+    "js/dreamworld.js": 12561,
+    "js/daylight.js": 35081,
+    "js/game/game-events.js": 2016,
+    "js/game/token1-meter.js": 3112,
+    "js/game/token1-follow.js": 3507,
+    "js/game/token1-lines.js": 3433,
+    "js/game/token1-ui.js": 8239,
+    "js/game/token1.js": 13188,
+    "js/game/encounter-script.js": 9366,
+    "js/game/encounter-sprites.js": 4780,
+    "js/game/encounter-ui.js": 10421,
+    "js/game/encounter.js": 11233,
+    "js/game/music.js": 4251,
+    "js/game/setup.js": 5799,
+    "js/game/palette.js": 5390,
+    "js/models/calfus-c.js": 14278,
+    "js/game/textures.js": 29982,
+    "js/game/geometry.js": 17074,
+    "js/game/paving-layout.js": 15387,
+    "js/game/paving.js": 17482,
+    "js/game/kerb.js": 12994,
+    "js/game/stone-round.js": 7038,
+    "js/models/street-props.js": 1672029,
+    "js/libs/meshopt-decoder.js": 29853,
+    "js/model-files.js": 3725,
+    "js/models/road-tex.js": 198066,
+    "js/models/token1-bot.js": 16847,
+    "js/game/props.js": 16315,
+    "js/game/buildings.js": 25400,
+    "js/game/crescent-bay.js": 64396,
+    "js/game/portals.js": 5894,
+    "js/game/leaderboard.js": 9228,
+    "js/game/fountain-water.js": 11112,
+    "js/game/river.js": 44771,
+    "js/game/arch-bridge.js": 11580,
+    "js/game/lobby-village.js": 73589,
+    "js/game/station.js": 49898,
+    "js/game/far-country.js": 26031,
+    "js/game/carriage.js": 11820,
+    "js/game/village-ai.js": 18265,
+    "js/game/village-robots.js": 12697,
+    "js/game/areas.js": 3416,
+    "js/game/office-kit.js": 33227,
+    "js/game/office-hq.js": 19471,
+    "js/game/office-hq4.js": 50799,
+    "js/game/abz-city.js": 11125,
+    "js/game/office-abz.js": 34363,
+    "js/game/airport.js": 34323,
+    "js/game/airport-apron.js": 54283,
+    "js/game/airport-assets.js": 7430,
+    "js/game/office-us.js": 18462,
+    "js/game/office-blr.js": 10811,
+    "js/game/office-cb3.js": 48562,
+    "js/game/stairwell.js": 18815,
+    "js/game/lift-car.js": 21885,
+    "js/models/autorickshaw.js": 356859,
+    "js/game/city.js": 15659,
+    "js/game/pune.js": 54163,
+    "js/game/build-areas.js": 1415,
+    "js/game/effects.js": 14167,
+    "js/game/grounding.js": 6516,
+    "js/game/chatter.js": 7515,
+    "js/game/char-select.js": 2806,
+    "js/game/characters.js": 25665,
+    "js/game/ui.js": 4491,
+    "js/game/settings.js": 6043,
+    "js/game/world-map.js": 49894,
+    "js/game/post.js": 12846,
+    "js/game/walk-to.js": 19566,
+    "js/game/transit.js": 8680,
+    "js/game/loop.js": 21205,
+    "js/game/ambient.js": 2324,
+    "js/game/groundlife.js": 8348,
+    "js/game/main.js": 14909,
+    "fonts.googleapis.com/css2": 2162,
+    "fonts.gstatic.com/s/fredoka/v17/X7nP4b87HvSqjb_WIi2yDCRwoQ_k7367_B-i2yQag0-mac3OFiX8EemKttxNbikt.woff2": 15939,
+    "fonts.gstatic.com/s/fredoka/v17/X7n64b87HvSqjb_WIi2yDCRwoQ_k7367_DWu89XgHPyh.woff2": 29733,
+    "fonts.gstatic.com/s/poppins/v24/pxiByp8kv8JHgFVrLCz7Z1xlFd2JQEk.woff2": 7875,
+    "fonts.gstatic.com/s/alfaslabone/v21/6NUQ8FmMKwSEKjnm5-4v-4Jh2dJhe_escmA.woff2": 11607,
+    "fonts.gstatic.com/s/poppins/v24/pxiEyp8kv8JHgFVrJJfecnFHGPc.woff2": 7927,
+    "fonts.gstatic.com/s/nunito/v32/XRXV3I6Li01BKofINeaBTMnFcQ.woff2": 39184,
+    "fonts.gstatic.com/s/baloo2/v23/wXK0E3kTposypRydzVT08TS3JnAmtdjEyppo_leP6HcMqzQ.woff2": 19525,
+    "assets/sprites/aditya.webp": 1746240,
+    "assets/sprites/sudhanshu.webp": 2388284,
+    "assets/sprites/saanvi.webp": 2841998,
+    "assets/sprites/mehta.webp": 2498782,
+    "assets/sprites/aarav.webp": 3708082,
+    "assets/sprites/riya.webp": 2778426,
+    "assets/sprites/murali.webp": 889219,
+    "assets/sprites/salim.webp": 879403,
+    "assets/sprites/amit.webp": 887631,
+    "assets/sprites/jacintha.webp": 970429,
+    "assets/sprites/kartik.webp": 842105,
+    "assets/sprites/arvind.webp": 830341,
+    "assets/sprites/rajiv.webp": 851065,
+    "assets/sprites/brian.webp": 800817,
+    "assets/sprites/baljeet.webp": 875179,
+    "assets/sprites/rohit.webp": 923419,
+    "assets/sprites/prakrit.webp": 658465,
+    "assets/sprites/prakrit_ride_saanvi.webp": 669951,
+    "assets/sprites/prakrit_ride_riya.webp": 804949,
+    "assets/sprites/prakrit_ride_mehta.webp": 846891,
+    "assets/sprites/prakrit_ride_aarav.webp": 826083,
+    "assets/sprites/gaurav.webp": 1120388,
+    "assets/sprites/aditya.aux.webp": 957683,
+    "assets/sprites/sudhanshu.aux.webp": 1183416,
+    "assets/sprites/saanvi.aux.webp": 1149476,
+    "assets/sprites/mehta.aux.webp": 1016584,
+    "assets/sprites/aarav.aux.webp": 1489524,
+    "assets/sprites/riya.aux.webp": 1084394,
+    "assets/sprites/murali.aux.webp": 386335,
+    "assets/sprites/salim.aux.webp": 363203,
+    "assets/sprites/amit.aux.webp": 374887,
+    "assets/sprites/jacintha.aux.webp": 374103,
+    "assets/sprites/kartik.aux.webp": 370945,
+    "assets/sprites/arvind.aux.webp": 349697,
+    "assets/sprites/rajiv.aux.webp": 354955,
+    "assets/sprites/brian.aux.webp": 337823,
+    "assets/sprites/baljeet.aux.webp": 349427,
+    "assets/sprites/rohit.aux.webp": 369191,
+    "assets/sprites/prakrit.aux.webp": 208667,
+    "assets/sprites/prakrit_ride_saanvi.aux.webp": 228349,
+    "assets/sprites/prakrit_ride_riya.aux.webp": 284109,
+    "assets/sprites/prakrit_ride_mehta.aux.webp": 306573,
+    "assets/sprites/prakrit_ride_aarav.aux.webp": 294149,
+    "assets/sprites/gaurav.aux.webp": 509327,
+    "assets/models/robodog.glb": 648834,
+    "assets/models/car-cybertruck.glb": 83965,
+    "assets/models/kenney-train.glb": 207870,
+    "assets/models/train-loco.glb": 2021179,
+    "assets/models/train-carriage.glb": 1426503,
+    "music/vadim_makes_sound-fantasy-worlds-enchanted-garden-570007.mp3": 0,
+    "favicon.ico": 666
+   },
+   "scriptMs": {
+    "total": 2502,
+    "perScript": {
+     "js/fresh-start.js": {
+      "evaluate": 0.495,
+      "compile": 0.026,
+      "parseBg": 0.153
+     },
+     "launcher/office-city.js": {
+      "evaluate": 0.025,
+      "compile": 0.009,
+      "parseBg": 0.454
+     },
+     "launcher/office-room.js": {
+      "evaluate": 0.017,
+      "compile": 0.005,
+      "parseBg": 0.365
+     },
+     "launcher/tokenfall-launcher.js": {
+      "evaluate": 0.112,
+      "compile": 0.007,
+      "parseBg": 0.948
+     },
+     "launcher/start.js": {
+      "evaluate": 0.188,
+      "compile": 0.005,
+      "parseBg": 0.159
+     },
+     "js/libs/anime.umd.min.js": {
+      "evaluate": 1.318,
+      "compile": 0.005,
+      "parseBg": 2.487
+     },
+     "launcher/char-select-screen.js": {
+      "evaluate": 0.02,
+      "compile": 0.007,
+      "parseBg": 0.145
+     },
+     "js/sprites/chars-sheet-files.js": {
+      "evaluate": 0.02,
+      "compile": 0.005,
+      "parseBg": 0.162
+     },
+     "js/sprites/sprite.js": {
+      "evaluate": 0.024,
+      "compile": 0.01,
+      "parseBg": 0.113
+     },
+     "js/sprites/chars-data.js": {
+      "evaluate": 0.11,
+      "compile": 0.004,
+      "parseBg": 1.031
+     },
+     "js/bridge/bridge-content.js": {
+      "evaluate": 0.238,
+      "compile": 0.005,
+      "parseBg": 0.503
+     },
+     "js/bridge/bridge-generator.js": {
+      "evaluate": 0.082,
+      "compile": 0.008,
+      "parseBg": 0.265
+     },
+     "js/bridge/bridge-world.js": {
+      "evaluate": 0.072,
+      "compile": 0.004,
+      "parseBg": 0.55
+     },
+     "js/game/key-click.js": {
+      "evaluate": 0.076,
+      "compile": 0.007,
+      "parseBg": 0.376
+     },
+     "js/game/intro-screen.js": {
+      "evaluate": 0.055,
+      "compile": 0.004,
+      "parseBg": 0.469
+     },
+     "js/game/game-hud.js": {
+      "evaluate": 0.022,
+      "compile": 0.009,
+      "parseBg": 0.267
+     },
+     "js/bridge/bridge-progress.js": {
+      "evaluate": 0.066,
+      "compile": 0.005,
+      "parseBg": 0.283
+     },
+     "js/carrom-content.js": {
+      "evaluate": 0.568,
+      "compile": 0.005,
+      "parseBg": 0.359
+     },
+     "js/carrom-physics.js": {
+      "evaluate": 0.074,
+      "compile": 0.007,
+      "parseBg": 0.29
+     },
+     "js/bridge/bridge-play.js": {
+      "evaluate": 0.082,
+      "compile": 0.004,
+      "parseBg": 0.477
+     },
+     "js/mode-cards.js": {
+      "evaluate": 0.02,
+      "compile": 0.009,
+      "parseBg": 0.073
+     },
+     "js/carrom-world.js": {
+      "evaluate": 0.034,
+      "compile": 0.004,
+      "parseBg": 0.234
+     },
+     "js/carrom-generator.js": {
+      "evaluate": 0.081,
+      "compile": 0.006,
+      "parseBg": 0.169
+     },
+     "js/carrom-progress.js": {
+      "evaluate": 0.054,
+      "compile": 0.005,
+      "parseBg": 0.177
+     },
+     "js/carrom-play.js": {
+      "evaluate": 0.045,
+      "compile": 0.005,
+      "parseBg": 0.513
+     },
+     "js/jenga-content.js": {
+      "evaluate": 0.171,
+      "compile": 0.003,
+      "parseBg": 0.335
+     },
+     "js/jenga-engine.js": {
+      "evaluate": 0.102,
+      "compile": 0.004,
+      "parseBg": 0.253
+     },
+     "js/jenga-generator.js": {
+      "evaluate": 0.062,
+      "compile": 0.007,
+      "parseBg": 0.178
+     },
+     "js/jenga-world.js": {
+      "evaluate": 0.061,
+      "compile": 0.007,
+      "parseBg": 0.531
+     },
+     "js/jenga-play.js": {
+      "evaluate": 0.027,
+      "compile": 0.003,
+      "parseBg": 0.349
+     },
+     "js/jenga-progress.js": {
+      "evaluate": 0.052,
+      "compile": 0.004,
+      "parseBg": 0.231
+     },
+     "js/gallery-content.js": {
+      "evaluate": 0.188,
+      "compile": 0.004,
+      "parseBg": 0.66
+     },
+     "js/gallery-engine.js": {
+      "evaluate": 0.417,
+      "compile": 0.004,
+      "parseBg": 0.272
+     },
+     "js/gallery-play.js": {
+      "evaluate": 0.033,
+      "compile": 0.004,
+      "parseBg": 0.37
+     },
+     "js/gallery-world.js": {
+      "evaluate": 0.044,
+      "compile": 0.005,
+      "parseBg": 0.524
+     },
+     "js/gallery-progress.js": {
+      "evaluate": 0.047,
+      "compile": 0.004,
+      "parseBg": 0.222
+     },
+     "js/kitchen-orders.js": {
+      "evaluate": 0.048,
+      "compile": 0.004,
+      "parseBg": 0.314
+     },
+     "js/kitchen-decor.js": {
+      "evaluate": 0.013,
+      "compile": 0.004,
+      "parseBg": 0.203
+     },
+     "js/kitchen-play.js": {
+      "evaluate": 0.031,
+      "compile": 0.004,
+      "parseBg": 0.357
+     },
+     "js/kitchen-progress.js": {
+      "evaluate": 0.04,
+      "compile": 0.004,
+      "parseBg": 0.245
+     },
+     "js/kitchen-world.js": {
+      "evaluate": 0.035,
+      "compile": 0.005,
+      "parseBg": 0.227
+     },
+     "js/dreamworld.js": {
+      "evaluate": 0.012,
+      "compile": 0.004,
+      "parseBg": 0.336
+     },
+     "js/storycorner.js": {
+      "evaluate": 0.011,
+      "compile": 0.005,
+      "parseBg": 0.27
+     },
+     "js/ambience.js": {
+      "evaluate": 0.014,
+      "compile": 0.006,
+      "parseBg": 0.262
+     },
+     "js/daylight.js": {
+      "evaluate": 0.105,
+      "compile": 0.003,
+      "parseBg": 0.362
+     },
+     "js/game/game-events.js": {
+      "evaluate": 0.013,
+      "compile": 0.004,
+      "parseBg": 0.161
+     },
+     "js/game/token1-meter.js": {
+      "evaluate": 0.016,
+      "compile": 0.004,
+      "parseBg": 0.078
+     },
+     "js/game/token1-follow.js": {
+      "evaluate": 0.014,
+      "compile": 0.004,
+      "parseBg": 0.092
+     },
+     "js/game/token1-lines.js": {
+      "evaluate": 0.013,
+      "compile": 0.004,
+      "parseBg": 0.112
+     },
+     "js/game/encounter-script.js": {
+      "evaluate": 0.036,
+      "compile": 0.005,
+      "parseBg": 0.149
+     },
+     "js/game/token1-ui.js": {
+      "evaluate": 0.016,
+      "compile": 0.004,
+      "parseBg": 0.136
+     },
+     "js/game/encounter-sprites.js": {
+      "evaluate": 0.023,
+      "compile": 0.005,
+      "parseBg": 0.113
+     },
+     "js/game/token1.js": {
+      "evaluate": 0.013,
+      "compile": 0.007,
+      "parseBg": 0.215
+     },
+     "js/game/encounter.js": {
+      "evaluate": 0.013,
+      "compile": 0.006,
+      "parseBg": 0.357
+     },
+     "js/game/encounter-ui.js": {
+      "evaluate": 0.011,
+      "compile": 0.005,
+      "parseBg": 0.201
+     },
+     "js/game/palette.js": {
+      "evaluate": 0.059,
+      "compile": 0.017,
+      "parseBg": 0.095
+     },
+     "js/game/music.js": {
+      "evaluate": 0.014,
+      "compile": 0.004,
+      "parseBg": 0.091
+     },
+     "js/game/setup.js": {
+      "evaluate": 28.177,
+      "compile": 0.004,
+      "parseBg": 0.139
+     },
+     "js/game/textures.js": {
+      "evaluate": 0.018,
+      "compile": 0.006,
+      "parseBg": 0.436
+     },
+     "js/models/calfus-c.js": {
+      "evaluate": 0.014,
+      "compile": 0.007,
+      "parseBg": 0.261
+     },
+     "js/game/geometry.js": {
+      "evaluate": 0.319,
+      "compile": 0.006,
+      "parseBg": 0.334
+     },
+     "js/game/paving-layout.js": {
+      "evaluate": 0.026,
+      "compile": 0.009,
+      "parseBg": 0.242
+     },
+     "js/game/paving.js": {
+      "evaluate": 0.014,
+      "compile": 0.006,
+      "parseBg": 0.137
+     },
+     "js/game/kerb.js": {
+      "evaluate": 0.017,
+      "compile": 0.007,
+      "parseBg": 0.183
+     },
+     "js/game/stone-round.js": {
+      "evaluate": 0.026,
+      "compile": 0.013,
+      "parseBg": 0.079
+     },
+     "js/libs/meshopt-decoder.js": {
+      "evaluate": 1.786,
+      "compile": 0.004,
+      "parseBg": 0.148
+     },
+     "js/models/street-props.js": {
+      "evaluate": 0.128,
+      "compile": 0.005,
+      "parseBg": 6.66
+     },
+     "js/model-files.js": {
+      "evaluate": 0.033,
+      "compile": 0.01,
+      "parseBg": 0.108
+     },
+     "js/models/road-tex.js": {
+      "evaluate": 0.016,
+      "compile": 0.005,
+      "parseBg": 0.278
+     },
+     "js/models/token1-bot.js": {
+      "evaluate": 0.014,
+      "compile": 0.005,
+      "parseBg": 0.394
+     },
+     "js/game/buildings.js": {
+      "evaluate": 0.013,
+      "compile": 0.005,
+      "parseBg": 0.416
+     },
+     "js/game/props.js": {
+      "evaluate": 0.085,
+      "compile": 0.006,
+      "parseBg": 0.208
+     },
+     "js/game/crescent-bay.js": {
+      "evaluate": 0.026,
+      "compile": 0.006,
+      "parseBg": 0.636
+     },
+     "js/game/portals.js": {
+      "evaluate": 0.028,
+      "compile": 0.006,
+      "parseBg": 0.075
+     },
+     "js/game/leaderboard.js": {
+      "evaluate": 0.035,
+      "compile": 0.006,
+      "parseBg": 0.151
+     },
+     "js/game/fountain-water.js": {
+      "evaluate": 0.011,
+      "compile": 0.006,
+      "parseBg": 0.18
+     },
+     "js/game/arch-bridge.js": {
+      "evaluate": 0.015,
+      "compile": 0.005,
+      "parseBg": 0.168
+     },
+     "js/game/river.js": {
+      "evaluate": 0.026,
+      "compile": 0.004,
+      "parseBg": 0.426
+     },
+     "js/game/lobby-village.js": {
+      "evaluate": 0.429,
+      "compile": 0.005,
+      "parseBg": 0.951
+     },
+     "js/game/station.js": {
+      "evaluate": 0.04,
+      "compile": 0.009,
+      "parseBg": 0.508
+     },
+     "js/game/village-ai.js": {
+      "evaluate": 0.015,
+      "compile": 0.005,
+      "parseBg": 0.295
+     },
+     "js/game/carriage.js": {
+      "evaluate": 0.033,
+      "compile": 0.006,
+      "parseBg": 0.138
+     },
+     "js/game/village-robots.js": {
+      "evaluate": 0.014,
+      "compile": 0.007,
+      "parseBg": 0.206
+     },
+     "js/game/areas.js": {
+      "evaluate": 0.016,
+      "compile": 0.005,
+      "parseBg": 0.085
+     },
+     "js/game/far-country.js": {
+      "evaluate": 0.014,
+      "compile": 0.006,
+      "parseBg": 0.252
+     },
+     "js/game/office-kit.js": {
+      "evaluate": 0.014,
+      "compile": 0.005,
+      "parseBg": 0.343
+     },
+     "js/game/office-hq4.js": {
+      "evaluate": 0.011,
+      "compile": 0.006,
+      "parseBg": 0.517
+     },
+     "js/game/abz-city.js": {
+      "evaluate": 0.009,
+      "compile": 0.005,
+      "parseBg": 0.102
+     },
+     "js/game/office-hq.js": {
+      "evaluate": 0.015,
+      "compile": 0.004,
+      "parseBg": 0.179
+     },
+     "js/game/office-abz.js": {
+      "evaluate": 0.011,
+      "compile": 0.004,
+      "parseBg": 0.393
+     },
+     "js/game/airport.js": {
+      "evaluate": 0.013,
+      "compile": 0.004,
+      "parseBg": 0.358
+     },
+     "js/game/airport-assets.js": {
+      "evaluate": 0.013,
+      "compile": 0.005,
+      "parseBg": 0.123
+     },
+     "js/game/airport-apron.js": {
+      "evaluate": 0.194,
+      "compile": 0.004,
+      "parseBg": 0.512
+     },
+     "js/game/office-blr.js": {
+      "evaluate": 0.009,
+      "compile": 0.004,
+      "parseBg": 0.114
+     },
+     "js/game/office-us.js": {
+      "evaluate": 0.01,
+      "compile": 0.005,
+      "parseBg": 0.174
+     },
+     "js/game/stairwell.js": {
+      "evaluate": 0.017,
+      "compile": 0.004,
+      "parseBg": 0.233
+     },
+     "js/game/office-cb3.js": {
+      "evaluate": 0.01,
+      "compile": 0.004,
+      "parseBg": 0.398
+     },
+     "js/game/city.js": {
+      "evaluate": 0.018,
+      "compile": 0.005,
+      "parseBg": 0.273
+     },
+     "js/game/lift-car.js": {
+      "evaluate": 0.035,
+      "compile": 0.004,
+      "parseBg": 0.481
+     },
+     "js/models/autorickshaw.js": {
+      "evaluate": 0.044,
+      "compile": 0.005,
+      "parseBg": 1.683
+     },
+     "js/game/build-areas.js": {
+      "evaluate": 0.008,
+      "compile": 0.004,
+      "parseBg": 0.101
+     },
+     "js/game/pune.js": {
+      "evaluate": 0.02,
+      "compile": 0.005,
+      "parseBg": 0.865
+     },
+     "js/game/grounding.js": {
+      "evaluate": 0.01,
+      "compile": 0.006,
+      "parseBg": 0.096
+     },
+     "js/game/effects.js": {
+      "evaluate": 1.188,
+      "compile": 0.005,
+      "parseBg": 0.166
+     },
+     "js/game/char-select.js": {
+      "evaluate": 0.014,
+      "compile": 0.004,
+      "parseBg": 0.105
+     },
+     "js/game/chatter.js": {
+      "evaluate": 0.017,
+      "compile": 0.006,
+      "parseBg": 0.089
+     },
+     "js/game/ui.js": {
+      "evaluate": 0.049,
+      "compile": 0.008,
+      "parseBg": 0.09
+     },
+     "js/game/world-map.js": {
+      "evaluate": 0.043,
+      "compile": 0.007,
+      "parseBg": 0.646
+     },
+     "js/game/characters.js": {
+      "evaluate": 1.937,
+      "compile": 0.004,
+      "parseBg": 0.273
+     },
+     "js/game/settings.js": {
+      "evaluate": 0.981,
+      "compile": 0.006,
+      "parseBg": 0.122
+     },
+     "js/game/walk-to.js": {
+      "evaluate": 0.304,
+      "compile": 0.005,
+      "parseBg": 0.275
+     },
+     "js/game/post.js": {
+      "evaluate": 0.29,
+      "compile": 0.006,
+      "parseBg": 0.141
+     },
+     "js/game/ambient.js": {
+      "evaluate": 1.23,
+      "compile": 0.007,
+      "parseBg": 0.066
+     },
+     "js/game/loop.js": {
+      "evaluate": 0.377,
+      "compile": 0.005,
+      "parseBg": 0.243
+     },
+     "js/game/transit.js": {
+      "evaluate": 0.371,
+      "compile": 0.006,
+      "parseBg": 0.123
+     },
+     "js/game/groundlife.js": {
+      "evaluate": 0.197,
+      "compile": 0.009,
+      "parseBg": 0.219
+     },
+     "js/game/main.js": {
+      "evaluate": 8.841,
+      "compile": 0.007,
+      "parseBg": 0.253
+     },
+     "cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js": {
+      "evaluate": 2.771,
+      "compile": 0.019,
+      "parseBg": 18.084
+     },
+     "cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js": {
+      "evaluate": 0.038,
+      "compile": 0.005,
+      "parseBg": 0.824
+     },
+     "index.html": {
+      "evaluate": 0.639,
+      "compile": 0.139,
+      "parseBg": 0
+     }
+    }
+   },
+   "taskMs": 6642,
+   "heapMB": 31.4,
+   "frame": {
+    "cpuMedianMs": 5.4,
+    "cpuP95Ms": 7.3,
+    "rafMedianMs": 16.7,
+    "frames": 180
+   },
+   "render": {
+    "calls": 874,
+    "triangles": 2480246,
+    "points": 2168,
+    "lines": 740,
+    "geometries": 949,
+    "textures": 194,
+    "programs": 64
+   },
+   "lights": {
+    "total": 101,
+    "byType": {
+     "HemisphereLight": 1,
+     "DirectionalLight": 1,
+     "PointLight": 99
+    },
+    "lit": 17,
+    "litPoint": 15,
+    "litSpot": 0,
+    "litShadow": 1,
+    "shadowTotal": 1
+   },
+   "meshes": {
+    "total": 4104,
+    "visible": 3237,
+    "instanced": 22,
+    "castShadow": 1782,
+    "castShadowVisible": 1492
+   },
+   "sceneChildren": 2514,
+   "anim": 73,
+   "life": 38,
+   "faders": 62,
+   "npcs": 37,
+   "tier": "high",
+   "resScale": 0.85,
+   "pixelRatio": 0.85,
+   "consoleErrors": [
+    "error: Failed to load resource: the server responded with a status of 404 (File not found)"
+   ],
+   "scriptTotalMs": 2502,
+   "frameCpuMedianMs": 5.3,
+   "frameCpuP95Ms": 7,
+   "runs": [
+    {
+     "playableMs": 5321,
+     "settledMs": 5321,
+     "heapMB": 31.4,
+     "scriptMs": 2568,
+     "frameCpu": 5.3
+    },
+    {
+     "playableMs": 4527,
+     "settledMs": 4527,
+     "heapMB": 31.4,
+     "scriptMs": 2502,
+     "frameCpu": 5.4
+    }
+   ]
+  }
+ },
+ "raw": [
+  {
+   "zone": "lobby",
+   "run": 0,
+   "playableMs": 5321,
+   "settledMs": 5321,
+   "totalBytes": 51546172,
+   "requests": 191,
+   "failed": [
+    "favicon.ico: HTTP 404",
+    "favicon.ico: HTTP 404"
+   ],
+   "lastFiles": [
+    "favicon.ico @ 5.0 s",
+    "favicon.ico @ 5.0 s",
+    "assets/models/robodog.glb @ 3.9 s",
+    "assets/models/train-loco.glb @ 3.9 s",
+    "assets/models/train-carriage.glb @ 3.8 s"
+   ],
+   "bytes": {
+    "index.html": 11984,
+    "js/fresh-start.js": 2307,
+    "css/typography.css": 2369,
+    "css/game.css": 13045,
+    "css/storybook.css": 8421,
+    "css/token1.css": 5771,
+    "css/encounter.css": 8208,
+    "css/char-select.css": 13468,
+    "css/settings.css": 10495,
+    "css/world-map.css": 4617,
+    "css/sticker-logo.css": 2403,
+    "css/mode-cards.css": 6785,
+    "cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js": 121552,
+    "launcher/office-city.js": 25766,
+    "launcher/office-room.js": 30951,
+    "launcher/tokenfall-launcher.js": 65478,
+    "launcher/start.js": 1314,
+    "launcher/char-select-screen.js": 10348,
+    "cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js": 19118,
+    "js/libs/anime.umd.min.js": 118259,
+    "js/sprites/sprite.js": 7023,
+    "js/sprites/chars-data.js": 90153,
+    "js/sprites/chars-sheet-files.js": 2608,
+    "js/bridge/bridge-content.js": 41342,
+    "js/bridge/bridge-generator.js": 15248,
+    "js/bridge/bridge-world.js": 49435,
+    "js/game/game-hud.js": 10009,
+    "js/game/key-click.js": 1836,
+    "js/game/intro-screen.js": 17798,
+    "js/mode-cards.js": 6290,
+    "js/bridge/bridge-play.js": 47780,
+    "js/bridge/bridge-progress.js": 18221,
+    "js/carrom-content.js": 56908,
+    "js/carrom-physics.js": 16178,
+    "js/carrom-generator.js": 13632,
+    "js/carrom-world.js": 22145,
+    "js/carrom-play.js": 51585,
+    "js/carrom-progress.js": 17076,
+    "js/jenga-content.js": 46915,
+    "js/jenga-engine.js": 19361,
+    "js/jenga-generator.js": 15328,
+    "js/jenga-world.js": 48029,
+    "js/jenga-play.js": 36239,
+    "js/jenga-progress.js": 27797,
+    "js/gallery-content.js": 65010,
+    "js/gallery-engine.js": 26426,
+    "js/gallery-world.js": 48943,
+    "js/gallery-play.js": 40399,
+    "js/gallery-progress.js": 17888,
+    "js/kitchen-orders.js": 19608,
+    "js/kitchen-decor.js": 17020,
+    "js/kitchen-world.js": 11383,
+    "js/kitchen-play.js": 48507,
+    "js/kitchen-progress.js": 9034,
+    "js/storycorner.js": 11707,
+    "js/ambience.js": 15882,
+    "js/dreamworld.js": 12561,
+    "js/daylight.js": 35081,
+    "js/game/game-events.js": 2016,
+    "js/game/token1-meter.js": 3112,
+    "js/game/token1-follow.js": 3507,
+    "js/game/token1-lines.js": 3433,
+    "js/game/token1-ui.js": 8239,
+    "js/game/token1.js": 13188,
+    "js/game/encounter-script.js": 9366,
+    "js/game/encounter-sprites.js": 4780,
+    "js/game/encounter-ui.js": 10421,
+    "js/game/encounter.js": 11233,
+    "js/game/music.js": 4251,
+    "js/game/setup.js": 5799,
+    "js/game/palette.js": 5390,
+    "js/models/calfus-c.js": 14278,
+    "js/game/textures.js": 29982,
+    "js/game/geometry.js": 17074,
+    "js/game/paving-layout.js": 15387,
+    "js/game/paving.js": 17482,
+    "js/game/kerb.js": 12994,
+    "js/game/stone-round.js": 7038,
+    "js/models/street-props.js": 1672029,
+    "js/libs/meshopt-decoder.js": 29853,
+    "js/model-files.js": 3725,
+    "js/models/road-tex.js": 198066,
+    "js/models/token1-bot.js": 16847,
+    "js/game/props.js": 16315,
+    "js/game/buildings.js": 25400,
+    "js/game/crescent-bay.js": 64396,
+    "js/game/portals.js": 5894,
+    "js/game/leaderboard.js": 9228,
+    "js/game/fountain-water.js": 11112,
+    "js/game/river.js": 44771,
+    "js/game/arch-bridge.js": 11580,
+    "js/game/lobby-village.js": 73589,
+    "js/game/station.js": 49898,
+    "js/game/far-country.js": 26031,
+    "js/game/carriage.js": 11820,
+    "js/game/village-ai.js": 18265,
+    "js/game/village-robots.js": 12697,
+    "js/game/areas.js": 3416,
+    "js/game/office-kit.js": 33227,
+    "js/game/office-hq.js": 19471,
+    "js/game/office-hq4.js": 50799,
+    "js/game/abz-city.js": 11125,
+    "js/game/office-abz.js": 34363,
+    "js/game/airport.js": 34323,
+    "js/game/airport-apron.js": 54283,
+    "js/game/airport-assets.js": 7430,
+    "js/game/office-us.js": 18462,
+    "js/game/office-blr.js": 10811,
+    "js/game/office-cb3.js": 48562,
+    "js/game/stairwell.js": 18815,
+    "js/game/lift-car.js": 21885,
+    "js/models/autorickshaw.js": 356859,
+    "js/game/city.js": 15659,
+    "js/game/pune.js": 54163,
+    "js/game/build-areas.js": 1415,
+    "js/game/effects.js": 14167,
+    "js/game/grounding.js": 6516,
+    "js/game/chatter.js": 7515,
+    "js/game/char-select.js": 2806,
+    "js/game/characters.js": 25665,
+    "js/game/ui.js": 4491,
+    "js/game/settings.js": 6043,
+    "js/game/world-map.js": 49894,
+    "js/game/post.js": 12846,
+    "js/game/walk-to.js": 19566,
+    "js/game/transit.js": 8680,
+    "js/game/loop.js": 21205,
+    "js/game/ambient.js": 2324,
+    "js/game/groundlife.js": 8348,
+    "js/game/main.js": 14909,
+    "fonts.googleapis.com/css2": 2162,
+    "fonts.gstatic.com/s/fredoka/v17/X7nP4b87HvSqjb_WIi2yDCRwoQ_k7367_B-i2yQag0-mac3OFiX8EemKttxNbikt.woff2": 15939,
+    "fonts.gstatic.com/s/fredoka/v17/X7n64b87HvSqjb_WIi2yDCRwoQ_k7367_DWu89XgHPyh.woff2": 29733,
+    "fonts.gstatic.com/s/poppins/v24/pxiByp8kv8JHgFVrLCz7Z1xlFd2JQEk.woff2": 7875,
+    "fonts.gstatic.com/s/alfaslabone/v21/6NUQ8FmMKwSEKjnm5-4v-4Jh2dJhe_escmA.woff2": 11607,
+    "fonts.gstatic.com/s/poppins/v24/pxiEyp8kv8JHgFVrJJfecnFHGPc.woff2": 7927,
+    "fonts.gstatic.com/s/nunito/v32/XRXV3I6Li01BKofINeaBTMnFcQ.woff2": 39184,
+    "fonts.gstatic.com/s/baloo2/v23/wXK0E3kTposypRydzVT08TS3JnAmtdjEyppo_leP6HcMqzQ.woff2": 19525,
+    "assets/sprites/aditya.webp": 1746240,
+    "assets/sprites/sudhanshu.webp": 2388284,
+    "assets/sprites/saanvi.webp": 2841998,
+    "assets/sprites/mehta.webp": 2498782,
+    "assets/sprites/aarav.webp": 3708082,
+    "assets/sprites/riya.webp": 2778426,
+    "assets/sprites/murali.webp": 889219,
+    "assets/sprites/salim.webp": 879403,
+    "assets/sprites/amit.webp": 887631,
+    "assets/sprites/jacintha.webp": 970429,
+    "assets/sprites/kartik.webp": 842105,
+    "assets/sprites/arvind.webp": 830341,
+    "assets/sprites/rajiv.webp": 851065,
+    "assets/sprites/brian.webp": 800817,
+    "assets/sprites/baljeet.webp": 875179,
+    "assets/sprites/rohit.webp": 923419,
+    "assets/sprites/prakrit.webp": 658465,
+    "assets/sprites/prakrit_ride_saanvi.webp": 669951,
+    "assets/sprites/prakrit_ride_riya.webp": 804949,
+    "assets/sprites/prakrit_ride_mehta.webp": 846891,
+    "assets/sprites/prakrit_ride_aarav.webp": 826083,
+    "assets/sprites/gaurav.webp": 1120388,
+    "assets/sprites/aditya.aux.webp": 957683,
+    "assets/sprites/sudhanshu.aux.webp": 1183416,
+    "assets/sprites/saanvi.aux.webp": 1149476,
+    "assets/sprites/mehta.aux.webp": 1016584,
+    "assets/sprites/aarav.aux.webp": 1489524,
+    "assets/sprites/riya.aux.webp": 1084394,
+    "assets/sprites/murali.aux.webp": 386335,
+    "assets/sprites/salim.aux.webp": 363203,
+    "assets/sprites/amit.aux.webp": 374887,
+    "assets/sprites/jacintha.aux.webp": 374103,
+    "assets/sprites/kartik.aux.webp": 370945,
+    "assets/sprites/arvind.aux.webp": 349697,
+    "assets/sprites/rajiv.aux.webp": 354955,
+    "assets/sprites/brian.aux.webp": 337823,
+    "assets/sprites/baljeet.aux.webp": 349427,
+    "assets/sprites/rohit.aux.webp": 369191,
+    "assets/sprites/prakrit.aux.webp": 208667,
+    "assets/sprites/prakrit_ride_saanvi.aux.webp": 228349,
+    "assets/sprites/prakrit_ride_riya.aux.webp": 284109,
+    "assets/sprites/prakrit_ride_mehta.aux.webp": 306573,
+    "assets/sprites/prakrit_ride_aarav.aux.webp": 294149,
+    "assets/sprites/gaurav.aux.webp": 509327,
+    "assets/models/robodog.glb": 648834,
+    "assets/models/car-cybertruck.glb": 83965,
+    "assets/models/kenney-train.glb": 207870,
+    "assets/models/train-loco.glb": 2021179,
+    "assets/models/train-carriage.glb": 1426503,
+    "music/vadim_makes_sound-fantasy-worlds-enchanted-garden-570007.mp3": 0,
+    "favicon.ico": 1332
+   },
+   "scriptMs": {
+    "total": 2568,
+    "perScript": {
+     "js/fresh-start.js": {
+      "evaluate": 0.722,
+      "compile": 0.03,
+      "parseBg": 0.172
+     },
+     "launcher/start.js": {
+      "evaluate": 0.206,
+      "compile": 0.005,
+      "parseBg": 0.116
+     },
+     "launcher/char-select-screen.js": {
+      "evaluate": 0.026,
+      "compile": 0.008,
+      "parseBg": 0.168
+     },
+     "launcher/office-city.js": {
+      "evaluate": 0.031,
+      "compile": 0.012,
+      "parseBg": 0.39
+     },
+     "js/sprites/sprite.js": {
+      "evaluate": 0.025,
+      "compile": 0.008,
+      "parseBg": 0.375
+     },
+     "js/sprites/chars-data.js": {
+      "evaluate": 0.116,
+      "compile": 0.005,
+      "parseBg": 0.877
+     },
+     "js/bridge/bridge-content.js": {
+      "evaluate": 0.38,
+      "compile": 0.008,
+      "parseBg": 0.387
+     },
+     "js/bridge/bridge-generator.js": {
+      "evaluate": 0.123,
+      "compile": 0.009,
+      "parseBg": 0.254
+     },
+     "js/bridge/bridge-world.js": {
+      "evaluate": 0.097,
+      "compile": 0.006,
+      "parseBg": 0.563
+     },
+     "js/game/game-hud.js": {
+      "evaluate": 0.022,
+      "compile": 0.007,
+      "parseBg": 0.147
+     },
+     "js/game/intro-screen.js": {
+      "evaluate": 0.081,
+      "compile": 0.008,
+      "parseBg": 0.261
+     },
+     "js/game/key-click.js": {
+      "evaluate": 0.08,
+      "compile": 0.005,
+      "parseBg": 0.159
+     },
+     "launcher/office-room.js": {
+      "evaluate": 0.017,
+      "compile": 0.006,
+      "parseBg": 0.396
+     },
+     "js/mode-cards.js": {
+      "evaluate": 0.019,
+      "compile": 0.005,
+      "parseBg": 0.078
+     },
+     "js/bridge/bridge-progress.js": {
+      "evaluate": 0.087,
+      "compile": 0.006,
+      "parseBg": 0.218
+     },
+     "js/carrom-content.js": {
+      "evaluate": 0.201,
+      "compile": 0.006,
+      "parseBg": 0.413
+     },
+     "js/bridge/bridge-play.js": {
+      "evaluate": 0.128,
+      "compile": 0.013,
+      "parseBg": 0.527
+     },
+     "js/carrom-generator.js": {
+      "evaluate": 0.103,
+      "compile": 0.007,
+      "parseBg": 0.198
+     },
+     "js/carrom-physics.js": {
+      "evaluate": 0.097,
+      "compile": 0.008,
+      "parseBg": 0.174
+     },
+     "js/carrom-world.js": {
+      "evaluate": 0.044,
+      "compile": 0.005,
+      "parseBg": 0.235
+     },
+     "js/carrom-progress.js": {
+      "evaluate": 0.071,
+      "compile": 0.008,
+      "parseBg": 0.19
+     },
+     "js/jenga-content.js": {
+      "evaluate": 0.226,
+      "compile": 0.005,
+      "parseBg": 0.464
+     },
+     "js/carrom-play.js": {
+      "evaluate": 0.057,
+      "compile": 0.007,
+      "parseBg": 0.511
+     },
+     "js/jenga-world.js": {
+      "evaluate": 0.078,
+      "compile": 0.006,
+      "parseBg": 0.777
+     },
+     "js/jenga-generator.js": {
+      "evaluate": 0.076,
+      "compile": 0.007,
+      "parseBg": 0.192
+     },
+     "js/jenga-engine.js": {
+      "evaluate": 0.139,
+      "compile": 0.006,
+      "parseBg": 0.264
+     },
+     "js/jenga-play.js": {
+      "evaluate": 0.034,
+      "compile": 0.005,
+      "parseBg": 0.531
+     },
+     "js/jenga-progress.js": {
+      "evaluate": 0.067,
+      "compile": 0.004,
+      "parseBg": 0.322
+     },
+     "js/gallery-content.js": {
+      "evaluate": 0.227,
+      "compile": 0.006,
+      "parseBg": 0.599
+     },
+     "js/gallery-engine.js": {
+      "evaluate": 0.528,
+      "compile": 0.007,
+      "parseBg": 0.3
+     },
+     "js/libs/anime.umd.min.js": {
+      "evaluate": 1.373,
+      "compile": 0.006,
+      "parseBg": 2.161
+     },
+     "js/kitchen-orders.js": {
+      "evaluate": 0.059,
+      "compile": 0.005,
+      "parseBg": 0.399
+     },
+     "launcher/tokenfall-launcher.js": {
+      "evaluate": 0.295,
+      "compile": 0.008,
+      "parseBg": 0.77
+     },
+     "js/kitchen-world.js": {
+      "evaluate": 0.041,
+      "compile": 0.007,
+      "parseBg": 0.163
+     },
+     "js/kitchen-play.js": {
+      "evaluate": 0.038,
+      "compile": 0.004,
+      "parseBg": 0.41
+     },
+     "js/kitchen-progress.js": {
+      "evaluate": 0.046,
+      "compile": 0.007,
+      "parseBg": 0.11
+     },
+     "js/kitchen-decor.js": {
+      "evaluate": 0.016,
+      "compile": 0.004,
+      "parseBg": 0.235
+     },
+     "js/gallery-play.js": {
+      "evaluate": 0.041,
+      "compile": 0.004,
+      "parseBg": 0.39
+     },
+     "js/gallery-world.js": {
+      "evaluate": 0.057,
+      "compile": 0.006,
+      "parseBg": 0.466
+     },
+     "js/gallery-progress.js": {
+      "evaluate": 0.05,
+      "compile": 0.005,
+      "parseBg": 0.19
+     },
+     "js/daylight.js": {
+      "evaluate": 0.127,
+      "compile": 0.005,
+      "parseBg": 0.355
+     },
+     "js/game/game-events.js": {
+      "evaluate": 0.017,
+      "compile": 0.004,
+      "parseBg": 0.085
+     },
+     "js/game/token1-meter.js": {
+      "evaluate": 0.016,
+      "compile": 0.005,
+      "parseBg": 0.102
+     },
+     "js/game/token1-follow.js": {
+      "evaluate": 0.015,
+      "compile": 0.005,
+      "parseBg": 0.086
+     },
+     "js/game/token1-lines.js": {
+      "evaluate": 0.015,
+      "compile": 0.005,
+      "parseBg": 0.102
+     },
+     "cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js": {
+      "evaluate": 3.961,
+      "compile": 0.023,
+      "parseBg": 19.979
+     },
+     "js/storycorner.js": {
+      "evaluate": 0.015,
+      "compile": 0.007,
+      "parseBg": 0.333
+     },
+     "js/dreamworld.js": {
+      "evaluate": 0.017,
+      "compile": 0.008,
+      "parseBg": 0.193
+     },
+     "js/game/encounter-script.js": {
+      "evaluate": 0.042,
+      "compile": 0.006,
+      "parseBg": 0.155
+     },
+     "js/ambience.js": {
+      "evaluate": 0.015,
+      "compile": 0.008,
+      "parseBg": 0.178
+     },
+     "js/game/token1-ui.js": {
+      "evaluate": 0.017,
+      "compile": 0.006,
+      "parseBg": 0.16
+     },
+     "js/game/token1.js": {
+      "evaluate": 0.018,
+      "compile": 0.01,
+      "parseBg": 0.233
+     },
+     "js/game/encounter-sprites.js": {
+      "evaluate": 0.029,
+      "compile": 0.004,
+      "parseBg": 0.326
+     },
+     "js/game/music.js": {
+      "evaluate": 0.016,
+      "compile": 0.005,
+      "parseBg": 0.139
+     },
+     "js/game/palette.js": {
+      "evaluate": 0.042,
+      "compile": 0.014,
+      "parseBg": 0.237
+     },
+     "js/game/encounter-ui.js": {
+      "evaluate": 0.014,
+      "compile": 0.006,
+      "parseBg": 0.189
+     },
+     "js/game/encounter.js": {
+      "evaluate": 0.013,
+      "compile": 0.006,
+      "parseBg": 0.282
+     },
+     "js/game/paving-layout.js": {
+      "evaluate": 0.017,
+      "compile": 0.006,
+      "parseBg": 0.198
+     },
+     "js/game/setup.js": {
+      "evaluate": 39.947,
+      "compile": 0.005,
+      "parseBg": 0.146
+     },
+     "js/game/kerb.js": {
+      "evaluate": 0.014,
+      "compile": 0.006,
+      "parseBg": 0.187
+     },
+     "js/models/calfus-c.js": {
+      "evaluate": 0.015,
+      "compile": 0.005,
+      "parseBg": 0.105
+     },
+     "js/game/paving.js": {
+      "evaluate": 0.009,
+      "compile": 0.004,
+      "parseBg": 0.171
+     },
+     "js/game/textures.js": {
+      "evaluate": 0.016,
+      "compile": 0.006,
+      "parseBg": 0.45
+     },
+     "js/game/stone-round.js": {
+      "evaluate": 0.01,
+      "compile": 0.005,
+      "parseBg": 0.092
+     },
+     "cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js": {
+      "evaluate": 0.049,
+      "compile": 0.007,
+      "parseBg": 0.8
+     },
+     "js/game/geometry.js": {
+      "evaluate": 0.219,
+      "compile": 0.005,
+      "parseBg": 0.551
+     },
+     "js/model-files.js": {
+      "evaluate": 0.027,
+      "compile": 0.007,
+      "parseBg": 0.149
+     },
+     "js/libs/meshopt-decoder.js": {
+      "evaluate": 2.476,
+      "compile": 0.005,
+      "parseBg": 0.256
+     },
+     "js/models/token1-bot.js": {
+      "evaluate": 0.019,
+      "compile": 0.01,
+      "parseBg": 0.204
+     },
+     "js/game/buildings.js": {
+      "evaluate": 0.012,
+      "compile": 0.005,
+      "parseBg": 0.308
+     },
+     "js/game/props.js": {
+      "evaluate": 0.092,
+      "compile": 0.006,
+      "parseBg": 0.217
+     },
+     "js/game/crescent-bay.js": {
+      "evaluate": 0.022,
+      "compile": 0.005,
+      "parseBg": 0.678
+     },
+     "js/game/fountain-water.js": {
+      "evaluate": 0.01,
+      "compile": 0.005,
+      "parseBg": 0.251
+     },
+     "js/game/portals.js": {
+      "evaluate": 0.027,
+      "compile": 0.005,
+      "parseBg": 0.308
+     },
+     "js/game/leaderboard.js": {
+      "evaluate": 0.041,
+      "compile": 0.008,
+      "parseBg": 0.362
+     },
+     "js/game/river.js": {
+      "evaluate": 0.026,
+      "compile": 0.004,
+      "parseBg": 0.455
+     },
+     "js/models/road-tex.js": {
+      "evaluate": 0.019,
+      "compile": 0.005,
+      "parseBg": 0.314
+     },
+     "js/game/arch-bridge.js": {
+      "evaluate": 0.014,
+      "compile": 0.005,
+      "parseBg": 0.221
+     },
+     "js/models/street-props.js": {
+      "evaluate": 0.111,
+      "compile": 0.006,
+      "parseBg": 9.842
+     },
+     "js/game/carriage.js": {
+      "evaluate": 0.026,
+      "compile": 0.005,
+      "parseBg": 0.174
+     },
+     "js/game/station.js": {
+      "evaluate": 0.033,
+      "compile": 0.009,
+      "parseBg": 0.526
+     },
+     "js/game/far-country.js": {
+      "evaluate": 0.017,
+      "compile": 0.004,
+      "parseBg": 0.541
+     },
+     "js/game/lobby-village.js": {
+      "evaluate": 0.372,
+      "compile": 0.007,
+      "parseBg": 0.851
+     },
+     "js/game/areas.js": {
+      "evaluate": 0.016,
+      "compile": 0.005,
+      "parseBg": 0.091
+     },
+     "index.html": {
+      "evaluate": 1.6680000000000001,
+      "compile": 0.124,
+      "parseBg": 0
+     },
+     "js/game/village-ai.js": {
+      "evaluate": 0.011,
+      "compile": 0.004,
+      "parseBg": 0.258
+     },
+     "js/game/village-robots.js": {
+      "evaluate": 0.013,
+      "compile": 0.006,
+      "parseBg": 0.171
+     },
+     "js/game/office-kit.js": {
+      "evaluate": 0.013,
+      "compile": 0.004,
+      "parseBg": 0.37
+     },
+     "js/game/office-hq.js": {
+      "evaluate": 0.009,
+      "compile": 0.005,
+      "parseBg": 0.208
+     },
+     "js/game/abz-city.js": {
+      "evaluate": 0.061,
+      "compile": 0.004,
+      "parseBg": 0.134
+     },
+     "js/game/office-hq4.js": {
+      "evaluate": 0.009,
+      "compile": 0.004,
+      "parseBg": 0.453
+     },
+     "js/game/office-abz.js": {
+      "evaluate": 0.009,
+      "compile": 0.004,
+      "parseBg": 0.366
+     },
+     "js/game/airport.js": {
+      "evaluate": 0.011,
+      "compile": 0.004,
+      "parseBg": 0.317
+     },
+     "js/game/airport-assets.js": {
+      "evaluate": 0.011,
+      "compile": 0.005,
+      "parseBg": 0.141
+     },
+     "js/game/office-us.js": {
+      "evaluate": 0.01,
+      "compile": 0.005,
+      "parseBg": 0.199
+     },
+     "js/game/office-blr.js": {
+      "evaluate": 0.009,
+      "compile": 0.004,
+      "parseBg": 0.11
+     },
+     "js/game/airport-apron.js": {
+      "evaluate": 0.346,
+      "compile": 0.005,
+      "parseBg": 0.56
+     },
+     "js/game/office-cb3.js": {
+      "evaluate": 0.009,
+      "compile": 0.004,
+      "parseBg": 0.445
+     },
+     "js/game/lift-car.js": {
+      "evaluate": 0.029,
+      "compile": 0.004,
+      "parseBg": 0.274
+     },
+     "js/game/stairwell.js": {
+      "evaluate": 0.018,
+      "compile": 0.005,
+      "parseBg": 1.306
+     },
+     "js/game/city.js": {
+      "evaluate": 0.015,
+      "compile": 0.005,
+      "parseBg": 0.241
+     },
+     "js/game/build-areas.js": {
+      "evaluate": 0.009,
+      "compile": 0.004,
+      "parseBg": 0.094
+     },
+     "js/game/chatter.js": {
+      "evaluate": 0.018,
+      "compile": 0.005,
+      "parseBg": 0.136
+     },
+     "js/game/char-select.js": {
+      "evaluate": 0.02,
+      "compile": 0.004,
+      "parseBg": 0.097
+     },
+     "js/game/grounding.js": {
+      "evaluate": 0.012,
+      "compile": 0.006,
+      "parseBg": 0.086
+     },
+     "js/game/effects.js": {
+      "evaluate": 1.079,
+      "compile": 0.005,
+      "parseBg": 0.185
+     },
+     "js/game/pune.js": {
+      "evaluate": 0.017,
+      "compile": 0.004,
+      "parseBg": 0.631
+     },
+     "js/game/settings.js": {
+      "evaluate": 0.517,
+      "compile": 0.005,
+      "parseBg": 0.153
+     },
+     "js/game/ui.js": {
+      "evaluate": 0.042,
+      "compile": 0.006,
+      "parseBg": 0.161
+     },
+     "js/game/characters.js": {
+      "evaluate": 2.472,
+      "compile": 0.004,
+      "parseBg": 0.432
+     },
+     "js/game/world-map.js": {
+      "evaluate": 0.044,
+      "compile": 0.006,
+      "parseBg": 0.618
+     },
+     "js/game/post.js": {
+      "evaluate": 0.267,
+      "compile": 0.005,
+      "parseBg": 0.359
+     },
+     "js/game/transit.js": {
+      "evaluate": 0.143,
+      "compile": 0.006,
+      "parseBg": 0.289
+     },
+     "js/game/walk-to.js": {
+      "evaluate": 0.284,
+      "compile": 0.005,
+      "parseBg": 0.333
+     },
+     "js/game/ambient.js": {
+      "evaluate": 1.427,
+      "compile": 0.007,
+      "parseBg": 0.09
+     },
+     "js/game/groundlife.js": {
+      "evaluate": 0.188,
+      "compile": 0.006,
+      "parseBg": 0.138
+     },
+     "js/game/loop.js": {
+      "evaluate": 0.455,
+      "compile": 0.008,
+      "parseBg": 0.279
+     },
+     "js/game/main.js": {
+      "evaluate": 8.345,
+      "compile": 0.007,
+      "parseBg": 0.27
+     },
+     "js/models/autorickshaw.js": {
+      "evaluate": 0.036,
+      "compile": 0.004,
+      "parseBg": 1.686
+     },
+     "js/sprites/chars-sheet-files.js": {
+      "evaluate": 0.067,
+      "compile": 0.015,
+      "parseBg": 0.082
+     }
+    }
+   },
+   "taskMs": 7555,
+   "heapMB": 31.4,
+   "frame": {
+    "cpuMedianMs": 5.3,
+    "cpuP95Ms": 7,
+    "rafMedianMs": 16.7,
+    "frames": 180
+   },
+   "render": {
+    "calls": 875,
+    "triangles": 2480426,
+    "points": 2168,
+    "lines": 740,
+    "geometries": 949,
+    "textures": 194,
+    "programs": 64
+   },
+   "lights": {
+    "total": 101,
+    "byType": {
+     "HemisphereLight": 1,
+     "DirectionalLight": 1,
+     "PointLight": 99
+    },
+    "lit": 17,
+    "litPoint": 15,
+    "litSpot": 0,
+    "litShadow": 1,
+    "shadowTotal": 1
+   },
+   "meshes": {
+    "total": 4104,
+    "visible": 3237,
+    "instanced": 22,
+    "castShadow": 1782,
+    "castShadowVisible": 1492
+   },
+   "sceneChildren": 2514,
+   "anim": 73,
+   "life": 38,
+   "faders": 62,
+   "npcs": 37,
+   "tier": "high",
+   "resScale": 0.85,
+   "pixelRatio": 0.85,
+   "consoleErrors": [
+    "error: Failed to load resource: the server responded with a status of 404 (File not found)",
+    "error: Failed to load resource: the server responded with a status of 404 (File not found)"
+   ]
+  },
+  {
+   "zone": "lobby",
+   "run": 1,
+   "playableMs": 4527,
+   "settledMs": 4527,
+   "totalBytes": 51545506,
+   "requests": 190,
+   "failed": [
+    "favicon.ico: HTTP 404"
+   ],
+   "lastFiles": [
+    "favicon.ico @ 4.2 s",
+    "assets/models/train-carriage.glb @ 3.3 s",
+    "assets/models/train-loco.glb @ 3.3 s",
+    "assets/models/robodog.glb @ 3.3 s",
+    "assets/models/car-cybertruck.glb @ 3.3 s"
+   ],
+   "bytes": {
+    "index.html": 11984,
+    "js/fresh-start.js": 2307,
+    "css/typography.css": 2369,
+    "css/game.css": 13045,
+    "css/storybook.css": 8421,
+    "css/token1.css": 5771,
+    "css/encounter.css": 8208,
+    "css/char-select.css": 13468,
+    "css/settings.css": 10495,
+    "css/world-map.css": 4617,
+    "css/sticker-logo.css": 2403,
+    "css/mode-cards.css": 6785,
+    "cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js": 121546,
+    "launcher/office-city.js": 25766,
+    "launcher/office-room.js": 30951,
+    "launcher/tokenfall-launcher.js": 65478,
+    "launcher/start.js": 1314,
+    "launcher/char-select-screen.js": 10348,
+    "cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js": 19124,
+    "js/libs/anime.umd.min.js": 118259,
+    "js/sprites/sprite.js": 7023,
+    "js/sprites/chars-data.js": 90153,
+    "js/sprites/chars-sheet-files.js": 2608,
+    "js/bridge/bridge-content.js": 41342,
+    "js/bridge/bridge-generator.js": 15248,
+    "js/bridge/bridge-world.js": 49435,
+    "js/game/game-hud.js": 10009,
+    "js/game/key-click.js": 1836,
+    "js/game/intro-screen.js": 17798,
+    "js/mode-cards.js": 6290,
+    "js/bridge/bridge-play.js": 47780,
+    "js/bridge/bridge-progress.js": 18221,
+    "js/carrom-content.js": 56908,
+    "js/carrom-physics.js": 16178,
+    "js/carrom-generator.js": 13632,
+    "js/carrom-world.js": 22145,
+    "js/carrom-play.js": 51585,
+    "js/carrom-progress.js": 17076,
+    "js/jenga-content.js": 46915,
+    "js/jenga-engine.js": 19361,
+    "js/jenga-generator.js": 15328,
+    "js/jenga-world.js": 48029,
+    "js/jenga-play.js": 36239,
+    "js/jenga-progress.js": 27797,
+    "js/gallery-content.js": 65010,
+    "js/gallery-engine.js": 26426,
+    "js/gallery-world.js": 48943,
+    "js/gallery-play.js": 40399,
+    "js/gallery-progress.js": 17888,
+    "js/kitchen-orders.js": 19608,
+    "js/kitchen-decor.js": 17020,
+    "js/kitchen-world.js": 11383,
+    "js/kitchen-play.js": 48507,
+    "js/kitchen-progress.js": 9034,
+    "js/storycorner.js": 11707,
+    "js/ambience.js": 15882,
+    "js/dreamworld.js": 12561,
+    "js/daylight.js": 35081,
+    "js/game/game-events.js": 2016,
+    "js/game/token1-meter.js": 3112,
+    "js/game/token1-follow.js": 3507,
+    "js/game/token1-lines.js": 3433,
+    "js/game/token1-ui.js": 8239,
+    "js/game/token1.js": 13188,
+    "js/game/encounter-script.js": 9366,
+    "js/game/encounter-sprites.js": 4780,
+    "js/game/encounter-ui.js": 10421,
+    "js/game/encounter.js": 11233,
+    "js/game/music.js": 4251,
+    "js/game/setup.js": 5799,
+    "js/game/palette.js": 5390,
+    "js/models/calfus-c.js": 14278,
+    "js/game/textures.js": 29982,
+    "js/game/geometry.js": 17074,
+    "js/game/paving-layout.js": 15387,
+    "js/game/paving.js": 17482,
+    "js/game/kerb.js": 12994,
+    "js/game/stone-round.js": 7038,
+    "js/models/street-props.js": 1672029,
+    "js/libs/meshopt-decoder.js": 29853,
+    "js/model-files.js": 3725,
+    "js/models/road-tex.js": 198066,
+    "js/models/token1-bot.js": 16847,
+    "js/game/props.js": 16315,
+    "js/game/buildings.js": 25400,
+    "js/game/crescent-bay.js": 64396,
+    "js/game/portals.js": 5894,
+    "js/game/leaderboard.js": 9228,
+    "js/game/fountain-water.js": 11112,
+    "js/game/river.js": 44771,
+    "js/game/arch-bridge.js": 11580,
+    "js/game/lobby-village.js": 73589,
+    "js/game/station.js": 49898,
+    "js/game/far-country.js": 26031,
+    "js/game/carriage.js": 11820,
+    "js/game/village-ai.js": 18265,
+    "js/game/village-robots.js": 12697,
+    "js/game/areas.js": 3416,
+    "js/game/office-kit.js": 33227,
+    "js/game/office-hq.js": 19471,
+    "js/game/office-hq4.js": 50799,
+    "js/game/abz-city.js": 11125,
+    "js/game/office-abz.js": 34363,
+    "js/game/airport.js": 34323,
+    "js/game/airport-apron.js": 54283,
+    "js/game/airport-assets.js": 7430,
+    "js/game/office-us.js": 18462,
+    "js/game/office-blr.js": 10811,
+    "js/game/office-cb3.js": 48562,
+    "js/game/stairwell.js": 18815,
+    "js/game/lift-car.js": 21885,
+    "js/models/autorickshaw.js": 356859,
+    "js/game/city.js": 15659,
+    "js/game/pune.js": 54163,
+    "js/game/build-areas.js": 1415,
+    "js/game/effects.js": 14167,
+    "js/game/grounding.js": 6516,
+    "js/game/chatter.js": 7515,
+    "js/game/char-select.js": 2806,
+    "js/game/characters.js": 25665,
+    "js/game/ui.js": 4491,
+    "js/game/settings.js": 6043,
+    "js/game/world-map.js": 49894,
+    "js/game/post.js": 12846,
+    "js/game/walk-to.js": 19566,
+    "js/game/transit.js": 8680,
+    "js/game/loop.js": 21205,
+    "js/game/ambient.js": 2324,
+    "js/game/groundlife.js": 8348,
+    "js/game/main.js": 14909,
+    "fonts.googleapis.com/css2": 2162,
+    "fonts.gstatic.com/s/fredoka/v17/X7nP4b87HvSqjb_WIi2yDCRwoQ_k7367_B-i2yQag0-mac3OFiX8EemKttxNbikt.woff2": 15939,
+    "fonts.gstatic.com/s/fredoka/v17/X7n64b87HvSqjb_WIi2yDCRwoQ_k7367_DWu89XgHPyh.woff2": 29733,
+    "fonts.gstatic.com/s/poppins/v24/pxiByp8kv8JHgFVrLCz7Z1xlFd2JQEk.woff2": 7875,
+    "fonts.gstatic.com/s/alfaslabone/v21/6NUQ8FmMKwSEKjnm5-4v-4Jh2dJhe_escmA.woff2": 11607,
+    "fonts.gstatic.com/s/poppins/v24/pxiEyp8kv8JHgFVrJJfecnFHGPc.woff2": 7927,
+    "fonts.gstatic.com/s/nunito/v32/XRXV3I6Li01BKofINeaBTMnFcQ.woff2": 39184,
+    "fonts.gstatic.com/s/baloo2/v23/wXK0E3kTposypRydzVT08TS3JnAmtdjEyppo_leP6HcMqzQ.woff2": 19525,
+    "assets/sprites/aditya.webp": 1746240,
+    "assets/sprites/sudhanshu.webp": 2388284,
+    "assets/sprites/saanvi.webp": 2841998,
+    "assets/sprites/mehta.webp": 2498782,
+    "assets/sprites/aarav.webp": 3708082,
+    "assets/sprites/riya.webp": 2778426,
+    "assets/sprites/murali.webp": 889219,
+    "assets/sprites/salim.webp": 879403,
+    "assets/sprites/amit.webp": 887631,
+    "assets/sprites/jacintha.webp": 970429,
+    "assets/sprites/kartik.webp": 842105,
+    "assets/sprites/arvind.webp": 830341,
+    "assets/sprites/rajiv.webp": 851065,
+    "assets/sprites/brian.webp": 800817,
+    "assets/sprites/baljeet.webp": 875179,
+    "assets/sprites/rohit.webp": 923419,
+    "assets/sprites/prakrit.webp": 658465,
+    "assets/sprites/prakrit_ride_saanvi.webp": 669951,
+    "assets/sprites/prakrit_ride_riya.webp": 804949,
+    "assets/sprites/prakrit_ride_mehta.webp": 846891,
+    "assets/sprites/prakrit_ride_aarav.webp": 826083,
+    "assets/sprites/gaurav.webp": 1120388,
+    "assets/sprites/aditya.aux.webp": 957683,
+    "assets/sprites/sudhanshu.aux.webp": 1183416,
+    "assets/sprites/saanvi.aux.webp": 1149476,
+    "assets/sprites/mehta.aux.webp": 1016584,
+    "assets/sprites/aarav.aux.webp": 1489524,
+    "assets/sprites/riya.aux.webp": 1084394,
+    "assets/sprites/murali.aux.webp": 386335,
+    "assets/sprites/salim.aux.webp": 363203,
+    "assets/sprites/amit.aux.webp": 374887,
+    "assets/sprites/jacintha.aux.webp": 374103,
+    "assets/sprites/kartik.aux.webp": 370945,
+    "assets/sprites/arvind.aux.webp": 349697,
+    "assets/sprites/rajiv.aux.webp": 354955,
+    "assets/sprites/brian.aux.webp": 337823,
+    "assets/sprites/baljeet.aux.webp": 349427,
+    "assets/sprites/rohit.aux.webp": 369191,
+    "assets/sprites/prakrit.aux.webp": 208667,
+    "assets/sprites/prakrit_ride_saanvi.aux.webp": 228349,
+    "assets/sprites/prakrit_ride_riya.aux.webp": 284109,
+    "assets/sprites/prakrit_ride_mehta.aux.webp": 306573,
+    "assets/sprites/prakrit_ride_aarav.aux.webp": 294149,
+    "assets/sprites/gaurav.aux.webp": 509327,
+    "assets/models/robodog.glb": 648834,
+    "assets/models/car-cybertruck.glb": 83965,
+    "assets/models/kenney-train.glb": 207870,
+    "assets/models/train-loco.glb": 2021179,
+    "assets/models/train-carriage.glb": 1426503,
+    "music/vadim_makes_sound-fantasy-worlds-enchanted-garden-570007.mp3": 0,
+    "favicon.ico": 666
+   },
+   "scriptMs": {
+    "total": 2502,
+    "perScript": {
+     "js/fresh-start.js": {
+      "evaluate": 0.495,
+      "compile": 0.026,
+      "parseBg": 0.153
+     },
+     "launcher/office-city.js": {
+      "evaluate": 0.025,
+      "compile": 0.009,
+      "parseBg": 0.454
+     },
+     "launcher/office-room.js": {
+      "evaluate": 0.017,
+      "compile": 0.005,
+      "parseBg": 0.365
+     },
+     "launcher/tokenfall-launcher.js": {
+      "evaluate": 0.112,
+      "compile": 0.007,
+      "parseBg": 0.948
+     },
+     "launcher/start.js": {
+      "evaluate": 0.188,
+      "compile": 0.005,
+      "parseBg": 0.159
+     },
+     "js/libs/anime.umd.min.js": {
+      "evaluate": 1.318,
+      "compile": 0.005,
+      "parseBg": 2.487
+     },
+     "launcher/char-select-screen.js": {
+      "evaluate": 0.02,
+      "compile": 0.007,
+      "parseBg": 0.145
+     },
+     "js/sprites/chars-sheet-files.js": {
+      "evaluate": 0.02,
+      "compile": 0.005,
+      "parseBg": 0.162
+     },
+     "js/sprites/sprite.js": {
+      "evaluate": 0.024,
+      "compile": 0.01,
+      "parseBg": 0.113
+     },
+     "js/sprites/chars-data.js": {
+      "evaluate": 0.11,
+      "compile": 0.004,
+      "parseBg": 1.031
+     },
+     "js/bridge/bridge-content.js": {
+      "evaluate": 0.238,
+      "compile": 0.005,
+      "parseBg": 0.503
+     },
+     "js/bridge/bridge-generator.js": {
+      "evaluate": 0.082,
+      "compile": 0.008,
+      "parseBg": 0.265
+     },
+     "js/bridge/bridge-world.js": {
+      "evaluate": 0.072,
+      "compile": 0.004,
+      "parseBg": 0.55
+     },
+     "js/game/key-click.js": {
+      "evaluate": 0.076,
+      "compile": 0.007,
+      "parseBg": 0.376
+     },
+     "js/game/intro-screen.js": {
+      "evaluate": 0.055,
+      "compile": 0.004,
+      "parseBg": 0.469
+     },
+     "js/game/game-hud.js": {
+      "evaluate": 0.022,
+      "compile": 0.009,
+      "parseBg": 0.267
+     },
+     "js/bridge/bridge-progress.js": {
+      "evaluate": 0.066,
+      "compile": 0.005,
+      "parseBg": 0.283
+     },
+     "js/carrom-content.js": {
+      "evaluate": 0.568,
+      "compile": 0.005,
+      "parseBg": 0.359
+     },
+     "js/carrom-physics.js": {
+      "evaluate": 0.074,
+      "compile": 0.007,
+      "parseBg": 0.29
+     },
+     "js/bridge/bridge-play.js": {
+      "evaluate": 0.082,
+      "compile": 0.004,
+      "parseBg": 0.477
+     },
+     "js/mode-cards.js": {
+      "evaluate": 0.02,
+      "compile": 0.009,
+      "parseBg": 0.073
+     },
+     "js/carrom-world.js": {
+      "evaluate": 0.034,
+      "compile": 0.004,
+      "parseBg": 0.234
+     },
+     "js/carrom-generator.js": {
+      "evaluate": 0.081,
+      "compile": 0.006,
+      "parseBg": 0.169
+     },
+     "js/carrom-progress.js": {
+      "evaluate": 0.054,
+      "compile": 0.005,
+      "parseBg": 0.177
+     },
+     "js/carrom-play.js": {
+      "evaluate": 0.045,
+      "compile": 0.005,
+      "parseBg": 0.513
+     },
+     "js/jenga-content.js": {
+      "evaluate": 0.171,
+      "compile": 0.003,
+      "parseBg": 0.335
+     },
+     "js/jenga-engine.js": {
+      "evaluate": 0.102,
+      "compile": 0.004,
+      "parseBg": 0.253
+     },
+     "js/jenga-generator.js": {
+      "evaluate": 0.062,
+      "compile": 0.007,
+      "parseBg": 0.178
+     },
+     "js/jenga-world.js": {
+      "evaluate": 0.061,
+      "compile": 0.007,
+      "parseBg": 0.531
+     },
+     "js/jenga-play.js": {
+      "evaluate": 0.027,
+      "compile": 0.003,
+      "parseBg": 0.349
+     },
+     "js/jenga-progress.js": {
+      "evaluate": 0.052,
+      "compile": 0.004,
+      "parseBg": 0.231
+     },
+     "js/gallery-content.js": {
+      "evaluate": 0.188,
+      "compile": 0.004,
+      "parseBg": 0.66
+     },
+     "js/gallery-engine.js": {
+      "evaluate": 0.417,
+      "compile": 0.004,
+      "parseBg": 0.272
+     },
+     "js/gallery-play.js": {
+      "evaluate": 0.033,
+      "compile": 0.004,
+      "parseBg": 0.37
+     },
+     "js/gallery-world.js": {
+      "evaluate": 0.044,
+      "compile": 0.005,
+      "parseBg": 0.524
+     },
+     "js/gallery-progress.js": {
+      "evaluate": 0.047,
+      "compile": 0.004,
+      "parseBg": 0.222
+     },
+     "js/kitchen-orders.js": {
+      "evaluate": 0.048,
+      "compile": 0.004,
+      "parseBg": 0.314
+     },
+     "js/kitchen-decor.js": {
+      "evaluate": 0.013,
+      "compile": 0.004,
+      "parseBg": 0.203
+     },
+     "js/kitchen-play.js": {
+      "evaluate": 0.031,
+      "compile": 0.004,
+      "parseBg": 0.357
+     },
+     "js/kitchen-progress.js": {
+      "evaluate": 0.04,
+      "compile": 0.004,
+      "parseBg": 0.245
+     },
+     "js/kitchen-world.js": {
+      "evaluate": 0.035,
+      "compile": 0.005,
+      "parseBg": 0.227
+     },
+     "js/dreamworld.js": {
+      "evaluate": 0.012,
+      "compile": 0.004,
+      "parseBg": 0.336
+     },
+     "js/storycorner.js": {
+      "evaluate": 0.011,
+      "compile": 0.005,
+      "parseBg": 0.27
+     },
+     "js/ambience.js": {
+      "evaluate": 0.014,
+      "compile": 0.006,
+      "parseBg": 0.262
+     },
+     "js/daylight.js": {
+      "evaluate": 0.105,
+      "compile": 0.003,
+      "parseBg": 0.362
+     },
+     "js/game/game-events.js": {
+      "evaluate": 0.013,
+      "compile": 0.004,
+      "parseBg": 0.161
+     },
+     "js/game/token1-meter.js": {
+      "evaluate": 0.016,
+      "compile": 0.004,
+      "parseBg": 0.078
+     },
+     "js/game/token1-follow.js": {
+      "evaluate": 0.014,
+      "compile": 0.004,
+      "parseBg": 0.092
+     },
+     "js/game/token1-lines.js": {
+      "evaluate": 0.013,
+      "compile": 0.004,
+      "parseBg": 0.112
+     },
+     "js/game/encounter-script.js": {
+      "evaluate": 0.036,
+      "compile": 0.005,
+      "parseBg": 0.149
+     },
+     "js/game/token1-ui.js": {
+      "evaluate": 0.016,
+      "compile": 0.004,
+      "parseBg": 0.136
+     },
+     "js/game/encounter-sprites.js": {
+      "evaluate": 0.023,
+      "compile": 0.005,
+      "parseBg": 0.113
+     },
+     "js/game/token1.js": {
+      "evaluate": 0.013,
+      "compile": 0.007,
+      "parseBg": 0.215
+     },
+     "js/game/encounter.js": {
+      "evaluate": 0.013,
+      "compile": 0.006,
+      "parseBg": 0.357
+     },
+     "js/game/encounter-ui.js": {
+      "evaluate": 0.011,
+      "compile": 0.005,
+      "parseBg": 0.201
+     },
+     "js/game/palette.js": {
+      "evaluate": 0.059,
+      "compile": 0.017,
+      "parseBg": 0.095
+     },
+     "js/game/music.js": {
+      "evaluate": 0.014,
+      "compile": 0.004,
+      "parseBg": 0.091
+     },
+     "js/game/setup.js": {
+      "evaluate": 28.177,
+      "compile": 0.004,
+      "parseBg": 0.139
+     },
+     "js/game/textures.js": {
+      "evaluate": 0.018,
+      "compile": 0.006,
+      "parseBg": 0.436
+     },
+     "js/models/calfus-c.js": {
+      "evaluate": 0.014,
+      "compile": 0.007,
+      "parseBg": 0.261
+     },
+     "js/game/geometry.js": {
+      "evaluate": 0.319,
+      "compile": 0.006,
+      "parseBg": 0.334
+     },
+     "js/game/paving-layout.js": {
+      "evaluate": 0.026,
+      "compile": 0.009,
+      "parseBg": 0.242
+     },
+     "js/game/paving.js": {
+      "evaluate": 0.014,
+      "compile": 0.006,
+      "parseBg": 0.137
+     },
+     "js/game/kerb.js": {
+      "evaluate": 0.017,
+      "compile": 0.007,
+      "parseBg": 0.183
+     },
+     "js/game/stone-round.js": {
+      "evaluate": 0.026,
+      "compile": 0.013,
+      "parseBg": 0.079
+     },
+     "js/libs/meshopt-decoder.js": {
+      "evaluate": 1.786,
+      "compile": 0.004,
+      "parseBg": 0.148
+     },
+     "js/models/street-props.js": {
+      "evaluate": 0.128,
+      "compile": 0.005,
+      "parseBg": 6.66
+     },
+     "js/model-files.js": {
+      "evaluate": 0.033,
+      "compile": 0.01,
+      "parseBg": 0.108
+     },
+     "js/models/road-tex.js": {
+      "evaluate": 0.016,
+      "compile": 0.005,
+      "parseBg": 0.278
+     },
+     "js/models/token1-bot.js": {
+      "evaluate": 0.014,
+      "compile": 0.005,
+      "parseBg": 0.394
+     },
+     "js/game/buildings.js": {
+      "evaluate": 0.013,
+      "compile": 0.005,
+      "parseBg": 0.416
+     },
+     "js/game/props.js": {
+      "evaluate": 0.085,
+      "compile": 0.006,
+      "parseBg": 0.208
+     },
+     "js/game/crescent-bay.js": {
+      "evaluate": 0.026,
+      "compile": 0.006,
+      "parseBg": 0.636
+     },
+     "js/game/portals.js": {
+      "evaluate": 0.028,
+      "compile": 0.006,
+      "parseBg": 0.075
+     },
+     "js/game/leaderboard.js": {
+      "evaluate": 0.035,
+      "compile": 0.006,
+      "parseBg": 0.151
+     },
+     "js/game/fountain-water.js": {
+      "evaluate": 0.011,
+      "compile": 0.006,
+      "parseBg": 0.18
+     },
+     "js/game/arch-bridge.js": {
+      "evaluate": 0.015,
+      "compile": 0.005,
+      "parseBg": 0.168
+     },
+     "js/game/river.js": {
+      "evaluate": 0.026,
+      "compile": 0.004,
+      "parseBg": 0.426
+     },
+     "js/game/lobby-village.js": {
+      "evaluate": 0.429,
+      "compile": 0.005,
+      "parseBg": 0.951
+     },
+     "js/game/station.js": {
+      "evaluate": 0.04,
+      "compile": 0.009,
+      "parseBg": 0.508
+     },
+     "js/game/village-ai.js": {
+      "evaluate": 0.015,
+      "compile": 0.005,
+      "parseBg": 0.295
+     },
+     "js/game/carriage.js": {
+      "evaluate": 0.033,
+      "compile": 0.006,
+      "parseBg": 0.138
+     },
+     "js/game/village-robots.js": {
+      "evaluate": 0.014,
+      "compile": 0.007,
+      "parseBg": 0.206
+     },
+     "js/game/areas.js": {
+      "evaluate": 0.016,
+      "compile": 0.005,
+      "parseBg": 0.085
+     },
+     "js/game/far-country.js": {
+      "evaluate": 0.014,
+      "compile": 0.006,
+      "parseBg": 0.252
+     },
+     "js/game/office-kit.js": {
+      "evaluate": 0.014,
+      "compile": 0.005,
+      "parseBg": 0.343
+     },
+     "js/game/office-hq4.js": {
+      "evaluate": 0.011,
+      "compile": 0.006,
+      "parseBg": 0.517
+     },
+     "js/game/abz-city.js": {
+      "evaluate": 0.009,
+      "compile": 0.005,
+      "parseBg": 0.102
+     },
+     "js/game/office-hq.js": {
+      "evaluate": 0.015,
+      "compile": 0.004,
+      "parseBg": 0.179
+     },
+     "js/game/office-abz.js": {
+      "evaluate": 0.011,
+      "compile": 0.004,
+      "parseBg": 0.393
+     },
+     "js/game/airport.js": {
+      "evaluate": 0.013,
+      "compile": 0.004,
+      "parseBg": 0.358
+     },
+     "js/game/airport-assets.js": {
+      "evaluate": 0.013,
+      "compile": 0.005,
+      "parseBg": 0.123
+     },
+     "js/game/airport-apron.js": {
+      "evaluate": 0.194,
+      "compile": 0.004,
+      "parseBg": 0.512
+     },
+     "js/game/office-blr.js": {
+      "evaluate": 0.009,
+      "compile": 0.004,
+      "parseBg": 0.114
+     },
+     "js/game/office-us.js": {
+      "evaluate": 0.01,
+      "compile": 0.005,
+      "parseBg": 0.174
+     },
+     "js/game/stairwell.js": {
+      "evaluate": 0.017,
+      "compile": 0.004,
+      "parseBg": 0.233
+     },
+     "js/game/office-cb3.js": {
+      "evaluate": 0.01,
+      "compile": 0.004,
+      "parseBg": 0.398
+     },
+     "js/game/city.js": {
+      "evaluate": 0.018,
+      "compile": 0.005,
+      "parseBg": 0.273
+     },
+     "js/game/lift-car.js": {
+      "evaluate": 0.035,
+      "compile": 0.004,
+      "parseBg": 0.481
+     },
+     "js/models/autorickshaw.js": {
+      "evaluate": 0.044,
+      "compile": 0.005,
+      "parseBg": 1.683
+     },
+     "js/game/build-areas.js": {
+      "evaluate": 0.008,
+      "compile": 0.004,
+      "parseBg": 0.101
+     },
+     "js/game/pune.js": {
+      "evaluate": 0.02,
+      "compile": 0.005,
+      "parseBg": 0.865
+     },
+     "js/game/grounding.js": {
+      "evaluate": 0.01,
+      "compile": 0.006,
+      "parseBg": 0.096
+     },
+     "js/game/effects.js": {
+      "evaluate": 1.188,
+      "compile": 0.005,
+      "parseBg": 0.166
+     },
+     "js/game/char-select.js": {
+      "evaluate": 0.014,
+      "compile": 0.004,
+      "parseBg": 0.105
+     },
+     "js/game/chatter.js": {
+      "evaluate": 0.017,
+      "compile": 0.006,
+      "parseBg": 0.089
+     },
+     "js/game/ui.js": {
+      "evaluate": 0.049,
+      "compile": 0.008,
+      "parseBg": 0.09
+     },
+     "js/game/world-map.js": {
+      "evaluate": 0.043,
+      "compile": 0.007,
+      "parseBg": 0.646
+     },
+     "js/game/characters.js": {
+      "evaluate": 1.937,
+      "compile": 0.004,
+      "parseBg": 0.273
+     },
+     "js/game/settings.js": {
+      "evaluate": 0.981,
+      "compile": 0.006,
+      "parseBg": 0.122
+     },
+     "js/game/walk-to.js": {
+      "evaluate": 0.304,
+      "compile": 0.005,
+      "parseBg": 0.275
+     },
+     "js/game/post.js": {
+      "evaluate": 0.29,
+      "compile": 0.006,
+      "parseBg": 0.141
+     },
+     "js/game/ambient.js": {
+      "evaluate": 1.23,
+      "compile": 0.007,
+      "parseBg": 0.066
+     },
+     "js/game/loop.js": {
+      "evaluate": 0.377,
+      "compile": 0.005,
+      "parseBg": 0.243
+     },
+     "js/game/transit.js": {
+      "evaluate": 0.371,
+      "compile": 0.006,
+      "parseBg": 0.123
+     },
+     "js/game/groundlife.js": {
+      "evaluate": 0.197,
+      "compile": 0.009,
+      "parseBg": 0.219
+     },
+     "js/game/main.js": {
+      "evaluate": 8.841,
+      "compile": 0.007,
+      "parseBg": 0.253
+     },
+     "cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js": {
+      "evaluate": 2.771,
+      "compile": 0.019,
+      "parseBg": 18.084
+     },
+     "cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js": {
+      "evaluate": 0.038,
+      "compile": 0.005,
+      "parseBg": 0.824
+     },
+     "index.html": {
+      "evaluate": 0.639,
+      "compile": 0.139,
+      "parseBg": 0
+     }
+    }
+   },
+   "taskMs": 6642,
+   "heapMB": 31.4,
+   "frame": {
+    "cpuMedianMs": 5.4,
+    "cpuP95Ms": 7.3,
+    "rafMedianMs": 16.7,
+    "frames": 180
+   },
+   "render": {
+    "calls": 874,
+    "triangles": 2480246,
+    "points": 2168,
+    "lines": 740,
+    "geometries": 949,
+    "textures": 194,
+    "programs": 64
+   },
+   "lights": {
+    "total": 101,
+    "byType": {
+     "HemisphereLight": 1,
+     "DirectionalLight": 1,
+     "PointLight": 99
+    },
+    "lit": 17,
+    "litPoint": 15,
+    "litSpot": 0,
+    "litShadow": 1,
+    "shadowTotal": 1
+   },
+   "meshes": {
+    "total": 4104,
+    "visible": 3237,
+    "instanced": 22,
+    "castShadow": 1782,
+    "castShadowVisible": 1492
+   },
+   "sceneChildren": 2514,
+   "anim": 73,
+   "life": 38,
+   "faders": 62,
+   "npcs": 37,
+   "tier": "high",
+   "resScale": 0.85,
+   "pixelRatio": 0.85,
+   "consoleErrors": [
+    "error: Failed to load resource: the server responded with a status of 404 (File not found)"
+   ]
+  }
+ ]
+}

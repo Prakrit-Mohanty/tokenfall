@@ -41,6 +41,22 @@ const CARRIAGE = (() => {
   }
   const prep = (m) => m.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; look(o.material); if (/Art_poster$/.test(o.name)) poster(o); } });
 
+  // The model came lettered for a school train in a story: a line of gold letters mid-way along each side. Its triangles are taken out of the
+  // gold trim (they are the only gold within a metre of the middle, at that height, on a coach set up as the platform's is), once: every copy
+  // shares the geometry, the walk-in one included. station.js paints the train's own name there instead.
+  const UNLETTERED = new WeakSet();
+  function unletter(m, g, cx = 0) {   // cx: the coach's centre along the train, in g
+    m.updateMatrixWorld(true);
+    const v = new THREE.Vector3(), inv = new THREE.Matrix4().copy(g.matrixWorld).invert();
+    m.traverse((o) => {
+      if (!o.isMesh || !/GoldTrim/.test(o.material.name) || !o.geometry.index || UNLETTERED.has(o.geometry)) return;
+      const geo = o.geometry, P = geo.attributes.position, I = geo.index, mw = new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld), keep = [];
+      const inBand = (i) => { v.fromBufferAttribute(P, i).applyMatrix4(mw); return Math.abs(v.x - cx) < 1 && v.y > 1.7 && v.y < 1.96; };
+      for (let t = 0; t < I.count; t += 3) { const a = I.getX(t), b = I.getX(t + 1), c = I.getX(t + 2); if (!(inBand(a) && inBand(b) && inBand(c))) keep.push(a, b, c); }
+      if (keep.length < I.count) geo.setIndex(keep);
+      UNLETTERED.add(geo);   // (not a flag in userData: a cloned geometry shares its source's userData object in r128)
+    });
+  }
   // the first coach at the station: scaled to stand as tall as the painted coaches (k .85), its corridor side to the platform (+z),
   // wheels on the rails; parent is the train's group (it moves when the train does)
   function platformCoach(parent, rail, nearZ, k = .85) {
@@ -51,6 +67,7 @@ const CARRIAGE = (() => {
       m.traverse((o) => { if (o.isMesh) o.userData.click = () => ret.click && ret.click(); });   // a click anywhere on it boards (walk-to.js picks userData.click)
       m.scale.setScalar(k); m.rotation.y = -Math.PI / 2; m.position.set(-k * YC, rail + k * WHEEL, nearZ - k * 1.24);
       g.add(m);
+      unletter(m, g);   // before the rake below clones the geometry: its coaches lose the lettering too
     }).catch((e) => console.warn('station: the carriage did not load', e));
     return ret;
   }
@@ -70,7 +87,7 @@ const CARRIAGE = (() => {
           if (!geo.attributes.uv) geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(geo.attributes.position.count * 2), 2));   // the untextured parts (brass, glass, trim) too: compact merges only what has UVs, and left out they cost a draw per coach
         });
         m.scale.setScalar(k); m.rotation.y = -Math.PI / 2; m.position.set(x - k * YC, rail + k * WHEEL, nearZ - k * 1.24);
-        g.add(m);
+        g.add(m); unletter(m, g, x);
       }
       compact(g);
       g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });

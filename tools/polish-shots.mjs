@@ -21,12 +21,14 @@ const VIEWS = [
   { name: 'bridge', zone: 'lobby', at: [0, -36] },
   { name: 'country', zone: 'lobby', at: [-2, -46.6], cam: [-4, 9, -42, 0, 4, -150], focus: 90 },                 // the far country, in focus
   { name: 'country-night', zone: 'lobby', at: [-2, -46.6], cam: [-4, 9, -42, 0, 4, -150], focus: 90, hour: 21 },                                              // from the arched bridge
+  // the goods train on the branch line, put mid-crossing
+  { name: 'far-train', zone: 'lobby', at: [-2, -46.6], cam: [-4, 6.5, -44, 4, 1, -74], focus: 30, wait: 3500, setup: "const f = () => { const T = window.farTrainState; if (!T || !T.len) return setTimeout(f, 100); T.wait = 0; setTimeout(() => { T.x = 20; }, 50); }; f();" },
   { name: 'lobby-sky', zone: 'lobby', at: [0, 13], cam: [0, 4, 24, 0, 16, -30] },               // the plaza, looking up into the sky
   { name: 'loco', zone: 'lobby', at: [12, -46.6], cam: [17.5, 1.7, -45.4, 14.6, .9, -50.4], focus: 6 },   // the locomotive's wheels close up
   // pulling away: the departure (station.js) started by hand, the camera riding alongside the driving wheels, then a wide one of the steam
   { name: 'loco-run', zone: 'lobby', at: [12, -46.6], wait: 1700, setup: "lobbyStation.state.phase = 2; lobbyStation.state.t0 = T - .9; life.push(() => { const x = lobbyStation.train.position.x; camera.position.set(x + 17.5, 1.7, -45.4); camera.lookAt(x + 14.6, .9, -50.4); final.u.focus.value = 6; });" },
   ...[0, 1.2, 2.4].map((x, i) => ({ name: `loco-turn-${i}`, zone: 'lobby', at: [12, -46.6], cam: [15.2, 1.5, -46.2, 14.6, .9, -50.4], focus: 5, setup: `life.push(() => LOCO_RIG && LOCO_RIG.roll(${x}));` })),   // the rods at three crank angles: they should stay on the pins
-  { name: 'loco-steam', zone: 'lobby', at: [-6, -46.6], wait: 2600, setup: "lobbyStation.state.phase = 2; lobbyStation.state.t0 = T - .9; life.push(() => { camera.position.set(-8, 4.5, -38); camera.lookAt(14, 3, -50.4); final.u.focus.value = 20; });" },
+  { name: 'loco-steam', zone: 'lobby', at: [-6, -46.6], wait: 1900, setup: "lobbyStation.state.phase = 2; lobbyStation.state.t0 = T - .9; life.push(() => { camera.position.set(-8, 4.5, -38); camera.lookAt(14, 3, -50.4); final.u.focus.value = 20; });" },
   { name: 'airport', zone: 'airport' },
   { name: 'airport-apron', zone: 'airport', cam: null },
   { name: 'pune', zone: 'pune' },

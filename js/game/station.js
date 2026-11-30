@@ -118,6 +118,59 @@ function stationLocoLook(mat) {
   return stGloss(mat, 1, p.lift || 0, p.rough || 0);
 }
 
+// The locomotive's moving parts (tools/train-pack.mjs keeps them apart from the rest): eight wheelsets, each turned on its axle, drawn as one
+// instanced mesh per size and paint (three driving, two leading, three under the tender: 16 draws become 6), and the coupling and connecting
+// rods on each side, carried round by the crank pins (a quarter turn apart, left and right) with the connecting rods' far ends kept on the
+// crosshead's slide. Everything is worked out in the model's own units and frame (forward +z, quarter-centimetres): roll(x) sets it all for
+// the train having moved x metres from the platform.
+let LOCO_RIG = null;
+const LOCO_WHEELS = [
+  { names: ['polySurface11', 'polySurface12', 'polySurface13'], r: 207 },   // the driving wheels
+  { names: ['pCube15', 'pCube16'], r: 103 },                                // the leading bogie
+  { names: ['pCube18', 'pCube19', 'pCube20'], r: 140 },                     // the tender's
+];
+const LOCO_AXLE = [198.6, 844.6];   // the middle driving axle (y, z): the crank pins turn round it
+const LOCO_RODS = [   // pin: the crank pin's offset from its axle at rest (y, z); end: the connecting rod's far end from its pin at rest (y, z)
+  { couple: 'polySurface18', con: 'polySurface25', pin: [-85.4, 0], end: [86, 712] },   // the right-hand side (+x): crank at the bottom
+  { couple: 'polySurface23', con: 'polySurface26', pin: [0, -86.3], end: [18, 692] },   // the left: a quarter turn behind
+];
+function stationLocoRig(m) {
+  m.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(m.matrixWorld).invert(), find = (n) => m.getObjectByName(n), sets = [];
+  for (const w of LOCO_WHEELS) {
+    const nodes = w.names.map(find).filter(Boolean); if (!nodes.length) continue;
+    const base = nodes.map((n) => new THREE.Matrix4().multiplyMatrices(inv, n.matrixWorld));
+    const meshes = nodes[0].children.filter((c) => c.isMesh).map((src) => {
+      const im = new THREE.InstancedMesh(src.geometry, src.material, nodes.length); im.castShadow = im.receiveShadow = true; im.frustumCulled = false; m.add(im); return im;
+    });
+    for (const n of nodes) n.parent.remove(n);
+    sets.push({ base, meshes, r: w.r });
+  }
+  const rods = LOCO_RODS.map((d) => {
+    const c = find(d.couple), k = find(d.con);
+    return { d, c, k, c0: c && c.position.clone(), k0: k && k.position.clone(), kr: k ? k.rotation.x : 0, L: Math.hypot(d.end[0], d.end[1]), a0: Math.atan2(d.end[0], d.end[1]) };
+  });
+  const rx = new THREE.Matrix4(), mt = new THREE.Matrix4();
+  let last = null;
+  return {
+    roll(x) {
+      if (x === last) return; last = x;
+      const s = x / STATION.k;   // the distance in the model's units
+      for (const w of sets) { rx.makeRotationX(s / w.r); w.base.forEach((b, i) => { mt.multiplyMatrices(b, rx); for (const im of w.meshes) im.setMatrixAt(i, mt); }); for (const im of w.meshes) im.instanceMatrix.needsUpdate = true; }
+      const th = s / LOCO_WHEELS[0].r, cs = Math.cos(th), sn = Math.sin(th);
+      for (const r of rods) {
+        const [py, pz] = r.d.pin, ny = py * cs - pz * sn, nz = py * sn + pz * cs, dy = ny - py, dz = nz - pz;
+        if (r.c) r.c.position.set(r.c0.x, r.c0.y + dy, r.c0.z + dz);
+        if (r.k) {
+          r.k.position.set(r.k0.x, r.k0.y + dy, r.k0.z + dz);
+          const hy = r.d.end[0] - dy, a = Math.atan2(hy, Math.sqrt(Math.max(1, r.L * r.L - hy * hy)));   // the far end stays at the crosshead's height
+          r.k.rotation.x = r.kr + (r.a0 - a);
+        }
+      }
+    },
+  };
+}
+
 // the coaches' insides, by the names the carriage's materials and groups carry (tools/carriage-export.py): collected again until both the first
 // coach and the merged rake have loaded (carriage.js fills them in when their model arrives)
 const STATION_LOD_FAR = 30;
@@ -340,7 +393,19 @@ function stationBuild() {
   const first = CARRIAGE.platformCoach(train, RAIL, 1.42), LM = first.length;   // its corridor side flush with the platform edge
   const coaches = [1, 2, 3].map((i) => ({ x: -i * (LM + .32) }));
   CARRIAGE.platformRake(train, RAIL, 1.42, coaches.map((c) => c.x));
-  { const x0 = coaches[coaches.length - 1].x - LM / 2 - .3, x1 = 20; contact((x0 + x1) / 2, Z, (x1 - x0) / 2, 1.7, 0, .145); }   // the shade under the whole train, last coach to buffer beam, on the ballast
+  { const x0 = coaches[coaches.length - 1].x - LM / 2 - .3, x1 = 20; contact((x0 + x1) / 2, Z, (x1 - x0) / 2, 1.7, 0, .145); }
+  // the coaches' name, in the gold serif of the locomotive's plates, where the model's own lettering was (carriage.js unletter): both sides of all four, one draw
+  { const tex = canvasTex(512, 64, (g) => {
+      g.clearRect(0, 0, 512, 64); g.font = 'bold 36px Georgia, "Times New Roman", serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillStyle = '#5a2a1c'; g.fillText('BENGALURU  EXPRESS', 257, 35); g.fillStyle = '#d9ad62'; g.fillText('BENGALURU  EXPRESS', 256, 33);
+    }, { keep: true, smooth: true });
+    const plane = new THREE.PlaneGeometry(1.85, .23), parts = [], q = new THREE.Matrix4();
+    for (const cx of [0, ...coaches.map((c) => c.x)]) for (const [z, ry] of [[1.427, 0], [-1.737, Math.PI]]) parts.push(plane.clone().applyMatrix4(q.makeRotationY(ry)).translate(cx, 1.83, z));
+    const geo = new THREE.BufferGeometry(), n = parts.reduce((a, g) => a + g.index.count, 0), pos = [], uv = [], nor = [], idx = [];
+    for (const g of parts) { const o = pos.length / 3; pos.push(...g.attributes.position.array); uv.push(...g.attributes.uv.array); nor.push(...g.attributes.normal.array); for (const i of g.index.array) idx.push(o + i); }
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); geo.setIndex(idx); void n;
+    const name = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: tex, transparent: true, alphaTest: .35, roughness: .45, metalness: .2, depthWrite: false }));
+    name.renderOrder = 2; train.add(name); }   // the shade under the whole train, last coach to buffer beam, on the ballast
   // the locomotive: the packed model, turned to face east, wheels on the rails, its lettering redrawn
   const locoAt = LM / 2 + .32, locoK = STATION.k;
   ModelFiles.when(train).then(() => ModelFiles.parse('train-loco', window.TRAIN_MODEL)).then((gl) => {
@@ -354,6 +419,7 @@ function stationBuild() {
     });
     m.scale.setScalar(locoK); m.rotation.y = Math.PI / 2; m.position.set(locoAt + 1785 * locoK, RAIL + 9 * locoK, 0);
     train.add(m);
+    LOCO_RIG = stationLocoRig(m);
   }).catch((e) => console.warn('station: the locomotive did not load', e));
 
   // ---- boarding: E at either of the carriage's doors steps you inside it (zone "carriage", carriage.js), just inside that door; sit down in a
@@ -400,7 +466,7 @@ function stationBuild() {
     // soft cloud lumps, white at the heart and a little grey at the rim, so a plume reads against a pale sky
     for (const [x, y, r, a] of [[32, 34, 28, .85], [22, 27, 17, .7], [43, 26, 16, .7], [31, 45, 15, .6]]) { const gr = g.createRadialGradient(x - r * .2, y - r * .25, 0, x, y, r); gr.addColorStop(0, `rgba(255,255,255,${a})`); gr.addColorStop(.6, `rgba(232,234,240,${a * .8})`); gr.addColorStop(1, 'rgba(200,204,214,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); }
   }, { keep: true, smooth: true }));
-  const steam = fwParticles(scene, 220, puff, 2.6, 1);
+  const steam = fwParticles(scene, 360, puff, 2.6, 1);
   const CH = { x: locoAt + (1785 + 1990) * locoK, y: RAIL + 885 * locoK - .2 }, CY = { x: CH.x - 1.5, y: .8 };   // the chimney's top and the cylinders, in the train's frame (the model's own units: tools/train-pack.mjs)
   const light = new THREE.Color(), sunPart = new THREE.Color();
   let idle = 0, hiss = 3, beat = 0, gap = .42;
@@ -411,6 +477,7 @@ function stationBuild() {
     light.copy(hemi.color).multiplyScalar(hemi.intensity * .75).add(sunPart.copy(sun.color).multiplyScalar(sun.intensity * .55)).multiplyScalar(1 / .9);
     steam.material.color.copy(light);   // white by day, a moonlit grey-blue at night
     const tx = train.position.x, e = t - S.t0, rnd2 = Math.random;
+    if (LOCO_RIG) LOCO_RIG.roll(tx);   // the wheels turn and the rods go round with the distance the train has moved
     // the coaches' insides (pictures, books, lamps, latches, compartment partitions) are only worth drawing from close by: from the plaza
     // they are a few pixels behind glass, and some thirty draws. Seen from further than LOD_FAR they are hidden.
     { const cx = camera.position.x, cz = camera.position.z, dx = Math.max(0, tx - 46 - cx, cx - tx - 22), far = Math.hypot(dx, cz - STATION.z) > STATION_LOD_FAR;
@@ -422,7 +489,10 @@ function stationBuild() {
         if ((hiss -= dt) <= 0) { hiss = 5 + rnd2() * 6; { const a = TokenFall.ambience, d = Math.hypot(hero.x - (tx + CY.x), hero.y - STATION.z); if (zone === 'lobby' && a && a.hiss) a.hiss(Math.max(0, 1 - d / 22)); } for (let i = 0; i < 6; i++) for (const s of [-1, 1]) steam.emit(tx + CY.x + (rnd2() - .5) * .6, CY.y, STATION.z + s * 1.35, (rnd2() - .3) * .4, .15 + rnd2() * .25, s * (.6 + rnd2() * .8), 1.6 + rnd2() * .8, .7 + rnd2() * .5, 0); }
         gap = .42; beat = 0;
       } else if (e > .85) {   // pulling away: a chuff with every beat, quicker and quicker (the sound's own rhythm, ambience.js), the drain cocks open at first
-        if ((beat -= dt) <= 0) { beat = gap; gap = Math.max(.12, gap * .86); for (let i = 0; i < 4; i++) steam.emit(tx + CH.x, CH.y + .1, STATION.z, -1 - rnd2() * .8, 2.3 + rnd2() * 1.2, (rnd2() - .5) * .6, 2.4 + rnd2() * .8, 1.3 + rnd2() * .8, 0); }
+        // the exhaust builds with the speed: more and bigger puffs a beat, thrown higher, and once it is rolling a plume streaming back over the coaches
+        const v = 3.6 * Math.max(0, e - .9), f = Math.min(1, v / 9);
+        if ((beat -= dt) <= 0) { beat = gap; gap = Math.max(.12, gap * .86); for (let i = 0, n = 4 + Math.round(f * 4); i < n; i++) steam.emit(tx + CH.x, CH.y + .1, STATION.z, -1 - rnd2() * .8 - v * .3, 2.3 + rnd2() * 1.2 - f * .9, (rnd2() - .5) * .6, 2.4 + rnd2() * .8, 1.3 + rnd2() * .8 + f * .9, 0); }   // faster: more puffs, bigger, laid back along the train
+        if (f > .15) for (let i = 0; i < 2; i++) if (rnd2() < f) steam.emit(tx + CH.x - rnd2() * .5, CH.y + .25 + rnd2() * .3, STATION.z + (rnd2() - .5) * .3, -v * .85 + (rnd2() - .5), .5 + rnd2() * .4, (rnd2() - .5) * .5, 1.6 + rnd2() * .8, 1.4 + f * 1.2 + rnd2() * .5, 0);
         if (e < 2.4) for (const s of [-1, 1]) if (rnd2() < .6) steam.emit(tx + CY.x, CY.y, STATION.z + s * 1.35, -.5 + rnd2() * .4, .2 + rnd2() * .3, s * (1.2 + rnd2()), 1.5, 1 + rnd2() * .6, 0);
       }
     }
