@@ -51,7 +51,32 @@
   #transit { position: absolute; inset: 0; display: none; overflow: hidden; pointer-events: none; --tr-c: #f2c14e; }
   #transit.on { display: block; }
   #transit > * { position: absolute; display: none; }
-  #transit.iris .tr-iris, #transit.doors .tr-door, #transit.rush .tr-rush, #transit.on .tr-card { display: block; }
+  #transit.iris .tr-iris, #transit.doors .tr-door, #transit.rush .tr-rush, #transit.coach .tr-coach, #transit.on .tr-card { display: block; }
+  /* the carriage door (kind 'carriage'): lacquered maroon in gold lining, an arched lamp-lit window with its curtains, a first-class panel, brass handle and hinges */
+  .tr-coach { inset: 0; perspective: 1700px; perspective-origin: 0 50%; }
+  .tr-coach .cd-dim { position: absolute; inset: 0; background: #12090c; opacity: 0; }
+  .tr-coach .cd { position: absolute; inset: 0; z-index: 1; transform-origin: 0 50%; transform: rotateY(-104deg); backface-visibility: hidden; will-change: transform;
+    background: repeating-linear-gradient(90deg, rgba(0,0,0,.05) 0 3px, transparent 3px 11px), linear-gradient(90deg, #5a1414, #8f2626 22%, #9b2b2b 50%, #872323 78%, #5d1515);
+    box-shadow: inset 0 0 0 10px #4a1010, inset 0 0 0 13px #d9ab4c, inset 0 0 120px rgba(20,0,0,.55); }
+  .tr-coach .cd-line { position: absolute; inset: 5.5% 6%; border: 2px solid #d9ab4c; border-radius: 10px; box-shadow: 0 0 0 7px rgba(74,16,16,.55), 0 0 0 9px rgba(217,171,76,.6); }
+  .tr-coach .cd-win { position: absolute; top: 10%; left: 24%; width: 52%; height: 37%; overflow: hidden; border-radius: 48% 48% 3% 3% / 34% 34% 3% 3%;
+    background: radial-gradient(ellipse at 50% 70%, #ffe6a8, #f2b45f 38%, #a8572a 75%, #5c2a17);
+    box-shadow: 0 0 0 14px #3f1a10, 0 0 0 17px #d9ab4c, 0 0 0 19px #2a0d0a, inset 0 0 50px rgba(60,20,0,.55), 0 0 70px rgba(255,190,110,.25); }
+  .tr-coach .cd-win::after { content: ''; position: absolute; inset: 0; background: linear-gradient(115deg, transparent 30%, rgba(255,255,255,.22) 38%, transparent 46%, transparent 60%, rgba(255,255,255,.12) 66%, transparent 72%); }
+  .tr-coach .cd-cur { position: absolute; top: -4%; bottom: 0; width: 24%; background: repeating-linear-gradient(90deg, #233a7a 0 9px, #2f4d97 9px 18px); box-shadow: inset 0 -12px 18px rgba(0,0,0,.35); }
+  .tr-coach .cd-cur.l { left: 0; border-radius: 0 0 60% 0 / 0 0 22% 0; } .tr-coach .cd-cur.r { right: 0; border-radius: 0 0 0 60% / 0 0 0 22%; }
+  .tr-coach .cd-panel { position: absolute; top: 56%; bottom: 9%; left: 17%; right: 17%; border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1vh;
+    background: linear-gradient(180deg, rgba(0,0,0,.16), rgba(255,255,255,.04)); box-shadow: inset 0 0 0 2px #d9ab4c, inset 0 0 0 8px rgba(74,16,16,.7), inset 0 0 0 10px rgba(217,171,76,.55), inset 0 6px 22px rgba(0,0,0,.35); }
+  .tr-coach .cd-panel b { font: 700 min(15vh, 12vw)/1 Georgia, 'Times New Roman', serif; color: #e8bf62; text-shadow: 0 2px 0 #6b3a0e, 0 0 18px rgba(232,191,98,.35); }
+  .tr-coach .cd-panel small { font: 600 min(2.2vh, 2vw) Georgia, serif; letter-spacing: .32em; text-transform: uppercase; color: #d9ab4c; }
+  .tr-coach .cd-handle { position: absolute; right: 7.5%; top: 50%; width: min(11vw, 120px); height: min(2.4vh, 22px); border-radius: 12px; transform: translateY(-50%);
+    background: linear-gradient(180deg, #fbe3a0, #c8902c 55%, #8a5a14); box-shadow: 0 3px 6px rgba(0,0,0,.45); }
+  .tr-coach .cd-handle::before { content: ''; position: absolute; right: -14%; top: 50%; width: min(5vw, 54px); aspect-ratio: 1; border-radius: 50%; transform: translateY(-50%);
+    background: radial-gradient(circle at 35% 35%, #fff0b8, #d39a32 45%, #7d4f10); box-shadow: 0 3px 8px rgba(0,0,0,.5); }
+  .tr-coach .cd-hinge { position: absolute; left: 1.4%; width: 1.8%; height: 9%; border-radius: 4px; background: linear-gradient(90deg, #7d4f10, #f0cf7c 45%, #a26c1c); box-shadow: 0 2px 5px rgba(0,0,0,.5); }
+  .tr-coach .cd-hinge.t { top: 14%; } .tr-coach .cd-hinge.b { bottom: 14%; }
+  #transit.coach .tr-card { z-index: 2; top: 48%; padding: 10px 30px 4px; border-radius: 8px; background: rgba(42,12,12,.86); box-shadow: 0 0 0 2px #d9ab4c, 0 0 0 5px rgba(42,12,12,.86), 0 8px 26px rgba(0,0,0,.45); }   /* a brass-framed destination board over the window */
+  #transit.coach .tr-card small { color: #f2cf7a; } #transit.coach .tr-card b { font-family: Georgia, 'Times New Roman', serif; color: #fff3d6; }
   .tr-iris { inset: 0; background: radial-gradient(circle at var(--tr-x) var(--tr-y), var(--tr-c) var(--tr-r), #14101c calc(var(--tr-r) + 14px));
     -webkit-mask: radial-gradient(circle at var(--tr-x) var(--tr-y), transparent var(--tr-r), #000 calc(var(--tr-r) + 1.5px));
     mask: radial-gradient(circle at var(--tr-x) var(--tr-y), transparent var(--tr-r), #000 calc(var(--tr-r) + 1.5px)); }

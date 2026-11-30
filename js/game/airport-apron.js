@@ -543,14 +543,14 @@ function apLoungeRow(X, Z) {
       const seat = new THREE.Mesh(apOnce('stool', () => new THREE.CylinderGeometry(.2, .18, .08, 18)), olive); seat.position.set(x, .74, z); seat.castShadow = true; scene.add(seat);
       for (const [dx, dz] of [[.12, .12], [-.12, .12], [.12, -.12], [-.12, -.12]]) box(.03, .72, .03, steel, x + dx, 0, z + dz, { cast: false }).castShadow = true; }   // thin legs that still cast (box() would fatten a casting stick)
     colCirc(X(hx), Z(hz), 1.1); }
-  // sitting: E near any seat; E, Esc or a move key stands you up behind it
+  // sitting: E near any seat, from the front, back or either side (the reach is centred on the seat); E, Esc or a move key stands you up behind it
   let sitting = null, since = 0;
   const stand = () => { if (!sitting) return; hero.y = sitting.back; sitting = null; TF.lockPlayer(false); TF.cameraRestore(900); };
   window.addEventListener('keydown', (e) => {
     if (!sitting || performance.now() - since < 400) return;
     if (['e', 'E', 'Escape', 'w', 'a', 's', 'd', 'W', 'A', 'S', 'D', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(e.key)) { e.stopPropagation(); stand(); }
   }, true);
-  const seat = (x, z, back, label, msg) => INTER.push({ x: X(x), z: Z(z + .6), r: 1.45, label, verb: 'Sit', act: () => {
+  const seat = (x, z, back, label, msg) => INTER.push({ x: X(x), z: Z(z - .2), r: 1.8, label, verb: 'Sit', act: () => {
     sitting = { back: Z(back) }; since = performance.now();
     hero.x = X(x); hero.y = Z(z - .15); hero.dir = 'up'; TF.lockPlayer(true);
     TF.cameraTo(new THREE.Vector3(X(x + 1.25), 2.35, Z(z + 3.1)), new THREE.Vector3(X(x - .3), 4.2, Z(-60)), 1400, 54);

@@ -15,7 +15,7 @@ function walkStart(name) {
   log('', `Walking over to ${name}…`, true);
 }
 // walk (running) to a spot rather than a person: the lobby map sends you here (world-map.js). The spot is moved to the nearest free ground first
-function walkStartAt(x, z, label) {
+function walkStartAt(x, z, label, then) {   // then: run on arrival instead of the "you're at" note (a clicked chair, game or taxi)
   if (dialog || traveling || playerLocked) return false;
   let fx = x, fz = z;
   if (blocked(fx, fz, .45)) {
@@ -23,13 +23,14 @@ function walkStartAt(x, z, label) {
     for (let r = .5; r <= 5 && !found; r += .5) for (let a = 0; a < 16 && !found; a++) { const ax = x + Math.cos(a / 16 * Math.PI * 2) * r, az = z + Math.sin(a / 16 * Math.PI * 2) * r; if (!blocked(ax, az, .45)) { fx = ax; fz = az; found = true; } }
     if (!found) return false;
   }
-  walkTo = { c: { x: fx, y: fz, zone, name: label, spot: true } };
-  log('', `🗺️ Heading to ${label}…`, true);
+  walkTo = { c: { x: fx, y: fz, zone, name: label, spot: true, then } };
+  log('', then ? `Walking over to ${label}…` : `🗺️ Heading to ${label}…`, true);
   return true;
 }
 function walkStop(arrived) {
   if (!walkTo) return;
   const c = walkTo.c; walkTo = null; walkRing.visible = false;
+  if (arrived && c.spot && c.then) { c.then(); return; }
   if (arrived && c.spot) { log('', `📍 You're at ${c.name}.`, true); return; }
   if (arrived) { hero.dir = Math.abs(c.x - hero.x) > Math.abs(c.y - hero.y) ? (c.x > hero.x ? 'right' : 'left') : (c.y > hero.y ? 'down' : 'up'); c.wait = Math.max(c.wait || 0, 2500); say(c, 'oh hey! 👋'); }
 }
@@ -186,14 +187,40 @@ locPanel.addEventListener('click', () => { if (zone === 'lobby' && !dialog && !t
 {
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), cv = renderer.domElement;
   const clickables = () => { const out = []; scene.traverseVisible((o) => { if (o.userData.click) out.push(o); }); return out; };
-  let list = null, lastHover = 0;
+  let list = null, listT = 0, lastHover = 0;
   const pick = (e) => {
     if (zone !== 'lobby' || dialog || traveling || playerLocked) return null;
-    if (!list) list = clickables();
+    if (!list || performance.now() - listT > 2000) { list = clickables(); listT = performance.now(); }   // models that load later (the carriage) join in
     const r = cv.getBoundingClientRect(); ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(ndc, camera); ray.far = 40;
     const hit = ray.intersectObjects(list, false)[0]; return hit ? hit.object : null;
   };
-  cv.addEventListener('click', (e) => { const o = pick(e); if (o) { e.stopPropagation(); o.userData.click(); } });
-  cv.addEventListener('mousemove', (e) => { const t = performance.now(); if (t - lastHover < 80) return; lastHover = t; cv.style.cursor = pick(e) ? 'pointer' : ''; });
+  // anything you could press E on (a chair, a game, the bike taxi, a sign, a person) can also be clicked: the click picks the interactable whose
+  // spot on screen is closest to the pointer (within PICK_PX). In reach, it runs at once, exactly like E; out of reach, you walk over and it runs on arrival.
+  // An interactable may add a pickAt() => [x, y, z] for where its thing really stands (the bike taxi's stand is on the kerb, the bike is in the bay).
+  const PICK_PX = 44, PICK_FAR = 30, WALK_FAR = 14;   // WALK_FAR: a click only sends you walking to things this close (a stray click never sends you across the map)
+  const interAt = (e) => {
+    if (dialog || traveling || playerLocked) return null;
+    let best = null, bd = PICK_PX;
+    const test = (x, y, z, o) => { const [sx, sy, on] = toScreen(x, y, z); if (!on) return; const d = Math.hypot(sx - e.clientX, sy - e.clientY); if (d < bd) { bd = d; best = o; } };
+    for (const it of INTER) {
+      if (Math.hypot(it.x - hero.x, it.z - hero.y) > PICK_FAR) continue;
+      test(it.x, .7, it.z, { it }); test(it.x, 1.6, it.z, { it });   // the body of the thing and a little above it, where the E prompt floats
+      if (it.pickAt) { const p = it.pickAt(); if (p) test(p[0], p[1], p[2], { it }); }
+    }
+    for (const c of npcs) if (c.zone === zone && Math.hypot(c.x - hero.x, c.y - hero.y) < PICK_FAR) { test(c.x, .9, c.y, { c }); test(c.x, charHead(c).y, c.y, { c }); }
+    return best;
+  };
+  const clickInter = (hit) => {
+    if (hit.c) { if (nearest && nearest.label === hit.c.name && nearest.verb === 'Talk') nearest.act(); else walkStart(hit.c.name); return; }
+    const it = hit.it, inReach = () => nearest === it || Math.hypot(hero.x - it.x, hero.y - it.z) < it.r;
+    if (inReach()) { it.act(); return; }
+    if (Math.hypot(hero.x - it.x, hero.y - it.z) > WALK_FAR) { log('', `${it.label} is too far away: walk closer, then click it or press E.`, true); return; }
+    walkStartAt(it.x, it.z, it.label, () => { if (inReach()) it.act(); else log('', `Press E at ${it.label} when you're close.`, true); });
+  };
+  cv.addEventListener('click', (e) => { const o = pick(e); if (o) { e.stopPropagation(); o.userData.click(); return; } const h = interAt(e); if (h) { e.stopPropagation(); clickInter(h); } });
+  cv.addEventListener('mousemove', (e) => { const t = performance.now(); if (t - lastHover < 80) return; lastHover = t; cv.style.cursor = pick(e) || interAt(e) ? 'pointer' : ''; });
+  // the floating "E Sit · Lounge chair" prompt is a button too
+  promptEl.style.pointerEvents = 'auto'; promptEl.style.cursor = 'pointer';
+  promptEl.addEventListener('click', (e) => { e.stopPropagation(); if (nearest && !dialog && !traveling && !playerLocked) nearest.act(); });
 }
