@@ -109,10 +109,27 @@ test('spot ids are unique', () => {
 });
 
 test('a spot triggers only for a joined player and only until it is cleared', () => {
-  assert.strictEqual(E.shouldTrigger({ spot: spot('abz'), joined: true, cleared: [] }), true);
-  assert.strictEqual(E.shouldTrigger({ spot: spot('abz'), joined: false, cleared: [] }), false);
-  assert.strictEqual(E.shouldTrigger({ spot: spot('abz'), joined: true, cleared: ['abz'] }), false);
-  assert.strictEqual(E.shouldTrigger({ spot: undefined, joined: true, cleared: [] }), false);
+  assert.strictEqual(E.shouldTrigger({ spot: spot('abz'), joined: true, cleared: [], enabled: true }), true);
+  assert.strictEqual(E.shouldTrigger({ spot: spot('abz'), joined: false, cleared: [], enabled: true }), false);
+  assert.strictEqual(E.shouldTrigger({ spot: spot('abz'), joined: true, cleared: ['abz'], enabled: true }), false);
+  assert.strictEqual(E.shouldTrigger({ spot: undefined, joined: true, cleared: [], enabled: true }), false);
+});
+
+test('with glitch battles switched off, no spot ever triggers, even for a joined player who has cleared nothing', () => {
+  for (const id of E.SPOTS.map((s) => s.id)) {
+    assert.strictEqual(E.shouldTrigger({ spot: spot(id), joined: true, cleared: [], enabled: false }), false, id);
+    assert.strictEqual(E.shouldTrigger({ spot: spot(id), joined: true, cleared: [] }), false, `${id}: off unless switched on`);
+  }
+});
+
+test('glitch battles are off until an admin switches them on: only the stored value "1" turns them on', () => {
+  assert.strictEqual(E.battlesOn('1'), true);
+  for (const raw of [null, undefined, '', '0', 'true', 'on', '1 ']) assert.strictEqual(E.battlesOn(raw), false, JSON.stringify(raw));
+});
+
+test('the admin switch shows only when the page is opened with ?admin', () => {
+  for (const q of ['?admin', '?admin=1', '?token1&admin']) assert.strictEqual(E.isAdmin(q), true, q);
+  for (const q of ['', '?', '?token1', '?administrator', '?x=admin']) assert.strictEqual(E.isAdmin(q), false, q);
 });
 
 test('Neel spots you as you step into the plaza, from any side of it, not only near him', () => {

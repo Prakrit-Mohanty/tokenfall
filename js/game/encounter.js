@@ -4,7 +4,7 @@
 // minigame wins back its part. A spot stays until won.
 // Uses makeChar / stepChar (characters.js), TF.talk and the meter (answers are fired as 'game' events). Browser: window.Encounter.
 (function () {
-  const STORE = { cleared: 'tf.encounter.cleared', modules: 'tf.token1.modules' };
+  const STORE = { cleared: 'tf.encounter.cleared', modules: 'tf.token1.modules', battles: 'tf.encounter.battles' };
   const RING = 2.8;
   const POST_R = [4.5, 5.5, 3.6];
   const STAND = 1.3;
@@ -24,7 +24,8 @@
     const E = window.EncounterScript, M = window.Token1Meter, ui = window.EncounterUI.create(), v3 = new TF.THREE.Vector3(), BATTLE = E.PHASES;
     const bank = E.questionBank(window.CARROM_CONTENT, window.BRIDGE_CONTENT);
     let cleared = E.loadCleared(read(STORE.cleared)), modules = E.loadModules(read(STORE.modules)), used = [];
-    let posts = [], busy = null, arriveAt = null;
+    let posts = [], busy = null, arriveAt = null, enabled = E.battlesOn(read(STORE.battles));
+    TF.battles = { get on() { return enabled; }, set(on) { enabled = !!on; write(STORE.battles, enabled ? '1' : '0'); }, admin: E.isAdmin(location.search) };
 
     const joined = () => !!(TF.token1 && TF.token1.joined());
     const accuracy = () => (TF.token1 ? TF.token1.accuracy() : M.METER.start);
@@ -168,11 +169,11 @@
         if (p.centre.zone !== TF.zone || cleared.includes(p.spot.id) || !p.centre.r) continue;
         const seen = E.sight({ armed: p.armed, d: E.distanceFor(p.centre, hero.x, hero.y), r: p.centre.r });
         p.armed = seen.armed;
-        if (seen.trigger && E.shouldTrigger({ spot: p.spot, joined: true, cleared })) { start(p); return; }
+        if (seen.trigger && E.shouldTrigger({ spot: p.spot, joined: true, cleared, enabled })) { start(p); return; }
       }
       if (arriveAt !== null && performance.now() >= arriveAt) {
         arriveAt = null;
-        const p = posts.find((q) => q.spot.at.arrive && q.centre.zone === TF.zone && E.shouldTrigger({ spot: q.spot, joined: true, cleared }));
+        const p = posts.find((q) => q.spot.at.arrive && q.centre.zone === TF.zone && E.shouldTrigger({ spot: q.spot, joined: true, cleared, enabled }));
         if (p) start(p);
       }
     };

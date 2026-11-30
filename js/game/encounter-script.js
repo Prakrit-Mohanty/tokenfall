@@ -55,7 +55,10 @@
 
   const partFor = (game) => PARTS[game] || null;
 
-  const shouldTrigger = ({ spot, joined, cleared }) => !!spot && joined && !cleared.includes(spot.id);
+  // glitch battles stay off until an admin switches them on (Settings, with ?admin in the address)
+  const shouldTrigger = ({ spot, joined, cleared, enabled }) => enabled === true && !!spot && joined && !cleared.includes(spot.id);
+  const battlesOn = (stored) => stored === '1';
+  const isAdmin = (search) => new URLSearchParams(search).has('admin');
 
   // armed once the player is outside the radius; walking in from outside triggers. Standing inside never does, so nobody is ambushed twice
   const sight = ({ armed, d, r }) => (d >= r ? { armed: true, trigger: false } : { armed: false, trigger: armed });
@@ -109,7 +112,7 @@
     return { turns: b.turns, turn, rights, muddle: Math.max(0, Math.round(100 - rights * 100 / BATTLE.toClear)), won, done: won || turn >= b.turns };
   };
 
-  const api = { PARTS, GLITCHES, SPOTS, MODULE_ORDER, BATTLE, PHASES, partFor, shouldTrigger, sight, distanceFor, recover, loadModules, loadCleared, logEntries, questionBank, pickQuestions, options, newBattle, answer };
+  const api = { PARTS, GLITCHES, SPOTS, MODULE_ORDER, BATTLE, PHASES, partFor, shouldTrigger, battlesOn, isAdmin, sight, distanceFor, recover, loadModules, loadCleared, logEntries, questionBank, pickQuestions, options, newBattle, answer };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else window.EncounterScript = api;
 })();

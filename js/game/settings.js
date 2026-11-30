@@ -1,5 +1,5 @@
 // TokenFall: the Settings button at the top right of the open world, and its panel: time of day, music (on/off and loudness), large text, the camera
-// view and the controls. It takes over from daylight.js's own sun button (hidden in css/settings.css); the full time console is one click further.
+// view, the controls, and (opened with ?admin) the admin switch for the glitch battles. It takes over from daylight.js's own sun button (hidden in css/settings.css); the full time console is one click further.
 // Hidden while a minigame is open or the world is loading (css/settings.css). Esc closes it.
 // Classic script: shares one global scope with the other js/game files, loaded after ui.js by index.html.
 (() => {
@@ -24,6 +24,7 @@
       `<input type="range" min="0" max="100" value="${Math.round((m ? m.volume : .32) * 100)}" data-a="vol" aria-label="Music volume"${m && m.muted ? ' disabled' : ''}></div></section>` +
       `<section><h3>Display</h3><div class="st-row"><span>Large text</span><button type="button" class="st-tog${bigOn() ? ' on' : ''}" data-a="big" aria-pressed="${bigOn()}"><i></i>${bigOn() ? 'On' : 'Off'}</button></div>` +
       `<div class="st-row"><span>Camera</span><div class="st-seg"><button type="button" class="${camView === 0 ? 'on' : ''}" data-a="cam" data-v="0">Close</button><button type="button" class="${camView === 1 ? 'on' : ''}" data-a="cam" data-v="1">Wide</button></div></div></section>` +
+      (TF.battles && TF.battles.admin ? `<section><h3>Admin</h3><div class="st-row"><span>Glitch battles</span><button type="button" class="st-tog${TF.battles.on ? ' on' : ''}" data-a="battles" aria-pressed="${TF.battles.on}"><i></i>${TF.battles.on ? 'On' : 'Off'}</button></div></section>` : '') +
       `<section><h3>Controls</h3><div class="st-keys">${[['WASD', 'Move'], ['Shift', 'Run'], ['Space', 'Jump'], ['E', 'Interact'], ['V', 'View'], ['M', 'Map'], ['N', 'Music'], ['G', 'Glitch log'], ['L', 'Large text']].map((k) => `<kbd>${k[0]}</kbd><span>${k[1]}</span>`).join('')}</div></section>`;
   }
   // the time console opened from here gets a Back button at its top left, which returns to this panel
@@ -50,6 +51,7 @@
     if (a === 'music' && TF.music) TF.music.setMuted(!TF.music.muted);
     if (a === 'big') { ui.classList.toggle('big'); try { localStorage.setItem('tokenfall.bigtext', bigOn() ? '1' : '0'); } catch (err) { /* not saved */ } }
     if (a === 'cam') setCamView(+b.dataset.v);
+    if (a === 'battles' && TF.battles && TF.battles.admin) TF.battles.set(!TF.battles.on);
     if (a !== 'vol') render();
   });
   wrap.addEventListener('input', (e) => { if (e.target.dataset.a === 'vol' && TF.music) TF.music.setVolume(e.target.value / 100); });
