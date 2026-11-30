@@ -479,7 +479,7 @@ function bikeTaxi(cx, cz) {
   };
   for (const k of Object.keys(stands)) {
     const other = k === 'cb' ? 'abz' : 'cb';
-    INTER.push({ x: stands[k][0], z: stands[k][1], r: 1.8, label: 'Bike taxi', get verb() { return S.mode === 'idle' && S.at === k ? `Ride to ${names[other]}` : 'Book'; }, act: () => book(k) });
+    INTER.push({ x: stands[k][0], z: stands[k][1], r: 1.8, label: 'Bike taxi', pickAt: () => (S.at === k && S.mode === 'idle' ? [g.position.x, .9, g.position.z] : null), get verb() { return S.mode === 'idle' && S.at === k ? `Ride to ${names[other]}` : 'Book'; }, act: () => book(k) });
   }
 
   // how fast the bike may go right now: the car ahead, the red light, and a clear gap before pulling out or cutting back in

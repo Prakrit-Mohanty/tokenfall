@@ -372,11 +372,13 @@ function crescentBay(cx, cz) {
     // the IGBC Gold plaque on the core's front
     face(.3, .3, cbOnce('igbc', () => cbSign(.3, .3, (g, w, h) => { g.fillStyle = '#8a6b2e'; g.beginPath(); g.arc(w / 2, h / 2, w / 2, 0, 7); g.fill(); g.fillStyle = '#e8cf8a'; g.beginPath(); g.arc(w / 2, h / 2, w * .4, 0, 7); g.fill(); g.fillStyle = '#2f6a8a'; g.beginPath(); g.arc(w / 2, h / 2, w * .2, 0, 7); g.fill(); g.fillStyle = '#5a4520'; g.font = '700 16px Arial'; g.textAlign = 'center'; g.fillText('IGBC · GOLD', w / 2, h * .86); }, 128)), CW - .35, 1.9, cz0 + .01);
     // the big C: a black ring with the teal dot, on the oak of the alcove by the door, two white fluted planters under it; a second one on the back wall
-    const cMat = cbOnce('bigC', () => { const t = canvasTex(256, 256, (g) => { g.clearRect(0, 0, 256, 256); g.strokeStyle = '#1e1d22'; g.lineWidth = 34; g.beginPath(); g.arc(122, 134, 92, Math.PI * .27, Math.PI * 1.86, false); g.stroke(); g.fillStyle = '#3cc6ae'; g.beginPath(); g.arc(196, 66, 26, 0, 7); g.fill(); }, { keep: true });
-      return new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: .5, depthWrite: false }); });
+    // the real C, cut from the wordmark (textures.js calfusLogo: the C and its teal dot only, the white taken out), 227 x 256
+    const cMat = cbOnce('bigC', () => { const c = document.createElement('canvas'); c.width = 227; c.height = 256; const t = new THREE.CanvasTexture(c); t.anisotropy = 8;
+      calfusLogo((img) => { c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); t.needsUpdate = true; });
+      return new THREE.MeshStandardMaterial({ map: t, transparent: true, alphaTest: .05, roughness: .5, depthWrite: false }); });
     slab(CW, cz0, CW + .25, lz0, CB.SOFFIT, P.oak, 0, { s: .5 }); block(CW, cz0, lx1, lz0);
-    face(1.1, 1.1, cMat, CW - .01, 2.15, az, -Math.PI / 2).renderOrder = 2;
-    face(1.0, 1.0, cMat, c0 - 1.3, 2.35, lz1 + .01).renderOrder = 2;   // and a second one on the back wall
+    face(1.1 * 227 / 256, 1.1, cMat, CW - .01, 2.15, az, -Math.PI / 2).renderOrder = 2;
+    face(227 / 256, 1.0, cMat, c0 - 1.3, 2.35, lz1 + .01).renderOrder = 2;   // and a second one on the back wall
     const planter = cbOnce('planter', () => new THREE.CylinderGeometry(.27, .24, .5, 24));
     for (const dz of [-.5, .5]) { const p = new THREE.Mesh(planter, P.white); p.position.set(X(CW - .42), .25, Z(az + dz)); add(p); const l = add(new THREE.Mesh(jitterSphere(.36, 1), P.leaf)); l.position.set(X(CW - .42), .72, Z(az + dz)); colCirc(X(CW - .42), Z(az + dz), .3); }
     // black pots with aglaonema along the oak west wall and by the lift
@@ -388,8 +390,8 @@ function crescentBay(cx, cz) {
     // a steel bin by the door
     { const b2 = new THREE.Mesh(new THREE.CylinderGeometry(.16, .16, .6, 16), P.liftSteel); b2.position.set(X(20.6), .3, Z(lz0 - .55)); add(b2); colCirc(X(20.6), Z(lz0 - .55), .2); }
     // the fire-exit door to the stairs in the back wall's west corner (left as you come in, the lift on your right): an oak-framed slatted door
-    // flush with the wall, steel hinges, a push bar and the green EXIT sign over it
-    { const d0 = lx0 + .3, d1 = lx0 + 1.35, dm = (d0 + d1) / 2, dz = lz1 + .015;
+    // flush with the wall, half a metre in from the west corner, steel hinges, a push bar and the green EXIT sign over it
+    { const d0 = lx0 + .8, d1 = lx0 + 1.85, dm = (d0 + d1) / 2, dz = lz1 + .015;
       slab(d0 - .07, lz1, d1 + .07, dz + .02, 2.3, cbOnce('exitFrame', () => cbStd({ color: 0x6a4428, roughness: .6 })));
       slab(d0, lz1, d1, dz + .04, 2.2, cbOnce('exitDoor', () => cbStd({ map: canvasTex(128, 256, (g) => { g.fillStyle = '#c9ad8a'; g.fillRect(0, 0, 128, 256); g.fillStyle = 'rgba(90,60,40,.28)'; for (let x = 0; x < 128; x += 4) g.fillRect(x, 0, 1.5, 256); }, { keep: true }), roughness: .7 })));
       for (const y of [.35, 1.1, 1.85]) slab(d1 - .03, dz + .02, d1 + .01, dz + .06, .1, P.liftSteel, y);
@@ -562,9 +564,8 @@ function crescentBay(cx, cz) {
     block(c0, cz1, ex, cz0);
   }
 
-  // ---- the back: a neem in a raised bed, a few more bikes by the back wall ----
-  { const bx2 = 7, bz2 = -14.8; slab(bx2 - 1.1, bz2 - 1.1, bx2 + 1.1, bz2 + 1.1, .6, P.wall, 0, { s: 1.2 }); flat(bx2 - 1, bz2 - 1, bx2 + 1, bz2 + 1, MAT.dirt, .61);
-    tree(X(bx2), Z(bz2), 1.25, MAT.leafA); block(bx2 - 1.1, bz2 - 1.1, bx2 + 1.1, bz2 + 1.1);
+  // ---- the back: a few more bikes by the back wall (the neem in its raised bed was taken out: it crowded the columns) ----
+  {
     for (let x = 12; x < 22; x += 1) { const s = scooter([0x1c1c20, 0x8a8a90, 0xd8d6d0][x % 3]); s.position.set(X(x), 0, Z(CB.BACK + 1.2)); s.rotation.y = Math.PI; }
     block(11.5, CB.BACK + .25, 22.5, CB.BACK + 2.2); }
 

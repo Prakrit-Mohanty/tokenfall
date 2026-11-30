@@ -32,16 +32,22 @@ const keys = {};
 addEventListener('keydown', e => {
   if (dialog) { if (['Space', 'KeyE', 'Enter', 'Escape'].includes(e.code) && !e.repeat) advanceDialog(); e.preventDefault(); return; }
   if (TF.onKey && TF.onKey(e)) { e.preventDefault(); return; }
+  if (e.metaKey || e.ctrlKey) { if (e.key === 'Meta' || e.key === 'Control') return; keys[e.code] = false; return; }   // ⌘/Ctrl + a key is a browser or system shortcut, not a step (and macOS never sends the key-up for it)
   keys[e.code] = true;
   if (e.code === 'Space' && !e.repeat) { hero.trigger('jump'); e.preventDefault(); }
   if (e.code === 'KeyE' && !e.repeat && nearest) nearest.act();
   if (e.code === 'KeyV' && !e.repeat) setCamView(camView ^ 1);
   if (e.code === 'KeyM' && !e.repeat && !traveling && !playerLocked && window.WorldMap) WorldMap.open();   // M: the lobby map (the map board's own); M again, E or Esc closes it
 });
-addEventListener('keyup', e => { keys[e.code] = false; });
+// a key held down only while the page can still hear it: a key-up that never arrives (released with ⌘ held, which macOS swallows; a
+// switch to another app or tab; a right-click menu) would leave the hero walking on her own, so all of those let every key go
+const releaseKeys = () => { for (const k in keys) keys[k] = false; };
+addEventListener('keyup', e => { keys[e.code] = false; if (e.key === 'Meta' || e.key === 'Control') releaseKeys(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) releaseKeys(); });
+addEventListener('contextmenu', releaseKeys);
 // a left click anywhere also moves a dialogue on (like E, Space, Enter or Escape), and the click goes no further
 addEventListener('mousedown', e => { if (dialog && e.button === 0) { advanceDialog(); e.preventDefault(); e.stopPropagation(); } }, true);
-addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+addEventListener('blur', releaseKeys);
 
 // ================= large text =================
 // L scales every HUD panel up by a fifth (css/game.css: #ui.big > .panel); the choice is remembered. A capture listener, so it works inside every minigame, which swallows its own keys.

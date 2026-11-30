@@ -583,7 +583,7 @@ function screenHTML(v) {
       '<div class="tf-card" style="width:100%;box-sizing:border-box;gap:12px">' +
       '<div style="display:flex;justify-content:space-between;align-items:center"><h2 class="tf-h2">Controls</h2><button class="back" data-act="toMenu">Back · Esc</button></div>' +
       '<div style="display:grid;grid-template-columns:repeat(2,auto 1fr);gap:10px 12px;align-items:center;font-size:16px">' +
-      [['Arrows / WASD', 'Walk'], ['Shift', 'Run'], ['Space', 'Jump'], ['E', 'Interact'], ['V', 'Switch view'], ['G', 'Glitch Log']].map(function (r) { return '<span class="tf-key">' + r[0] + '</span><span>' + r[1] + '</span>'; }).join('') +
+      [['↑ ↓ ← → / WASD', 'Walk'], ['Shift', 'Run'], ['Space', 'Jump'], ['E', 'Interact'], ['V', 'Switch view'], ['G', 'Glitch Log']].map(function (r) { return '<span class="tf-key">' + r[0] + '</span><span>' + r[1] + '</span>'; }).join('') +
       '</div></div></div>';
   }
   if (v.isZoom) h += '<div class="tf-pane">' + logoHTML(0.75) + '<p class="tf-loading">Loading<span>.</span><span>.</span><span>.</span></p></div>';

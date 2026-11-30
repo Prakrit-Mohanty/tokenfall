@@ -9,7 +9,7 @@ function setZone(z) {
   ModelFiles.enter(z);   // the cars, bikes and robot dog standing in this zone start loading (js/model-files.js)
   for (const k in ZONE_LIGHTS) for (const l of ZONE_LIGHTS[k]) { l.intensity = k === z ? l.userData.base : 0; l.visible = k === z; }
   capLamps();   // low tier: trims to the nearest lamps straight away
-  const indoor = z === 'lab' || z === 'lab4' || z === 'abz' || z === 'us' || z === 'airport' || z === 'blr' || z === 'cb3' || z === 'stairs';
+  const indoor = z === 'lab' || z === 'lab4' || z === 'abz' || z === 'us' || z === 'airport' || z === 'blr' || z === 'cb3' || z === 'stairs' || z === 'carriage';
   scene.fog.near = z === 'abz' ? 50 : 34; scene.fog.far = z === 'abz' ? 190 : 95;   // up on the 15th floor you can see the city below
   sun.intensity = indoor ? .42 : 1.1; hemi.intensity = indoor ? .6 : .6;
   hemi.color.set(indoor ? 0xf0dcc4 : 0xf2dfc6);
@@ -32,7 +32,7 @@ const PUSH_IN = .62;   // how close the camera gets while the cover closes (a sh
 function travel(p) {
   traveling = true;
   const dest = AREAS[p.to];
-  const covered = Transit.cover({ kind: p.kind, color: dest ? dest.color : null, name: ((p.kind === 'lift' || p.kind === 'door') && p.label) || (dest ? dest.name : 'TokenFall Lobby'), at: heroOnScreen() });
+  const covered = Transit.cover({ kind: p.kind, color: dest ? dest.color : null, name: ((p.kind === 'lift' || p.kind === 'door' || p.kind === 'carriage') && p.label) || (dest ? dest.name : 'TokenFall Lobby'), kicker: p.kicker, at: heroOnScreen() });
   const off = CAM_VIEWS[camView].off;
   tween(CAM_OFF, { x: off.x * PUSH_IN, y: off.y * PUSH_IN, z: off.z * PUSH_IN }, Transit.ms(p.kind), { ease: 'in(2)' });
   ModelFiles.enter(p.to);   // start fetching the destination's models during the cover, not after it
@@ -49,8 +49,7 @@ function travel(p) {
     // (including what the zone's own animation callbacks switch on) stalls one the player does not see. The cap keeps a dead loop from holding the fade.
     for (let n = frames, i = 0; frames < n + 3 && i < 40; i++) await yieldFrame();
     const a = AREAS[to];
-    showBanner(a ? a.name : 'TokenFall Lobby', a ? a.sub : 'Main Plaza');
-    log('', `You travelled to ${a ? a.name : 'the Lobby'}.`, true);
+    if (!p.quiet) { showBanner(a ? a.name : 'TokenFall Lobby', a ? a.sub : 'Main Plaza'); log('', `You travelled to ${a ? a.name : 'the Lobby'}.`, true); }   // quiet: a cut within a trip (the train's departure, station.js)
     revealTrip();
   }).catch((e) => { console.error(e); revealTrip(); });   // a failure on the way never leaves the player under the cover
 }
@@ -190,6 +189,7 @@ function frame(now) {
     const hide = f.test();
     if (hide !== f.faded) { f.faded = hide; for (const m of f.meshes) m.material = hide ? m.userData.fade : m.userData.mat; }
   }
+  try { occlusionStep(dt); } catch (err) { console.warn('occlusion', err); OCC.t = 5000; }   // never let it stop the frame
   if (!TF.worldCovers) render();   // while a full-screen scene (the glitch-battle arena) covers the world, it draws instead
   drawUI(dt);
   requestAnimationFrame(frame);
@@ -238,4 +238,51 @@ function drawUI(dt) {
     dlgText.textContent = l.slice(0, dialog.ch | 0);
   }
   if (bannerT > 0) { bannerT -= dt; if (bannerT <= 0) banner.style.opacity = 0; }
+}
+
+// keep the hero in sight, everywhere: anything standing between the camera and the hero (a wall, a column, a tree, a floor above)
+// turns see-through while it is in the way and solid again once it is not. Three rays (feet, body, head), ten times a second.
+// Cheap by design: the scene is walked only every 1.5 s (or on a zone change) to list the still meshes within 28 m, each with its world
+// box worked out once; a tick then tests the rays against those boxes and only checks triangles for the few boxes a ray crosses.
+// A box the hero stands inside (a room's shell, the floor of a deck) is skipped: it surrounds the hero rather than hiding them.
+// Left alone: anything that moves (characters, cars: a userData.dyn group), glass and other see-through things, instanced crowds, and
+// meshes a zone already fades itself (makeFader in office-kit.js). Nothing is faded while the camera is held (a minigame, a seat, a ride).
+const OCC = { ray: new THREE.Raycaster(), t: 0, scanT: 0, zone: null, list: [], on: new Set(), to: new THREE.Vector3(), dir: new THREE.Vector3(), hits: [] };
+const occTris = (g) => (g.index ? g.index.count : g.attributes.position ? g.attributes.position.count : 0) / 3;
+function occScan() {
+  OCC.list.length = 0;
+  const walk = (o) => {
+    if (!o.visible || o.userData.dyn) return;   // a moving group: its boxes would go stale
+    if (o.isMesh && !o.isInstancedMesh && o.userData.mat === undefined && o.geometry && occTris(o.geometry) < 20000) {   // a merged batch (a whole street block, 100k+ triangles) is too big to fade, and too slow to test
+      const m = o.userData.occMat || o.material;
+      if (!(Array.isArray(m) ? m.some((x) => x.transparent) : m.transparent)) {
+        let b = o.userData.occBox;
+        if (!b) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); b = o.userData.occBox = o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld); }
+        const dx = Math.max(b.min.x - hero.x, 0, hero.x - b.max.x), dz = Math.max(b.min.z - hero.y, 0, hero.y - b.max.z);
+        if (dx * dx + dz * dz < 28 * 28) OCC.list.push(o);
+      }
+    }
+    for (const c of o.children) walk(c);
+  };
+  walk(scene);
+}
+function occlusionStep(dt) {
+  OCC.t -= dt; OCC.scanT -= dt; if (OCC.t > 0) return; OCC.t = 100;
+  const hit = new Set();
+  if (hero && hero.g.visible && !playerLocked && !traveling) {
+    if (OCC.scanT <= 0 || OCC.zone !== zone) { occScan(); OCC.scanT = 1500; OCC.zone = zone; }
+    const base = TF.heroFloor[zone] ? hero.fy || 0 : 0;
+    OCC.ray.camera = camera;
+    for (const h of [.35, 1, 1.6]) {
+      OCC.to.set(hero.x, base + h, hero.y); OCC.dir.copy(OCC.to).sub(camera.position); const d = OCC.dir.length(); OCC.dir.divideScalar(d);
+      OCC.ray.set(camera.position, OCC.dir); OCC.ray.far = d - .5;   // stop short of the hero: what they stand beside or sit on stays
+      for (const o of OCC.list) {
+        const b = o.userData.occBox; if (hit.has(o) || b.containsPoint(OCC.to)) continue;
+        const p = OCC.ray.ray.intersectBox(b, OCC.dir2 || (OCC.dir2 = new THREE.Vector3())); if (!p || p.distanceTo(camera.position) > OCC.ray.far) continue;
+        OCC.hits.length = 0; o.raycast(OCC.ray, OCC.hits); if (OCC.hits.length) hit.add(o);
+      }
+    }
+  }
+  for (const o of OCC.on) if (!hit.has(o)) { o.material = o.userData.occMat; delete o.userData.occ; delete o.userData.occMat; OCC.on.delete(o); }
+  for (const o of hit) if (!o.userData.occ) { o.userData.occMat = o.material; o.material = Array.isArray(o.material) ? o.material.map(fadeOf) : fadeOf(o.material); o.userData.occ = true; OCC.on.add(o); }
 }

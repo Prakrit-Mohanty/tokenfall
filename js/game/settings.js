@@ -25,7 +25,7 @@
       `<section><h3>Display</h3><div class="st-row"><span>Large text</span><button type="button" class="st-tog${bigOn() ? ' on' : ''}" data-a="big" aria-pressed="${bigOn()}"><i></i>${bigOn() ? 'On' : 'Off'}</button></div>` +
       `<div class="st-row"><span>Camera</span><div class="st-seg"><button type="button" class="${camView === 0 ? 'on' : ''}" data-a="cam" data-v="0">Close</button><button type="button" class="${camView === 1 ? 'on' : ''}" data-a="cam" data-v="1">Wide</button></div></div></section>` +
       (TF.battles && TF.battles.admin ? `<section><h3>Admin</h3><div class="st-row"><span>Glitch battles</span><button type="button" class="st-tog${TF.battles.on ? ' on' : ''}" data-a="battles" aria-pressed="${TF.battles.on}"><i></i>${TF.battles.on ? 'On' : 'Off'}</button></div></section>` : '') +
-      `<section><h3>Controls</h3><div class="st-keys">${[['WASD', 'Move'], ['Shift', 'Run'], ['Space', 'Jump'], ['E', 'Interact'], ['V', 'View'], ['M', 'Map'], ['N', 'Music'], ['G', 'Glitch log'], ['L', 'Large text']].map((k) => `<kbd>${k[0]}</kbd><span>${k[1]}</span>`).join('')}</div></section>`;
+      `<section><h3>Controls</h3><div class="st-keys">${[['↑↓←→', 'Move'], ['WASD', 'Move (alt)'], ['Shift', 'Run'], ['Space', 'Jump'], ['E', 'Interact'], ['V', 'View'], ['M', 'Map'], ['N', 'Music'], ['G', 'Glitch log'], ['L', 'Large text']].map((k) => `<kbd>${k[0]}</kbd><span>${k[1]}</span>`).join('')}</div></section>`;
   }
   // the time console opened from here gets a Back button at its top left, which returns to this panel
   let back = null;

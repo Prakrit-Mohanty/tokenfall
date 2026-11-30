@@ -290,7 +290,7 @@
       <label>Brightness<input type="range" min="-1" max="1" step="0.05" data-b></label>
       <label>Warmth<input type="range" min="-1" max="1" step="0.05" data-w></label>
       <label>Ink &amp; sketch<input type="range" min="0" max="1" step="0.05" data-k></label>
-      <label class="chk"><input type="checkbox" data-a> Let the day pass (a day takes 4 minutes)</label>
+      <label class="chk"><input type="checkbox" data-a> Let the day pass (a day takes 25 minutes)</label>
       <label class="chk"><input type="checkbox" data-s> Gentle sound (music box, birds, crickets)</label>
       <small>1-4 pick a mood · ← → move the time · E or Esc to close</small></div>`;
     document.body.appendChild(ui);
@@ -324,9 +324,10 @@
     }; };
 
     TF.life.push((t, dt) => { S.live = true; if (AIR.flies && S.p) driftAir(t, dt, S.p, S.inside); });
+    const DAY_RATE = 24 / (25 * 60);   // in-game hours per real second: a whole day in 25 minutes
     TF.life.push((t, dt) => {   // the day passes by itself when asked, but never under a minigame's own lighting or while the panel is open
       if (!S.auto || S.open || TF.cameraHeld || TF.locked) return;
-      S.hour = (S.hour + dt * 0.1) % 24; S.acc += dt; if (S.acc < 0.25) return; S.acc = 0; apply(); save();
+      S.hour = (S.hour + dt * DAY_RATE) % 24; S.acc += dt; if (S.acc < 0.25) return; S.acc = 0; apply(); save();
     });
     TF.on('boot', () => { hookKeys(); softDust(); build(); buildAir(); buildPools(); collectEmitters(); record(); apply(); });
     TF.on('enter', (prevZone, z) => { S.zone = z; record(); apply(S.live ? 900 : 0); });   // the first zone set while the world is still loading just lands

@@ -3,24 +3,30 @@
 //   iris   (glowing portals, minigame doors): the world closes in on the hero in the portal's colour, and opens out from them on arrival
 //   doors  (the lift, the fire stairs, the kitchen's staff door): two steel doors slide shut from the sides and part again
 //   rush   (the train, a flight): a dark panel sweeps in with speed streaks and carries on out the other side
+//   coach  (the walk-in carriage's door, carriage.js): a lacquered maroon carriage door, gold-lined, its arched window lit warm from inside,
+//          swings shut on its brass hinges with a little bounce against the frame, then unlatches and swings open into the other side
 // While covered, a card names where you are going and its dots keep pulsing. The doors, the rush, the card and the dots are transform/opacity
 // animations on anime.js's WAAPI animator, so the browser's compositor runs them even while the main thread is stalled by an upload.
 // Classic script: shares one global scope with the other js/game files; loaded after ui.js and setup.js (REDUCED_MOTION), before loop.js.
 const Transit = (() => {
   const root = document.createElement('div'); root.id = 'transit';
   root.innerHTML = '<div class="tr-iris"></div><div class="tr-door l"></div><div class="tr-door r"></div><div class="tr-rush"><i></i></div>'
+    + '<div class="tr-coach"><div class="cd"><i class="cd-hinge t"></i><i class="cd-hinge b"></i><div class="cd-line"></div><div class="cd-win"><i class="cd-cur l"></i><i class="cd-cur r"></i></div>'
+    + '<div class="cd-panel"><b>1</b><small>TokenFall Railways</small></div><i class="cd-handle"></i></div><div class="cd-dim"></div></div>'
     + '<div class="tr-card"><small></small><b></b><span class="tr-dots"><i></i><i></i><i></i></span></div>';
   document.getElementById('ui').appendChild(root);
   const $ = (s) => root.querySelector(s);
-  const iris = $('.tr-iris'), doorL = $('.tr-door.l'), doorR = $('.tr-door.r'), rush = $('.tr-rush'), streaks = $('.tr-rush i'), card = $('.tr-card');
+  const iris = $('.tr-iris'), doorL = $('.tr-door.l'), doorR = $('.tr-door.r'), rush = $('.tr-rush'), streaks = $('.tr-rush i'), card = $('.tr-card'), coachDoor = $('.tr-coach .cd'), coachDim = $('.tr-coach .cd-dim');
   // the iris is a mask with a round hole whose radius is a registered (so animatable) custom property; without it the iris is a plain fade
   let IRIS = false, irisAnim = null;
   try { CSS.registerProperty({ name: '--tr-r', syntax: '<length>', inherits: false, initialValue: '0px' }); IRIS = true; } catch (e) { IRIS = e && e.name === 'InvalidModificationError'; }   // already registered still works
   if (!IRIS) root.classList.add('no-mask');
-  const MS = { iris: 560, doors: 620, rush: 640 }, REVEAL = { iris: 720, doors: 640, rush: 700 };
+  const MS = { iris: 560, doors: 620, rush: 640, coach: 760 }, REVEAL = { iris: 720, doors: 640, rush: 700, coach: 900 };
   const ms = (n) => (REDUCED_MOTION ? 1 : n);
-  const KICKER = { train: 'Next stop', flight: 'Now flying to', lift: 'Going up to', door: 'Heading to' };
-  const look = (kind) => (kind === 'lift' || kind === 'door' ? 'doors' : kind === 'train' || kind === 'flight' ? 'rush' : 'iris');
+  const KICKER = { train: 'Next stop', flight: 'Now flying to', lift: 'Going up to', door: 'Heading to', carriage: 'All aboard' };
+  const look = (kind) => (kind === 'carriage' ? 'coach' : kind === 'lift' || kind === 'door' ? 'doors' : kind === 'train' || kind === 'flight' ? 'rush' : 'iris');
+  // the carriage door swings in 3D (keyframes and an overshooting easing anime's names do not cover): the browser's own animator, same timeout guard
+  const swing = (el, frames, d, easing) => new Promise((done) => { setTimeout(done, d + 400); const a = el.animate(frames, { duration: d, easing, fill: 'forwards' }); a.finished.then(done, done); });
   let cur = 'iris', loops = [];
   // a promise for one anime.js WAAPI animation, with a timeout so a tab that stops animating can never hold a trip
   const play = (el, props, d) => new Promise((done) => { setTimeout(done, d + 400); anime.waapi.animate(el, Object.assign({ duration: d, onComplete: done }, props)); });
@@ -38,12 +44,15 @@ const Transit = (() => {
     for (const l of loops) l.cancel(); loops = [];
     const col = new THREE.Color(o.color != null ? o.color : 0xf2c14e);
     root.style.setProperty('--tr-c', `rgb(${col.r * 255 | 0},${col.g * 255 | 0},${col.b * 255 | 0})`);
-    card.querySelector('small').textContent = o.name ? KICKER[o.kind] || 'Heading to' : '';
+    card.querySelector('small').textContent = o.name ? o.kicker || KICKER[o.kind] || 'Heading to' : '';
     card.querySelector('b').textContent = o.name || '';
     card.style.opacity = 0;
     const d = ms(MS[cur]);
     let shut;
-    if (cur === 'doors') shut = Promise.all([play(doorL, { transform: ['translateX(-101%)', 'translateX(0%)'], ease: 'out(3)' }, d), play(doorR, { transform: ['translateX(101%)', 'translateX(0%)'], ease: 'out(3)' }, d)]);
+    if (cur === 'coach') shut = Promise.all([   // swung shut from wide open, a small bounce as it meets the frame; the world behind dims as it closes
+      swing(coachDoor, [{ transform: 'rotateY(-104deg)' }, { transform: 'rotateY(3deg)', offset: .82 }, { transform: 'rotateY(0deg)' }], d, 'cubic-bezier(.5,.05,.55,1)'),
+      swing(coachDim, [{ opacity: 0 }, { opacity: .7 }], d, 'ease-in')]);
+    else if (cur === 'doors') shut = Promise.all([play(doorL, { transform: ['translateX(-101%)', 'translateX(0%)'], ease: 'out(3)' }, d), play(doorR, { transform: ['translateX(101%)', 'translateX(0%)'], ease: 'out(3)' }, d)]);
     else if (cur === 'rush') {
       loops.push(anime.waapi.animate(streaks, { transform: ['translateX(0%)', 'translateX(-50%)'], duration: 380, ease: 'linear', loop: true }));
       shut = play(rush, { transform: ['translateX(100%)', 'translateX(0%)'], ease: 'in(2)' }, d);
@@ -63,7 +72,10 @@ const Transit = (() => {
     const d = ms(REVEAL[cur]);
     play(card, { opacity: [getComputedStyle(card).opacity, 0], ease: 'out(2)' }, ms(180));
     let open;
-    if (cur === 'doors') open = Promise.all([play(doorL, { transform: ['translateX(0%)', 'translateX(-101%)'], ease: 'inOut(3)' }, d), play(doorR, { transform: ['translateX(0%)', 'translateX(101%)'], ease: 'inOut(3)' }, d)]);
+    if (cur === 'coach') open = Promise.all([   // the latch gives (a nudge toward you), then it swings open away, easing to a stop
+      swing(coachDoor, [{ transform: 'rotateY(0deg)' }, { transform: 'rotateY(4deg)', offset: .1 }, { transform: 'rotateY(-106deg)' }], d, 'cubic-bezier(.4,0,.2,1)'),
+      swing(coachDim, [{ opacity: .7 }, { opacity: 0 }], d, 'ease-out')]);
+    else if (cur === 'doors') open = Promise.all([play(doorL, { transform: ['translateX(0%)', 'translateX(-101%)'], ease: 'inOut(3)' }, d), play(doorR, { transform: ['translateX(0%)', 'translateX(101%)'], ease: 'inOut(3)' }, d)]);
     else if (cur === 'rush') open = play(rush, { transform: ['translateX(0%)', 'translateX(-100%)'], ease: 'out(2)' }, d);
     else {
       const at = o.at || [innerWidth / 2, innerHeight / 2];

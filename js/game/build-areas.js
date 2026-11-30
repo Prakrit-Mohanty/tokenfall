@@ -14,5 +14,6 @@ function buildAreas() {
   // the HQ's fourth floor (office-hq4.js), last and on side streams, so nothing built before or after it moves
   const d0 = decorSeed, s0 = screenTurn; withSideRandom(() => buildOffice4(AREAS.lab4)); decorSeed = d0; screenTurn = s0;
   buildCB3(AREAS.cb3);
+  withSideRandom(() => CARRIAGE.build(AREAS.carriage));   // the walk-in carriage at the station (carriage.js)
   withSideRandom(() => STAIRS.build(AREAS.stairs));   // the fire stairs (stairwell.js), on its own random stream   // Crescent Bay's third floor, up the lift (office-cb3.js); last of all, so nothing above it moves
 }

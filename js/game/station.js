@@ -1,8 +1,8 @@
 // TokenFall: the lobby's railway station, where HQ's locked doors used to be, after a country station on the Yorkshire moors: over the arched
 // bridge the path climbs two steps onto a stone-flagged platform with flower beds, red lamps and benches, a stone station house with a slate roof
 // and a clock that keeps the day's own time, and a red lattice footbridge arching over the line,
-// and the Bengaluru Express waits there, steam drifting from its chimney: a steam locomotive and four coaches. Board it (E at the open door) and
-// it whistles, shuts its door and pulls away east in great white chuffs, off the island's edge onto a stone viaduct into the clouds, and you step off in the Calfus Bengaluru office (office-blr.js);
+// and the Bengaluru Express waits there, steam drifting from its chimney: a steam locomotive, the walk-in carriage and three painted coaches.
+// Step aboard (E at the carriage's door) and you are inside it (carriage.js); sit down in a compartment and you ride to the Calfus Bengaluru office (office-blr.js);
 // the train back brings you to this platform. The track runs the island's whole width along its north edge and out over the void at both ends.
 //   vStation()   from buildVillageLobby (lobby-village.js), in HQ's old place in the build order. It uses up exactly the random draws HQ did,
 //                so everything built after it in the lobby is laid out as before.
@@ -116,32 +116,6 @@ function stationLocoLook(mat) {
   mat.color.r *= g[0]; mat.color.g *= g[1] ?? g[0]; mat.color.b *= g[2] ?? g[0];
   if (p.metal != null) mat.metalness = p.metal;
   return stGloss(mat, 1, p.lift || 0, p.rough || 0);
-}
-
-// a coach side: maroon panels in gold lining, a row of compartment doors and windows (warm inside at night), TOKENFALL RAILWAYS along the foot.
-// door: which of the six doors stands open, or -1 for none
-function stationCoachSide(door) {
-  const W = 1024, H = 288, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
-  const e = document.createElement('canvas'); e.width = W; e.height = H; const eg = e.getContext('2d'); eg.fillStyle = '#000'; eg.fillRect(0, 0, W, H);
-  g.fillStyle = '#8f2f2c'; g.fillRect(0, 0, W, H);
-  g.fillStyle = '#7a2624'; for (let x = 0; x < W; x += 4) g.fillRect(x, 0, 1, H);   // faint panel grain
-  g.strokeStyle = '#d4a85a'; g.lineWidth = 3; for (const y of [26, 196]) { g.beginPath(); g.moveTo(8, y); g.lineTo(W - 8, y); g.stroke(); }
-  const n = 6, step = W / n;
-  for (let i = 0; i < n; i++) {
-    const x0 = i * step, dx = x0 + step * .08, wx = x0 + step * .4, open = i === door;
-    // the door: a framed panel with a drop light and a brass handle (an open one shows the warm inside)
-    g.strokeStyle = '#d4a85a'; g.lineWidth = 3; g.strokeRect(dx, 34, step * .26, 236);
-    g.fillStyle = open ? '#3a2a24' : '#5d6f78'; g.fillRect(dx + 8, 46, step * .26 - 16, 78); eg.fillStyle = open ? '#ffcf8a' : '#ffd9a0'; eg.fillRect(dx + 8, 46, step * .26 - 16, 78);
-    if (open) { g.fillStyle = '#4a3326'; g.fillRect(dx + 4, 128, step * .26 - 8, 138); eg.fillStyle = '#b08050'; eg.fillRect(dx + 4, 128, step * .26 - 8, 138); }
-    g.fillStyle = '#e3c070'; g.fillRect(dx + step * .26 - 18, 150, 8, 22);
-    // the compartment window: a big pane with rounded top corners
-    g.fillStyle = '#e8dcc4'; g.fillRect(wx - 6, 40, step * .5 + 12, 96);
-    g.fillStyle = '#566a75'; g.fillRect(wx, 46, step * .5, 84); eg.fillStyle = '#ffd9a0'; eg.fillRect(wx, 46, step * .5, 84);
-    g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(wx + 6, 50, step * .12, 76);
-  }
-  g.font = 'bold 22px Georgia, serif'; g.fillStyle = '#d4a85a'; g.textAlign = 'center'; g.fillText('T O K E N F A L L   R A I L W A Y S', W / 2, 232);
-  const t = new THREE.CanvasTexture(c), et = new THREE.CanvasTexture(e); t.anisotropy = et.anisotropy = 8;
-  return { map: t, emissiveMap: et };
 }
 
 function stationBuild() {
@@ -350,36 +324,15 @@ function stationBuild() {
   for (const [tx, tz, ts, leaf] of [[21.5, -46.5, 1.2, MAT.leafC]]) tree(tx, tz, ts, leaf);   // (none just behind the platform: from there a tree stands between the camera and you)
   for (const [bx, bz] of [[-11, -44.4], [-7.2, -44.2], [5.2, -44.2], [9.5, -44.4], [16.2, -44.3]]) bush(bx, bz, .85, MAT.leafB);
 
-  // ---- the train: four coaches and the locomotive, coupled up at the platform ----
+  // ---- the train: four of the same carriage (carriage.js) behind the locomotive, coupled up at the platform; the first, by the engine, is the
+  // one you board (its doors and a click anywhere on it), the three behind are merged into one mesh per material (carriage.js platformRake) ----
   const train = new THREE.Group(); train.userData.dyn = true; scene.add(train); train.position.set(0, 0, Z);
-  const bodyM = stOnce('coachBody', () => stGloss(new THREE.MeshStandardMaterial({ color: 0x8f2f2c, roughness: .5 }))), roofM = stOnce('coachRoof', () => stGloss(new THREE.MeshStandardMaterial({ color: 0x5d5560, roughness: .6 }), .8));
-  const darkM = stOnce('underframe', () => new THREE.MeshStandardMaterial({ color: 0x4a4048, roughness: .8 }));
-  // a coach side's paint, gloss and lit windows: one for the side with the open door, one shared by every other side (2 canvases, not 16)
-  const sideM = (door) => stOnce('coachSide' + door, () => { const tex = stationCoachSide(door); return stGloss(new THREE.MeshStandardMaterial({ map: tex.map, emissiveMap: tex.emissiveMap, emissive: 0xffffff, emissiveIntensity: .25, roughness: .5 })); });
-  const CL = 8.2, coaches = [0, 1, 2, 3].map((i) => ({ x: -i * (CL + .32), door: i ? -1 : 3 })), doorLocal = (3 + .21) / 6 * CL - CL / 2;   // the first coach's fourth door is the one that stands open
-  const rake = new THREE.Group(); train.add(rake);
-  for (const co of coaches) {
-    const g = new THREE.Group(); g.position.x = co.x; rake.add(g);
-    box(CL, 2.3, 2.6, bodyM, 0, 1.12, 0, { p: g });   // the body
-    const rf = new THREE.Mesh(new THREE.CylinderGeometry(1.36, 1.36, CL + .04, 24, 1, false, 0, Math.PI).rotateZ(Math.PI / 2), roofM);   // a half drum along the coach, curved side up
-    rf.scale.set(1, .3, 1); rf.position.set(0, 3.42, 0); rf.castShadow = true; g.add(rf);
-    box(CL - .8, .28, 2.1, darkM, 0, .84, 0, { p: g });   // underframe
-    for (const bx of [-CL / 2 + 1.5, CL / 2 - 1.5]) {   // bogies: a frame and four wheels each
-      box(2.3, .24, 1.9, darkM, bx, .6, 0, { p: g });
-      for (const wx of [-.75, .75]) for (const s of [-1, 1]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(.38, .38, .1, 20).rotateX(Math.PI / 2), darkM); w.position.set(bx + wx, .78, s * .72); w.castShadow = true; g.add(w); }
-    }
-    for (const s of [-1, 1]) box(.32, 2, 1.7, darkM, s * (CL / 2 + .08), 1.2, 0, { p: g });   // the gangway bellows
-    // the sides: the painted panels, doors and windows (one with its door open, on the platform side of the first coach)
-    for (const s of [-1, 1]) {
-      const side = new THREE.Mesh(new THREE.PlaneGeometry(CL - .1, 2.28), sideM(s > 0 ? co.door : -1)); side.position.set(0, 2.27, s * 1.305); if (s < 0) side.rotation.y = Math.PI; g.add(side);
-    }
-  }
-  compact(rake);   // one mesh per material for all four: the coaches are five draws, not a hundred and sixty
-  // the open door on the first coach, folded back along its side; it swings shut once you are aboard (the first coach stands at the train's origin)
-  const doorPanel = new THREE.Mesh(new THREE.BoxGeometry(.36, 1.86, .05), bodyM); doorPanel.position.set(doorLocal + .5, 2.08, 1.34); doorPanel.castShadow = true; train.add(doorPanel);
-  { const x0 = coaches[coaches.length - 1].x - CL / 2 - .3, x1 = 20; contact((x0 + x1) / 2, Z, (x1 - x0) / 2, 1.7, 0, .145); }   // the shade under the whole train, last coach to buffer beam, on the ballast
+  const first = CARRIAGE.platformCoach(train, RAIL, 1.42), LM = first.length;   // its corridor side flush with the platform edge
+  const coaches = [1, 2, 3].map((i) => ({ x: -i * (LM + .32) }));
+  CARRIAGE.platformRake(train, RAIL, 1.42, coaches.map((c) => c.x));
+  { const x0 = coaches[coaches.length - 1].x - LM / 2 - .3, x1 = 20; contact((x0 + x1) / 2, Z, (x1 - x0) / 2, 1.7, 0, .145); }   // the shade under the whole train, last coach to buffer beam, on the ballast
   // the locomotive: the packed model, turned to face east, wheels on the rails, its lettering redrawn
-  const locoAt = CL / 2 + .32, locoK = STATION.k;
+  const locoAt = LM / 2 + .32, locoK = STATION.k;
   ModelFiles.when(train).then(() => ModelFiles.parse('train-loco', window.TRAIN_MODEL)).then((gl) => {
     const m = gl.scene;
     const done = new Set();
@@ -393,32 +346,44 @@ function stationBuild() {
     train.add(m);
   }).catch((e) => console.warn('station: the locomotive did not load', e));
 
-  // ---- boarding: E at the open door; you step in, the door shuts, a whistle, and the train pulls out east and off the island ----
-  const doorX = STATION.door = doorLocal, S = { phase: 0, t0: 0 };
-  INTER.push({ x: doorX, z: STATION.board + .25, r: 1.5, label: 'Bengaluru Express', verb: 'Board', act: () => {
-    if (S.phase || traveling || playerLocked) return;
+  // ---- boarding: E at either of the carriage's doors steps you inside it (zone "carriage", carriage.js), just inside that door; sit down in a
+  // compartment there to ride to Bengaluru ----
+  const doors = STATION.doors = first.doorXs, doorX = STATION.door = doors[1], S = { phase: 0, t0: 0 };   // S.phase: 0 waiting, 1 cutting back to the platform, 2 pulling out, 3 gone (travelling on)
+  const board = (i) => {
+    if (traveling || playerLocked) return;
     if (typeof walkStop === 'function') walkStop(false);
-    S.phase = 1; S.t0 = T; S.from = [hero.x, hero.y]; TF.lockPlayer(true);
-  } });
+    travel({ to: 'carriage', zone: 'lobby', kind: 'carriage', label: 'Bengaluru Express', at: CARRIAGE.inside(i), dir: CARRIAGE.faces(i) });
+  };
+  doors.forEach((x, i) => INTER.push({ x, z: STATION.board + .25, r: 1.5, label: 'Bengaluru Express', verb: i ? 'Step aboard · rear door' : 'Step aboard · front door', act: () => board(i) }));
+  // a click anywhere on the carriage: the nearer door, at once if you are at it, else walk over first and board on arrival
+  first.click = () => {
+    const i = Math.abs(hero.x - doors[0]) < Math.abs(hero.x - doors[1]) ? 0 : 1, x = doors[i];
+    if (Math.hypot(hero.x - x, hero.y - STATION.board) < 1.8) board(i); else if (typeof walkStartAt === 'function') walkStartAt(x, STATION.board + .25, 'the Bengaluru Express', () => board(i));
+  };
+  // ---- departure: sit down in a compartment (carriage.js) and the view cuts back out to the platform, hidden and still: you are aboard. The camera
+  // stands back along the platform as the engine whistles and pulls away east in great white chuffs, faster and faster, off the island's edge,
+  // and you step off in the Calfus Bengaluru office (office-blr.js); then the train is put back at the platform for next time ----
+  const depart = () => {
+    if (S.phase || traveling) return;
+    S.phase = 1; TF.lockPlayer(true); hero.g.visible = false;
+    travel({ to: 'lobby', zone: 'carriage', kind: 'carriage', kicker: 'Doors closing', label: 'Bengaluru Express', at: [doorX, STATION.board], dir: 'up', quiet: true });   // quiet: no 'TokenFall Lobby' banner over the departure
+  };
   life.push((t) => {
     if (!S.phase) return;
-    const e = t - S.t0;
-    if (S.phase === 1) {   // step up to the door and in
-      const k = Math.min(1, e / .5); hero.x = S.from[0] + (doorX - S.from[0]) * k; hero.y = S.from[1] + (STATION.board - S.from[1]) * k; hero.dir = 'up';
-      if (k >= 1) {   // aboard: the camera steps back along the platform to watch the train go
-        S.phase = 2; S.t0 = t; hero.g.visible = false; const a = TokenFall.ambience; if (a && a.train) a.train();
-        TF.cameraTo(new THREE.Vector3(doorX - 7, 3.2, STATION.plat[3] + 1.2), new THREE.Vector3(doorX + 9, 2, STATION.z), 900, 46);
-      }
+    if (S.phase === 1) {   // back at the platform: frame the train under the cover, start it once the cover has opened
+      if (zone !== 'lobby') return;
+      hero.g.visible = false;
+      if (!S.framed) { S.framed = true; TF.cameraTo(new THREE.Vector3(doorX - 7, 3.2, STATION.plat[3] + 1.2), new THREE.Vector3(doorX + 9, 2, STATION.z), 1, 46); }
+      if (traveling) return;
+      S.phase = 2; S.t0 = t; S.framed = false; const a = TokenFall.ambience; try { if (a && a.train) a.train(); } catch (err) { console.warn('station: the train sound', err); }   // a sound never stops the frame
       return;
     }
-    if (doorPanel) doorPanel.position.x = doorLocal + .5 * (1 - Math.min(1, e / .45));   // the door slides shut
-    const run = Math.max(0, e - .9); train.position.x = .5 * 3.6 * run * run;   // and away, faster and faster
+    const e = t - S.t0, run = Math.max(0, e - .9);
+    train.position.x = .5 * 3.6 * run * run;   // away, faster and faster
     if (e > 3.3 && S.phase === 2) { S.phase = 3; travel({ to: 'blr', zone: 'lobby', label: 'Calfus Bengaluru', kind: 'train' }); }
-    // arrived: travel() switches the zone under its fade once the office is ready (its people's sprites uploaded, a few frames drawn), so this waits
-    // for the switch rather than a fixed time (with a fallback); then the train goes back to the platform for next time
-    if (S.phase === 3 && (zone !== 'lobby' || e > 9)) {
-      train.position.x = 0; if (doorPanel) doorPanel.position.x = doorLocal + .5; hero.g.visible = true; TF.cameraRestore(0); TF.lockPlayer(false); S.phase = 0;
-    }
+    // arrived: travel() switches the zone under its cover once the office is ready, so this waits for the switch (with a fallback), then the
+    // train goes back to the platform and you get your feet back
+    if (S.phase === 3 && (zone !== 'lobby' || e > 9)) { train.position.x = 0; hero.g.visible = true; TF.cameraRestore(0); TF.lockPlayer(false); S.phase = 0; }
   });
   // ---- steam: a lazy trickle from the chimney while it waits, a hiss from the cylinders now and then, great white chuffs as it pulls away ----
   const puff = stOnce('puffTex', () => canvasTex(64, 64, (g) => {
@@ -438,7 +403,7 @@ function stationBuild() {
     if (!REDUCED_MOTION) {
       if (S.phase < 2) {   // waiting at the platform: a soft plume, and every so often the cylinders hiss
         if ((idle -= dt) <= 0) { idle = .18 + rnd2() * .16; steam.emit(tx + CH.x + (rnd2() - .5) * .1, CH.y, STATION.z + (rnd2() - .5) * .1, .12 + rnd2() * .14, .55 + rnd2() * .3, (rnd2() - .5) * .15, 3.6 + rnd2(), .75 + rnd2() * .5, 0); }
-        if ((hiss -= dt) <= 0) { hiss = 5 + rnd2() * 6; for (let i = 0; i < 6; i++) for (const s of [-1, 1]) steam.emit(tx + CY.x + (rnd2() - .5) * .6, CY.y, STATION.z + s * 1.35, (rnd2() - .3) * .4, .15 + rnd2() * .25, s * (.6 + rnd2() * .8), 1.6 + rnd2() * .8, .7 + rnd2() * .5, 0); }
+        if ((hiss -= dt) <= 0) { hiss = 5 + rnd2() * 6; { const a = TokenFall.ambience, d = Math.hypot(hero.x - (tx + CY.x), hero.y - STATION.z); if (zone === 'lobby' && a && a.hiss) a.hiss(Math.max(0, 1 - d / 22)); } for (let i = 0; i < 6; i++) for (const s of [-1, 1]) steam.emit(tx + CY.x + (rnd2() - .5) * .6, CY.y, STATION.z + s * 1.35, (rnd2() - .3) * .4, .15 + rnd2() * .25, s * (.6 + rnd2() * .8), 1.6 + rnd2() * .8, .7 + rnd2() * .5, 0); }
         gap = .42; beat = 0;
       } else if (e > .85) {   // pulling away: a chuff with every beat, quicker and quicker (the sound's own rhythm, ambience.js), the drain cocks open at first
         if ((beat -= dt) <= 0) { beat = gap; gap = Math.max(.12, gap * .86); for (let i = 0; i < 4; i++) steam.emit(tx + CH.x, CH.y + .1, STATION.z, -1 - rnd2() * .8, 2.3 + rnd2() * 1.2, (rnd2() - .5) * .6, 2.4 + rnd2() * .8, 1.3 + rnd2() * .8, 0); }
@@ -447,7 +412,7 @@ function stationBuild() {
     }
     steam.step(dt);
   });
-  window.lobbyStation = { train, state: S, steam, chimney: CH };
+  window.lobbyStation = { train, state: S, steam, chimney: CH, depart };
 }
 function vStation() {
   const s0 = seed, d0 = decorSeed;
