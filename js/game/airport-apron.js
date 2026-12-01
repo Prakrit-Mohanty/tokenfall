@@ -492,6 +492,7 @@ function buildApron(cx, cz) {
     c.scale.set(sc, sc * .6, sc * .8); c.position.set(-150 + i * 19, 15 + (i * 23 % 18), -135 - (i * 41 % 60)); c.userData.x0 = c.position.x; dynRoot.add(c); clouds.push(c);
   }
   anim.push((t) => { if (typeof zone !== 'undefined' && zone !== 'airport') return; for (const c of clouds) c.position.x = X(((c.userData.x0 + t * .7 + 160) % 320) - 160); });
+  if (typeof apJets === 'function') try { apJets(X, Z, dynRoot); } catch (e) { console.warn('airport jets', e); }   // the air-show jets past the windows (airport-jets.js)
   TF.zoneEnv.airport = { near: 60, far: 215 };
   // the real models (airport-assets.js) replace the stand-ins the first time you come in
   const swap = (p, name, len) => { const m = apAsset(name, len); if (!m) return; for (const c of [...p.g.children]) p.g.remove(c); p.g.add(m); p.gear = []; p.fans = []; };
@@ -586,6 +587,7 @@ function apLoungeRow(X, Z) {
     sitting = { back: Z(back) }; since = performance.now();
     hero.x = X(x); hero.y = Z(z - .15); hero.dir = 'up'; TF.lockPlayer(true);
     TF.cameraTo(new THREE.Vector3(X(x + 1.25), 2.35, Z(z + 3.1)), new THREE.Vector3(X(x - .3), 4.2, Z(-60)), 1400, 54);
+    if (window.__apron && window.__apron.jets) window.__apron.jets.cue(2.5);   // the next air-show pass comes along soon after you sit
     log('', msg, true);
   } });
   for (const x of xs) seat(x, zc, zc + 1.05, 'Lounge chair', '🛋️ You sink into the lounge chair and watch the planes. Press E or Esc to stand up.');

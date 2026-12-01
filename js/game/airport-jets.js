@@ -1,0 +1,127 @@
+// TokenFall: fighter jets over the airport, seen from the lounge chairs at the glass. An air-show team of three (the Su-34 leading two
+// MiG-35s) sweeps past in a V trailing saffron, white and green smoke and pulls up as it leaves, and between their passes the concept jet
+// comes through alone, lower, with a slow roll in front of the windows. A show every 10 to 15 s; sitting down in a lounge chair cues the
+// next one a couple of seconds later, so you never wait long.
+// The models are Sketchfab downloads packed by tools/jets-pack.mjs into assets/models/airport-jets.glb (README credits), fetched the first
+// time you walk into the airport. Classic script: shares one global scope with the other js/game files; buildApron calls apJets.
+function apJets(X, Z, dynRoot) {
+  const J = { jets: {}, show: null, wait: 6, ready: false };
+  const root = new THREE.Group(); root.userData.dyn = true; dynRoot.add(root);
+  window.__apron = window.__apron || {}; window.__apron.jets = J;
+
+  // ---- the models: baked and settled like the airport kit (nose along +x, centred, on y = 0), scaled to the real aircraft ----
+  const LEN = { su34: 23, mig35: 17.3, concept: 16 };
+  // the engines' nozzles, as (back from the centre, up, out) in fractions of the length: where the afterburner glows and the smoke comes out
+  const NOZ = { su34: [.5, .1, [-.055, .055]], mig35: [.5, .1, [-.05, .05]], concept: [.5, .1, [0]] };
+  const look = (mt) => {   // as carriage.js look(): the texture as painted, the colour back to the scene's space, no mirror metal, no haze
+    const m = mt.clone(); m.fog = false;
+    if (m.color) m.color.convertLinearToSRGB();
+    if (m.metalness !== undefined) m.metalness = Math.min(m.metalness, .3);
+    if (m.transparent) { m.transparent = false; m.opacity = 1; m.depthWrite = true; if (/glass/i.test(m.name)) { m.color.setRGB(.16, .19, .24); m.roughness = .15; } }   // the canopy: dark glass, opaque (see-through layers trip the post pass)
+    return m;
+  };
+  const flame = new THREE.MeshBasicMaterial({ color: 0xffb060, fog: false }), flameCore = new THREE.MeshBasicMaterial({ color: 0xfff1c8, fog: false });
+  const flameGeo = new THREE.ConeGeometry(.42, 2.4, 12, 1, true).rotateZ(Math.PI / 2).translate(-1.2, 0, 0), coreGeo = new THREE.ConeGeometry(.22, 1.3, 10, 1, true).rotateZ(Math.PI / 2).translate(-.65, 0, 0);
+  // meshopt's FILTER packing leaves normals and uvs as normalised integers, which this three.js (r128) neither unpacks in getX nor keeps
+  // through applyMatrix4 (the normals come out zero: NaN light, black blocks): back to plain floats before the model is baked and merged
+  function floatAttributes(root) {
+    root.traverse((o) => {
+      if (!o.isMesh) return; const g = o.geometry;
+      for (const k of Object.keys(g.attributes)) {
+        const at = g.attributes[k], src = at.isInterleavedBufferAttribute ? at.data.array : at.array;   // the packed ones come interleaved (padded to 4 bytes)
+        if (src instanceof Float32Array && !at.isInterleavedBufferAttribute) continue;
+        const max = !at.normalized ? 1 : src instanceof Int8Array ? 127 : src instanceof Uint8Array ? 255 : src instanceof Int16Array ? 32767 : src instanceof Uint16Array ? 65535 : 1;
+        const n = at.itemSize, out = new Float32Array(at.count * n), get = ['getX', 'getY', 'getZ', 'getW'];
+        for (let i = 0; i < at.count; i++) for (let c = 0; c < n; c++) { const v = at[get[c]](i); out[i * n + c] = at.normalized ? Math.max(-1, v / max) : v; }
+        g.setAttribute(k, new THREE.BufferAttribute(out, at.itemSize));
+      }
+    });
+  }
+  function jet(name, gl) {
+    const node = gl.scene.getObjectByName(name); if (!node) return null;
+    const m = apMerge(apSettle(apBake(node), true)), s = LEN[name] / apLong(m);
+    m.scale.setScalar(s); m.traverse((o) => { if (o.isMesh) { o.material = look(o.material); o.castShadow = false; o.receiveShadow = false; } });
+    const g = new THREE.Group(); g.rotation.order = 'YZX'; g.visible = false; g.add(m); root.add(g);
+    const L = LEN[name], h = m.userData.size.y * s, [back, up, outs] = NOZ[name], noz = [], fl = [];
+    for (const o of outs) {
+      const p = new THREE.Vector3(-back * L, up * L + h * .1, o * L); noz.push(p);
+      const f = new THREE.Mesh(flameGeo, flame); f.position.copy(p); g.add(f); const c = new THREE.Mesh(coreGeo, flameCore); c.position.copy(p); g.add(c); fl.push(f, c);
+    }
+    return { g, noz, fl, L };
+  }
+  function load() {
+    if (J.loading) return; J.loading = true;
+    apWhenAssets(() => ModelFiles.parse('airport-jets').then((gl) => {
+      floatAttributes(gl.scene); gl.scene.updateMatrixWorld(true);
+      for (const n of ['su34', 'mig35', 'concept']) { const k = jet(n, gl); if (k) J.jets[n] = k; }
+      // a second MiG for the V: the same geometry and materials, its own group
+      if (J.jets.mig35) { const a = J.jets.mig35, g = a.g.clone(true); root.add(g); const fl = []; g.traverse((o) => { if (o.isMesh && (o.material === flame || o.material === flameCore)) fl.push(o); }); J.jets.mig35b = { g, noz: a.noz, fl, L: a.L }; }
+      J.ready = !!(J.jets.su34 && J.jets.mig35 && J.jets.concept);
+    }).catch((e) => console.warn('airport jets did not load', e)));
+  }
+  TF.on('enter', (prev, z) => { if (z === 'airport') load(); });
+
+  // ---- smoke: soft opaque puffs that swell and fade, one instanced mesh per colour (a see-through trail would trip the post pass) ----
+  const PUFFS = 260, puffGeo = new THREE.IcosahedronGeometry(1, 1), smoke = {};
+  for (const [k, c, e] of [['saffron', 0xff9a3c, 0x6a3a10], ['white', 0xf6f6f2, 0x8a8a88], ['green', 0x2f9e48, 0x0f3a18]]) {
+    const im = new THREE.InstancedMesh(puffGeo, new THREE.MeshLambertMaterial({ color: c, emissive: e, fog: false }), PUFFS);
+    im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); im.frustumCulled = false; im.count = 0; root.add(im);
+    smoke[k] = { im, p: Array.from({ length: PUFFS }, () => ({ x: 0, y: 0, z: 0, age: 9, life: 1 })), next: 0 };
+  }
+  const puffM = new THREE.Matrix4(), puffQ = new THREE.Quaternion(), puffS = new THREE.Vector3(), puffP = new THREE.Vector3();
+  const emit = (k, v) => { const S = smoke[k], p = S.p[S.next]; S.next = (S.next + 1) % PUFFS; p.x = v.x + (Math.random() - .5) * .4; p.y = v.y + (Math.random() - .5) * .4; p.z = v.z + (Math.random() - .5) * .4; p.age = 0; p.life = 3.2 + Math.random() * .8; };
+  function smokeStep(dt) {
+    for (const k in smoke) {
+      const S = smoke[k]; let n = 0;
+      for (const p of S.p) {
+        if (p.age >= p.life) continue; p.age += dt; if (p.age >= p.life) continue;
+        const f = p.age / p.life, r = (.7 + 2.6 * Math.sqrt(f)) * (f > .65 ? 1 - (f - .65) / .35 : 1);   // swells, then thins away at the end
+        p.y += dt * .35; puffP.set(p.x, p.y, p.z); puffS.setScalar(Math.max(.01, r)); puffM.compose(puffP, puffQ, puffS); S.im.setMatrixAt(n++, puffM);
+      }
+      S.im.count = n; S.im.instanceMatrix.needsUpdate = true; S.im.visible = n > 0;
+    }
+  }
+
+  // ---- the shows. A path gives each jet's place along the pass; the jet faces along its own motion, rolls by the path's roll ----
+  // the lounge looks north (-z) over the apron: passes run east-west across the view, 75 to 110 m out, low enough to clear the concourse roof
+  const SHOWS = {
+    // the team in a V: the Su-34 leading, a MiG-35 each side and back, saffron-white-green smoke, a pull-up and climb as they leave
+    team: (dir) => ({ dur: 12, jets: [['su34', 'white', 0, 0, 0], ['mig35', 'saffron', -16, -1.2, -11], ['mig35b', 'green', -16, -1.2, 11]].map(([n, smk, back, dy, dz]) => ({ n, smk, path: (t) => {
+      const x = dir * (-280 + 48 * t + back), xr = x * dir;   // xr: along the direction of travel, 0 in front of the windows
+      return [x, 17 + dy + Math.max(0, xr - 40) ** 2 * .0016, -96 + dz, 0];
+    } })) }),
+    // the concept jet alone: lower and closer, a slow roll right in front of the glass, white smoke
+    solo: (dir) => ({ dur: 11, jets: [{ n: 'concept', smk: 'white', path: (t) => {
+      const x = dir * (-260 + 50 * t), xr = x * dir, k = Math.min(1, Math.max(0, (xr + 45) / 90));
+      return [x, 12.5 + Math.max(0, xr - 70) ** 2 * .0012, -82, dir * Math.PI * 2 * k * k * (3 - 2 * k)];
+    } }] }),
+  };
+  let order = 0;
+  const startShow = () => { const kind = order++ % 3 === 2 ? 'solo' : 'team', dir = Math.random() < .5 ? 1 : -1; J.show = { ...SHOWS[kind](dir), t: 0, kind, dir }; };
+  J.cue = (s = 2) => { if (!J.show) J.wait = Math.min(J.wait, s); };   // the lounge chairs ask for the next show soon
+  J.start = (kind = 'team', dir = 1) => { J.show = { ...SHOWS[kind](dir), t: 0, kind, dir }; };   // for tools/polish-shots.mjs
+
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), w = new THREE.Vector3();
+  let last = null;
+  anim.push((T) => {
+    const dt = last == null ? 0 : Math.min(.1, Math.max(0, T - last)); last = T;
+    if (typeof zone !== 'undefined' && zone !== 'airport') return;
+    smokeStep(dt);
+    if (!J.ready) return;
+    if (!J.show) { if ((J.wait -= dt) <= 0) startShow(); else return; }
+    const S = J.show; S.t += dt;
+    for (const s of S.jets) {
+      const j = J.jets[s.n]; if (!j) continue;
+      if (S.t > S.dur) { j.g.visible = false; continue; }
+      const p = s.path(S.t), q = s.path(S.t + .05);
+      a.set(X(p[0]), p[1], Z(p[2])); b.set(X(q[0]), q[1], Z(q[2])); w.subVectors(b, a);
+      j.g.visible = true; j.g.position.copy(a);
+      j.g.rotation.y = Math.atan2(-w.z, w.x); j.g.rotation.z = Math.atan2(w.y, Math.hypot(w.x, w.z)); j.g.rotation.x = p[3];
+      const fk = .8 + Math.random() * .4; for (const f of j.fl) f.scale.set(fk, 1, 1);   // the afterburner flickers
+      j.g.updateMatrixWorld(true);
+      w.set(0, 0, 0); for (const n of j.noz) w.add(n); w.divideScalar(j.noz.length).applyMatrix4(j.g.matrixWorld); emit(s.smk, w);   // one trail per jet, from between its engines
+    }
+    if (S.t > S.dur) { J.show = null; J.wait = 10 + Math.random() * 5; }
+  });
+  return J;
+}
