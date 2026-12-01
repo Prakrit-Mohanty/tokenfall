@@ -503,7 +503,6 @@ function stationBuild() {
 function vStation() {
   const s0 = seed, d0 = decorSeed;
   stationBuild();
-  if (typeof farCountry === 'function') try { farCountry(); } catch (e) { console.warn('station: the far country', e); }   // the countryside beyond the line (far-country.js): its own random numbers
   seed = s0; decorSeed = d0;
   for (let i = 0; i < 15; i++) rnd();             // HQ used fifteen of the layout's random draws and thirty-six of the decor's: use up the same,
   for (let i = 0; i < 36; i++) decorRandom();     // so everything after it in the lobby is built exactly as it was

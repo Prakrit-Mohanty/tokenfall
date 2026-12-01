@@ -19,15 +19,6 @@ const VIEWS = [
   { name: 'platform-wide', zone: 'lobby', at: [-2, -46.6], cam: [-14, 7, -36, 6, 3, -110] },   // a high look over the station to the country beyond
   { name: 'platform-east', zone: 'lobby', at: [12, -46.6], cam: [2, 3.2, -44.6, 30, 3, -70] }, // along the platform, the line running off east
   { name: 'bridge', zone: 'lobby', at: [0, -36] },
-  { name: 'country', zone: 'lobby', at: [-2, -46.6], cam: [-4, 9, -42, 0, 4, -150], focus: 90 },                 // the far country, in focus
-  { name: 'country-night', zone: 'lobby', at: [-2, -46.6], cam: [-4, 9, -42, 0, 4, -150], focus: 90, hour: 21 },                                              // from the arched bridge
-  // the goods train on the branch line, put mid-crossing
-  { name: 'far-train', zone: 'lobby', at: [-2, -46.6], cam: [-4, 6.5, -44, 4, 1, -74], focus: 30, wait: 3500, setup: "const f = () => { const T = window.farTrainState; if (!T || !T.len) return setTimeout(f, 100); T.wait = 0; setTimeout(() => { T.x = 20; }, 50); }; f();" },
-  { name: 'sky-plane', zone: 'lobby', at: [0, 13], cam: [0, 4, 24, 0, 22, -20], wait: 3000, setup: "const f = () => { const P = window.skyPlaneState; if (!P) return setTimeout(f, 100); P.t = 0; setTimeout(() => { P.from.set(-190, 26, -10); P.to.set(190, 29, -10); P.g.rotation.y = 0; P.k = .34; }, 60); }; f();" },
-  { name: 'sky-plane-shadow', zone: 'lobby', at: [0, 13], wait: 3000, setup: "const f = () => { const P = window.skyPlaneState; if (!P) return setTimeout(f, 100); P.t = 0; setTimeout(() => { const d = SUN_DIR.clone().normalize(), c = new THREE.Vector3(d.x * 27 / d.y, 27, 8 + d.z * 27 / d.y); P.from.copy(c).x -= 200; P.to.copy(c).x += 200; P.g.rotation.y = 0; P.k = .34; }, 60); }; f();" },
-  // the flypast (TokenFall.flypast, ?plane): the plane sent across in front of the hero, the camera tilted up to watch it
-  { name: 'flypast', zone: 'lobby', wait: 6200, setup: "const f = () => TokenFall.flypast ? TokenFall.flypast() : setTimeout(f, 100); f();" },
-  { name: 'flypast-platform', zone: 'lobby', at: [-2, -46.6], wait: 6200, setup: "const f = () => TokenFall.flypast ? TokenFall.flypast() : setTimeout(f, 100); f();" },
   { name: 'lobby-sky', zone: 'lobby', at: [0, 13], cam: [0, 4, 24, 0, 16, -30] },               // the plaza, looking up into the sky
   { name: 'loco', zone: 'lobby', at: [12, -46.6], cam: [17.5, 1.7, -45.4, 14.6, .9, -50.4], focus: 6 },   // the locomotive's wheels close up
   // pulling away: the departure (station.js) started by hand, the camera riding alongside the driving wheels, then a wide one of the steam

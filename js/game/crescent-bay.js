@@ -482,7 +482,6 @@ function crescentBay(cx, cz) {
     const named = [['r15', 'Yamaha R15M', 'A Yamaha R15M in metallic grey, with blue wheels and gold forks.'], ['vstrom', 'Suzuki V-Strom', 'A yellow Suzuki V-Strom SX, ready for a long ride.'],
       ['avenger', 'Bajaj Avenger', 'A Bajaj Avenger 180 cruiser, all chrome and low seat.'], ['thruxton', 'Royal Enfield Thruxton', 'A red and black café racer with wire wheels and clip-on bars.'],
       ['gsxr', 'Suzuki GSX-R 750', 'A 2010 Suzuki GSX-R 750. Somebody here likes their mornings fast.']];
-    const colours = [0x1c1c20, 0xc8352b, 0x8a8a90, 0xe8e6e0, 0x2b4a8a, 0x1c1c20, 0x3a3a3f];
     let k = 0;
     for (let z = 1.1; z > -12.5; z -= .95, k++) {
       const x = CB.WEST + 1.2;
@@ -490,7 +489,7 @@ function crescentBay(cx, cz) {
         const [kind, name, line] = named[(k / 3) | 0];
         if (kind === 'avenger' || kind === 'gsxr') bikeModel(kind, X(x), Z(z), -Math.PI / 2, { lean: .08 }); else bike(X(x), Z(z), -Math.PI / 2, kind);
         INTER.push({ x: X(x + 1.5), z: Z(z), r: .9, label: name, verb: 'Look', act: () => talk(name, [line]) });
-      } else { const s = scooter(colours[k % colours.length]); s.position.set(X(x - .1), 0, Z(z)); s.rotation.y = -Math.PI / 2; }
+      }
     }
     block(CB.WEST + .25, -12.9, CB.WEST + 1.85, 1.5);
     const hose = cbOnce('hoseBox', () => cbSign(.62, .78, (g, w, h) => { g.fillStyle = '#e8582e'; g.fillRect(0, 0, w, h); g.fillStyle = '#fff'; g.font = '800 34px Arial'; g.textAlign = 'center'; g.fillText('HOSE BOX', w / 2, 46); g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(30, 70, w / 2 - 40, h - 100); g.fillRect(w / 2 + 10, 70, w / 2 - 40, h - 100); }));
@@ -531,10 +530,6 @@ function crescentBay(cx, cz) {
       const b = new THREE.Mesh(new PlainBox(1.6, .85, .85), [P.dg, P.dg, P.dg, P.dg, owc, P.dg]); b.position.set(X(CB.EAST - .7), .43, Z(-4.8)); b.rotation.y = Math.PI / 2; add(b); block(CB.EAST - 1.15, -5.65, CB.EAST - .25, -3.95);
       face(.42, .24, cbOnce('owcSign', () => cbSign(.42, .24, cbText(['OWC'], '#2e2f33', '#fff', '800 {s}px Arial', .75), 128)), CB.EAST - .26, 1.3, -4.6, -Math.PI / 2);
       look(CB.EAST - 1.6, -4.8, 1.2, 'OWC', ['The organic waste converter. The canteen\'s wet waste goes in; compost for the planters comes out.']); }
-    // scooters along the east wall
-    const sc = [0xd8d6d0, 0x8a8a90, 0x1c1c20, 0xd8d6d0, 0x1c1c20, 0xc8352b, 0x2b4a8a];
-    [[-.2, 2], [-1.1, 0], [-6.4, 4], [-7.3, 1], [-8.2, 5], [-13.5, 2], [-14.4, 6]].forEach(([z, c]) => { const s = scooter(sc[c]); s.position.set(X(CB.EAST - 1.05), 0, Z(z)); s.rotation.y = Math.PI / 2; });
-    block(CB.EAST - 2, -1.6, CB.EAST - .25, .25); block(CB.EAST - 2, -8.7, CB.EAST - .25, -5.95); block(CB.EAST - 2, -14.9, CB.EAST - .25, -13);
     // the lobby block's east face: a louvred service door, the lift's back door between white fire-hose cabinets and the red risers, the glass bay, the slats, the bins' recess
     const [c0, c1, cz0, cz1] = CB.CORE, lz = (cz0 + cz1) / 2;
     const louv = cbOnce('louvDoor', () => cbStd({ map: canvasTex(32, 64, (g) => { g.fillStyle = '#4d5156'; g.fillRect(0, 0, 32, 64); g.fillStyle = '#6b7075'; for (let y = 2; y < 64; y += 5) g.fillRect(2, y, 28, 2); }, { keep: true }), roughness: .55 }));
@@ -563,11 +558,6 @@ function crescentBay(cx, cz) {
     slab(ex, -D + .2, ex + .02, CB.LOB[2], CB.SOFFIT, P.acp); block(CB.LOB[0], -D + .2, ex, CB.LOB[3]);
     block(c0, cz1, ex, cz0);
   }
-
-  // ---- the back: a few more bikes by the back wall (the neem in its raised bed was taken out: it crowded the columns) ----
-  {
-    for (let x = 12; x < 22; x += 1) { const s = scooter([0x1c1c20, 0x8a8a90, 0xd8d6d0][x % 3]); s.position.set(X(x), 0, Z(CB.BACK + 1.2)); s.rotation.y = Math.PI; }
-    block(11.5, CB.BACK + .25, 22.5, CB.BACK + 2.2); }
 
   // ---- where you can walk, and the faders: what stands between the camera and you when you are under the building or in the lobby ----
   WALK.push([X(CB.WEST), Z(CB.BACK), X(CB.EAST), Z(CB.STRIP)]);

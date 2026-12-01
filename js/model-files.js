@@ -7,7 +7,7 @@
 //   ModelFiles.settled(maxMs)         -> Promise that resolves once no model is being fetched or parsed (or after maxMs): travel waits on it so the models are in before the screen is shown
 (function () {
   const EMBEDDED = location.protocol === 'file:';
-  if (EMBEDDED) for (const f of ['js/models/cars.js?v=13', 'js/models/supercars.js?v=4', 'js/models/bikes.js?v=1', 'js/models/robodog.js?v=1', 'js/models/train.js?v=2', 'js/models/carriage.js?v=2', 'js/models/kenney.js?v=1']) document.write(`<script src="${f}"><\/script>`);
+  if (EMBEDDED) for (const f of ['js/models/cars.js?v=13', 'js/models/supercars.js?v=4', 'js/models/bikes.js?v=1', 'js/models/robodog.js?v=1', 'js/models/train.js?v=2', 'js/models/carriage.js?v=2']) document.write(`<script src="${f}"><\/script>`);
 
   let loader = null;
   const gltf = () => {
