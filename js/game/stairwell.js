@@ -15,7 +15,7 @@ const STAIRS = (() => {
     G: { zone: 'pune', at: () => [AREAS.pune.cx + CB.X0 + CB.LOB[0] + 1.32, AREAS.pune.cz + CB.Z0 + CB.LOB[3] + 1.0], name: 'Ground Floor' },
     2: { zone: 'lab', at: () => [AREAS.lab.cx + 1.44 * 1.4 - .9, AREAS.lab.cz + 7.05 * 1.4], name: 'Calfus HQ · 2nd Floor' },
     3: { zone: 'cb3', at: () => [AREAS.cb3.cx + 1.4 * 1.4 - .9, AREAS.cb3.cz + 7.4 * 1.4], name: 'Calfus HQ · 3rd Floor' },
-    4: { zone: 'lab4', at: () => [AREAS.lab4.cx + 1.44 * 1.4 - .9, AREAS.lab4.cz + 7.3 * 1.4], name: 'Calfus HQ · 4th Floor' },
+    4: { zone: 'lab4', at: () => [AREAS.lab4.cx + 1.6 * 1.4 - .6, AREAS.lab4.cz + 7.3 * 1.4], name: 'Calfus HQ · 4th Floor' },
   };
   // the 1st floor's door: the cafeteria behind it only opens at mealtimes (and is not built yet), so the door says when the next meal is
   const MEALS = [[8, 10, 'Breakfast', '8:00 to 10:00 am'], [12.5, 14.5, 'Lunch', '12:30 to 2:30 pm'], [16.5, 17.5, 'Evening chai', '4:30 to 5:30 pm'], [19.5, 21.5, 'Dinner', '7:30 to 9:30 pm']];
@@ -75,7 +75,7 @@ const STAIRS = (() => {
     const X = (v) => cx + v, Z = (v) => cz + v, ZN = 'stairs';
     const granite = std(graniteTex(), 1.2, { roughness: .32, metalness: .05 }), plaster = std(plasterTex(), 2.5), ceilingM = new THREE.MeshStandardMaterial({ color: 0xf1ece2, roughness: .95 });
     const steel = new THREE.MeshStandardMaterial({ color: 0xb7bec4, metalness: .35, roughness: .4 }), stripM = new THREE.MeshStandardMaterial({ color: 0xb9bcbc, roughness: .8 });
-    const doorM = new THREE.MeshStandardMaterial({ color: 0x7a7d80, metalness: .25, roughness: .45 }), red = new THREE.MeshStandardMaterial({ color: 0xc81e1e, roughness: .4 });
+    const red = new THREE.MeshStandardMaterial({ color: 0xc81e1e, roughness: .4 });
     const frameM = new THREE.MeshStandardMaterial({ color: 0x3a3e43, metalness: .4, roughness: .45 }), blackM = new THREE.MeshStandardMaterial({ color: 0x1c1c1e, roughness: .6 });
     const white = new THREE.MeshStandardMaterial({ color: 0xf4f4f2, roughness: .5 }), tube = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff6e6, emissiveIntensity: .9 });
     const view = new THREE.MeshBasicMaterial({ map: viewTex() }), fireSign = std(redSign(['FIRE', 'ALARM']), 0), extSign = std(redSign(['FIRE', 'EXTINGUISHER']), 0), hoseSign = std(redSign(['HOSE BOX']), 0);
@@ -92,6 +92,51 @@ const STAIRS = (() => {
       const n = Math.max(2, Math.round(Math.abs(xb - xa) / 1.5) + 1);
       for (let i = 0; i < n; i++) { const t = i / (n - 1); box(.05, .97, .05, steel, X(xa + (xb - xa) * t), ya + (yb2 - ya) * t, Z(z), { p: scene }); }
     };
+    // ---- the fire doors (one per floor), and how they swing: open as you go out, already open when you come in and closing behind you ----
+    const DW = 1.05, DH = 2.15, doorW = new THREE.MeshStandardMaterial({ color: 0xf3f2ee, roughness: .55 }), archW = new THREE.MeshStandardMaterial({ color: 0xfbfaf6, roughness: .6 });
+    const silver = new THREE.MeshStandardMaterial({ color: 0xc9ccd0, metalness: .3, roughness: .32 }), glassD = new THREE.MeshStandardMaterial({ color: 0x3b3440, metalness: .1, roughness: .12, emissive: 0x2a2026, emissiveIntensity: .25 });
+    const pushSign = std(canvasTex(512, 80, (g) => {
+      g.fillStyle = '#0f7a52'; g.fillRect(0, 0, 512, 80); g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 3; g.beginPath(); g.moveTo(84, 8); g.lineTo(84, 72); g.stroke();
+      g.strokeStyle = '#fff'; g.lineWidth = 9; g.lineCap = 'round'; g.lineJoin = 'round'; g.beginPath(); g.moveTo(24, 42); g.lineTo(40, 58); g.lineTo(64, 20); g.stroke();
+      g.fillStyle = '#fff'; g.font = '600 40px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('Push bar to open', 298, 42);
+    }, { smooth: true }), 0);
+    // what you see through the open door: the floor's bright corridor (a warm wall, a pale floor going away, the ceiling light)
+    const beyond = new THREE.MeshBasicMaterial({ map: canvasTex(128, 256, (g) => {
+      const w = g.createLinearGradient(0, 0, 0, 256); w.addColorStop(0, '#fbf4e6'); w.addColorStop(.62, '#efe2c8'); w.addColorStop(1, '#d9c7a6'); g.fillStyle = w; g.fillRect(0, 0, 128, 256);
+      g.fillStyle = '#c9b48f'; g.beginPath(); g.moveTo(0, 256); g.lineTo(34, 170); g.lineTo(94, 170); g.lineTo(128, 256); g.fill();
+      g.fillStyle = '#e8dcc4'; g.fillRect(34, 60, 60, 110); g.fillStyle = '#fffdf6'; g.fillRect(48, 22, 32, 8);
+      const l = g.createRadialGradient(64, 40, 4, 64, 60, 120); l.addColorStop(0, 'rgba(255,248,226,.75)'); l.addColorStop(1, 'rgba(255,248,226,0)'); g.fillStyle = l; g.fillRect(0, 0, 128, 256);
+    }, { smooth: true, keep: true }) });
+    const doors = [];
+    function fireDoor(k, yb) {
+      // the architrave (two jambs, a head) and the opening behind the door
+      for (const sx of [-1, 1]) box(.09, DH + .09, .06, archW, X(DX + sx * (DW / 2 + .045)), yb, Z(WB + .03), { p: scene, cast: false });
+      box(DW + .18, .09, .06, archW, X(DX), yb + DH, Z(WB + .03), { p: scene, cast: false });
+      const hole = new THREE.Mesh(new THREE.PlaneGeometry(DW, DH), beyond); hole.position.set(X(DX), yb + DH / 2, Z(WB + .006)); scene.add(hole);
+      // the leaf, hung from its left edge
+      const g = new THREE.Group(); g.position.set(X(DX - DW / 2), yb, Z(WB + .035)); g.userData.dyn = true; scene.add(g);
+      const o = { p: g, cast: false }, cx0 = DW / 2;
+      box(DW - .02, DH - .02, .05, doorW, cx0, .01, 0, { p: g });
+      box(.3, .42, .012, archW, cx0, 1.3, .03, o); box(.21, .33, .014, glassD, cx0, 1.345, .034, o);   // the vision panel in its white bead
+      for (const x of [.13, DW - .13]) box(.08, .15, .08, silver, x, .92, .07, o);   // the push bar: its two end boxes, the bar between them
+      const rod = new THREE.Mesh(new THREE.CylinderGeometry(.018, .018, DW - .3, 12), silver); rod.rotation.z = Math.PI / 2; rod.position.set(cx0, .95, .13); g.add(rod);
+      for (const x of [.17, DW - .17]) box(.03, .03, .07, silver, x, .935, .1, o);
+      const sign = new THREE.Mesh(new THREE.PlaneGeometry(.58, .09), pushSign); sign.position.set(cx0 + .03, .8, .027); g.add(sign);
+      for (const y of [.25, 1.1, 1.9]) box(.025, .12, .03, silver, .005, y, .03, o);   // hinges
+      box(.32, .05, .06, silver, .3, DH - .12, .05, o);   // the closer at the top
+      doors[k] = { g, a: 0, to: 0, hole };
+    }
+    const DOOR_OPEN = -1.45;
+    life.push((t, dt) => {
+      if (zone !== ZN) return;
+      for (const d of doors) if (d && d.a !== d.to) {
+        const sp = d.to ? 4.2 : 2.2; d.a += Math.sign(d.to - d.a) * Math.min(Math.abs(d.to - d.a), sp * dt);
+        const k = Math.abs(d.a / DOOR_OPEN), e = k * k * (3 - 2 * k); d.g.rotation.y = DOOR_OPEN * e;
+      }
+    });
+    S.openDoor = (k) => { const d = doors[k]; if (d) d.to = DOOR_OPEN; };
+    S.closeBehind = (k) => { const d = doors[k]; if (!d) return; d.a = d.to = DOOR_OPEN; d.g.rotation.y = DOOR_OPEN; setTimeout(() => { d.to = 0; }, 900); };
+    S.shutAll = () => { for (const d of doors) if (d) { d.a = d.to = 0; d.g.rotation.y = 0; } };
     // the shaft: beige plaster back wall and ends, a dark floor far below; no front wall, so you see in
     box(R1 - L0 + .6, TOP + 1, .2, plaster, X((L0 + R1) / 2), -.5, Z(WB - .1), { p: scene, s: 2.5 });
     for (const x of [L0 - .2, R1 + .2]) box(.2, TOP + 1, 3.4, plaster, X(x), -.5, Z(-.1), { p: scene, s: 2.5 });
@@ -107,11 +152,9 @@ const STAIRS = (() => {
       box(L1 - L0, .1, .02, granite, X((L0 + L1) / 2), yb, Z(WB + .01), { p: scene, cast: false });
       box(.02, .1, 2.9, granite, X(L0 + .01), yb, Z(0), { p: scene, cast: false });
       balustrade(L0, yb, L1, yb, 1.38);
-      // the grey steel fire door: its little vision panel, lever handle, the closer arm across the top
-      box(1.05, 2.15, .06, doorM, X(DX), yb, Z(WB + .03), { p: scene }); box(1.15, .05, .07, frameM, X(DX), yb + 2.15, Z(WB + .03), { p: scene, cast: false });
-      box(.14, .22, .07, MAT.paneGlass, X(DX + .05), yb + 1.42, Z(WB + .04), { p: scene, cast: false });
-      box(.14, .03, .09, steel, X(DX - .34), yb + 1.02, Z(WB + .08), { p: scene, cast: false });
-      box(.3, .06, .07, steel, X(DX + .2), yb + 2.05, Z(WB + .08), { p: scene, cast: false });
+      // the fire door: a white door in a white architrave, its framed vision panel, a silver push bar on two end boxes and the green
+      // "Push bar to open" sign under it, as in the photo. It hangs on its left edge (a group at the hinge) so it swings open when you go through
+      fireDoor(k, yb);
       // left of the door: the red manual call point with its sign, its red cable running up to the ceiling, the green LEVEL sign under it
       box(.13, .17, .05, red, X(DX - .85), yb + 1.42, Z(WB + .03), { p: scene }); box(.07, .05, .02, white, X(DX - .85), yb + 1.5, Z(WB + .06), { p: scene, cast: false });
       box(.14, .14, .01, fireSign, X(DX - .63), yb + 1.44, Z(WB + .01), { s: 0, p: scene, cast: false });
@@ -166,10 +209,14 @@ const STAIRS = (() => {
       }
     }
     TF.heroFloor[ZN] = heightAt; TF.zoneTick[ZN] = tick;
-    INTER.push({ x: X(DX), z: Z(-.9), r: 1.1, get y() { return s * H + 2.3; }, label: 'Fire Door', get verb() { return EXITS[ORDER[s]] ? 'Go out' : 'Try the door'; }, act: () => { if (traveling) return; const e = EXITS[ORDER[s]]; if (!e) { talk('1st Floor · Cafeteria', cafeNote()); return; } travel({ to: e.zone, zone: 'stairs', label: e.name, kind: 'door', at: e.at() }); } });
+    INTER.push({ x: X(DX), z: Z(-.9), r: 1.1, get y() { return s * H + 2.3; }, label: 'Fire Door', get verb() { return EXITS[ORDER[s]] ? 'Go out' : 'Try the door'; }, pickAt: () => [X(DX), s * H + 1.1, Z(WB)], act: () => {
+      if (traveling || S.going) return; const e = EXITS[ORDER[s]]; if (!e) { talk('1st Floor · Cafeteria', cafeNote()); return; }
+      S.going = true; S.openDoor(s); hero.dir = 'up';
+      setTimeout(() => { S.going = false; travel({ to: e.zone, zone: 'stairs', label: e.name, kind: 'door', at: e.at() }); setTimeout(() => S.shutAll && S.shutAll(), 2500); }, 420);
+    } });
     NPC_BOUNDS.stairs = [X(0), Z(3), X(0), Z(3)];
   }
   // from a floor's fire-exit door onto that floor's landing in the stairwell
-  function enter(f, fromZone) { if (traveling) return; s = ORDER.indexOf(f); prevReg = 'L'; rear = true; travel({ to: 'stairs', zone: fromZone, kind: 'door', label: EXITS[f].name + ' · Stairs', at: [cx + DX, cz - .6], dir: 'down' }); }
+  function enter(f, fromZone) { if (traveling) return; s = ORDER.indexOf(f); prevReg = 'L'; rear = true; if (S.closeBehind) S.closeBehind(s); travel({ to: 'stairs', zone: fromZone, kind: 'door', label: EXITS[f].name + ' · Stairs', at: [cx + DX, cz - .6], dir: 'down' }); }
   return Object.assign(S, { build, enter });
 })();

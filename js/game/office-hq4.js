@@ -211,12 +211,12 @@ function buildOffice4(a) {
   signBoard('TOILETS', X(1.4) - .12, 2.55, Z(2.95), 1.1, .3, Math.PI / 2, { size: 18, bg: PAL.plum, w: 150, h: 40 });
   INTER.push({ x: X(1.4) - .5, z: Z(2.95), r: 1.2, label: 'Toilets', verb: 'Read', act: () => talk('Toilets', ['Women\'s first, men\'s just past it, down the little passage.', 'A note by the basin: "Turn the tap off. The planet is not a test environment."']) });
   INTER.push({ x: WX - .6, z: Z(7.3), r: 1.1, label: 'Emergency Exit', verb: 'Take the stairs', act: () => STAIRS.enter('4', ZN) });
-  // the waiting area: the check sofa under the wave painting, a teal chair by the fire door, the Sprint banner by the lift, a plant
-  sofa(X(.2), Z(6.6) + .6, 0, .85, plaid);   // against Rajgad's back wall, facing the lift
-  { const w = hang(wave, 1.5, 1.1, X(.2), 1.75, Z(6.6) + .12, 0), sc = box(.9, .16, .14, crystal, X(.2), 2.5, Z(6.6) + .18, { cast: false }); w.userData.dyn = sc.userData.dyn = true; makeFader([w, sc], () => hero.zone === ZN && hero.x > X(-1.9) - .6 && hero.x < X(1.4) + .6 && hero.y < Z(6.6) && hero.y > Z(3.8) - 8); }   // fades with the room
-  shellChair(X(1.15), Z(7.9), -Math.PI / 2);   // by the fire door
-  { const t = add(new THREE.Mesh(new THREE.CylinderGeometry(.22, .22, .03, 16), MAT.white)); t.position.set(X(1.15), .55, Z(7.9) + .6); box(.04, .55, .04, MAT.walnut, X(1.15), 0, Z(7.9) + .6); colCirc(X(1.15), Z(7.9) + .6, .22); }   // its little round side table
-  bigPlant(X(1.4), Z(6.6) + .5);   // the tall plant beside the sofa
+  // the waiting area: the check sofa under the wave painting, a teal chair by the fire door, the Sprint banner by the lift, a plant by the corridor
+  const SOFA_X = X(-.25);   // the middle of Rajgad's back wall (X(-1.9) to X(1.4)): clear of the fire door, where you step in from the stairs
+  sofa(SOFA_X, Z(6.6) + .6, 0, .85, plaid);   // against Rajgad's back wall, facing the lift
+  { const w = hang(wave, 1.5, 1.1, SOFA_X, 1.75, Z(6.6) + .12, 0), sc = box(.9, .16, .14, crystal, SOFA_X, 2.5, Z(6.6) + .18, { cast: false }); w.userData.dyn = sc.userData.dyn = true; makeFader([w, sc], () => hero.zone === ZN && hero.x > X(-1.9) - .6 && hero.x < X(1.4) + .6 && hero.y < Z(6.6) && hero.y > Z(3.8) - 8); }   // fades with the room
+  shellChair(X(1.15), Z(8.6), -Math.PI / 2);   // by the fire door
+  { const t = add(new THREE.Mesh(new THREE.CylinderGeometry(.22, .22, .03, 16), MAT.white)); t.position.set(X(1.15), .55, Z(8.6) + .6); box(.04, .55, .04, MAT.walnut, X(1.15), 0, Z(8.6) + .6); colCirc(X(1.15), Z(8.6) + .6, .22); }   // its little round side table
   bigPlant(X(.3), Z(9.2));
   {
     const banner = new THREE.MeshStandardMaterial({ map: canvasTex(128, 320, (q) => {

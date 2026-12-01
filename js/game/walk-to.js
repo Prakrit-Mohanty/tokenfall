@@ -205,7 +205,7 @@ locPanel.addEventListener('click', () => { if (zone === 'lobby' && !dialog && !t
     const test = (x, y, z, o) => { const [sx, sy, on] = toScreen(x, y, z); if (!on) return; const d = Math.hypot(sx - e.clientX, sy - e.clientY); if (d < bd) { bd = d; best = o; } };
     for (const it of INTER) {
       if (Math.hypot(it.x - hero.x, it.z - hero.y) > PICK_FAR) continue;
-      test(it.x, .7, it.z, { it }); test(it.x, 1.6, it.z, { it });   // the body of the thing and a little above it, where the E prompt floats
+      if (it.y == null) { test(it.x, .7, it.z, { it }); test(it.x, 1.6, it.z, { it }); } else test(it.x, it.y, it.z, { it });   // the body of the thing and a little above it, where the E prompt floats (a thing up a storey, the stairwell's doors, says its own height)
       if (it.pickAt) { const p = it.pickAt(); if (p) test(p[0], p[1], p[2], { it }); }
     }
     for (const c of npcs) if (c.zone === zone && Math.hypot(c.x - hero.x, c.y - hero.y) < PICK_FAR) { test(c.x, .9, c.y, { c }); test(c.x, charHead(c).y, c.y, { c }); }
