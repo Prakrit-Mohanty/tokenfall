@@ -273,10 +273,7 @@ function buildAirport(a) {
     box(2 * hx, .5, .3, MAT.plaster, cx, 0, Z(-hz)); box(2 * hx, 3.8, .06, pOnce('apGlass', () => new THREE.MeshStandardMaterial({ color: 0xcfeaff, transparent: true, opacity: .14, roughness: .05, metalness: .2, depthWrite: false })), cx, .5, Z(-hz), { cast: false }); box(2 * hx, .08, .14, MAT.charcoal, cx, 2.4, Z(-hz), { cast: false });   // clear floor-to-ceiling glass with one transom: the tarmac and the planes show through box(2 * hx, .4, .4, MAT.white, cx, 4.3, Z(-hz));
     const bronze = pOnce('apBronze', () => new THREE.MeshStandardMaterial({ color: 0x3e342c, roughness: .4, metalness: .4 }));
     for (let x = -hx; x <= hx; x += 4) box(.2, 4.7, .3, bronze, X(x), 0, Z(-hz));
-    // a band of warm timber slats along the top of the glass, and a timber soffit over it (the warm-modern gate lounge look)
-    const slat = pOnce('apSlat', () => new THREE.MeshStandardMaterial({ color: 0xc8925a, roughness: .6 }));
-    for (let x = -hx + .1; x < hx; x += .22) box(.07, .7, .1, slat, X(x), 3.75, Z(-hz) + .25, { cast: false });
-    box(2 * hx, .12, 1.2, slat, cx, 4.45, Z(-hz) + .6, { cast: false });
+    // (no slat band or soffit over the glass: they blocked the sky from the lounge chairs, where you sit to watch the planes)
     // two round board-marked concrete columns with steel feet beside the lounge
     const conc = pOnce('apConc', () => { const cv = document.createElement('canvas'); cv.width = 128; cv.height = 256; const g = cv.getContext('2d'); g.fillStyle = '#c9c4bb'; g.fillRect(0, 0, 128, 256);
       for (let i = 0; i < 2500; i++) { g.fillStyle = `rgba(${Math.random() < .5 ? '255,255,255' : '90,86,80'},${Math.random() * .12})`; g.fillRect(Math.random() * 128, Math.random() * 256, 2, 2); } for (let y = 0; y < 256; y += 32) { g.fillStyle = 'rgba(120,115,108,.25)'; g.fillRect(0, y, 128, 1); }

@@ -61,24 +61,49 @@ function apJets(X, Z, dynRoot) {
   }
   TF.on('enter', (prev, z) => { if (z === 'airport') load(); });
 
-  // ---- smoke: soft opaque puffs that swell and fade, one instanced mesh per colour (a see-through trail would trip the post pass) ----
-  const PUFFS = 260, puffGeo = new THREE.IcosahedronGeometry(1, 1), smoke = {};
+  // ---- smoke: a real trail. Each puff leaves the nozzle with some of the jet's speed and is slowed by drag until it drifts with the
+  // breeze (east, like the clouds); the jet's wake pushes it down for a moment, then it rises a little as it cools; eddies (a smooth
+  // noise field, stronger as the trail ages) curl it; it spreads like diffusion (radius ~ sqrt(age)) and thins away at the end of its life.
+  // Puffs are laid down every half metre along the nozzle's path, including between frames, so the trail is one unbroken, sharp-edged
+  // ribbon at the jet that billows out behind it. Opaque puffs, one instanced mesh per colour (a see-through trail would trip the post pass).
+  const PUFFS = 720, SPACING = .5, WIND = new THREE.Vector3(2.4, 0, .4), DRAG = 1.3, puffGeo = new THREE.IcosahedronGeometry(1, 1), smoke = {};
   for (const [k, c, e] of [['saffron', 0xff9a3c, 0x6a3a10], ['white', 0xffffff, 0xe6e6e2], ['green', 0x2f9e48, 0x0f3a18]]) {
     const im = new THREE.InstancedMesh(puffGeo, new THREE.MeshLambertMaterial({ color: c, emissive: e, fog: false }), PUFFS);
-    im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); im.frustumCulled = false; im.count = 0; root.add(im);
-    smoke[k] = { im, p: Array.from({ length: PUFFS }, () => ({ x: 0, y: 0, z: 0, age: 9, life: 1 })), next: 0 };
+    im.setColorAt(0, new THREE.Color(1, 1, 1));   // makes the per-puff tint buffer, sized by the count, so before the count drops to 0
+    im.instanceColor.setUsage(THREE.DynamicDrawUsage); im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); im.frustumCulled = false; im.count = 0; root.add(im);
+    smoke[k] = { im, p: Array.from({ length: PUFFS }, () => ({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, age: 9, life: 1, r0: .4, sd: 0, tint: 1 })), next: 0 };
   }
-  const puffM = new THREE.Matrix4(), puffQ = new THREE.Quaternion(), puffS = new THREE.Vector3(), puffP = new THREE.Vector3();
-  const emit = (k, v) => { const S = smoke[k], p = S.p[S.next]; S.next = (S.next + 1) % PUFFS; p.x = v.x + (Math.random() - .5) * .4; p.y = v.y + (Math.random() - .5) * .4; p.z = v.z + (Math.random() - .5) * .4; p.age = 0; p.life = 3.2 + Math.random() * .8; };
+  const puffM = new THREE.Matrix4(), puffQ = new THREE.Quaternion(), puffS = new THREE.Vector3(), puffP = new THREE.Vector3(), tintC = new THREE.Color();
+  // puffs along the nozzle's path from `from` to `to` this frame; `vel` the jet's velocity. The ones laid down earlier in the frame start older
+  function emitAlong(k, from, to, vel, dt) {
+    const S = smoke[k], d = from.distanceTo(to), n = Math.min(40, Math.max(1, Math.ceil(d / SPACING)));
+    for (let i = 1; i <= n; i++) {
+      const f = i / n, p = S.p[S.next]; S.next = (S.next + 1) % PUFFS;
+      p.x = from.x + (to.x - from.x) * f; p.y = from.y + (to.y - from.y) * f; p.z = from.z + (to.z - from.z) * f;
+      const j = () => (Math.random() - .5) * 1.6;
+      p.vx = vel.x * .28 + j(); p.vy = vel.y * .28 + j(); p.vz = vel.z * .28 + j();   // the exhaust carries some of the jet's speed, a little scatter
+      p.age = (1 - f) * dt; p.life = 5 + Math.random() * 1.2; p.r0 = .38 + Math.random() * .12; p.sd = Math.random() * 100; p.tint = .9 + Math.random() * .12;
+    }
+  }
+  let smokeT = 0;
   function smokeStep(dt) {
+    smokeT += dt; const kd = 1 - Math.exp(-DRAG * dt), t = smokeT;
     for (const k in smoke) {
       const S = smoke[k]; let n = 0;
       for (const p of S.p) {
         if (p.age >= p.life) continue; p.age += dt; if (p.age >= p.life) continue;
-        const f = p.age / p.life, r = (.7 + 2.6 * Math.sqrt(f)) * (f > .65 ? 1 - (f - .65) / .35 : 1);   // swells, then thins away at the end
-        p.y += dt * .35; puffP.set(p.x, p.y, p.z); puffS.setScalar(Math.max(.01, r)); puffM.compose(puffP, puffQ, puffS); S.im.setMatrixAt(n++, puffM);
+        const a = p.age, eddy = 1.4 * Math.min(1, a / 1.5);
+        // drag towards the breeze, then the forces: the wake's downwash early on, a gentle rise later, the eddies
+        p.vx += (WIND.x - p.vx) * kd; p.vy += (WIND.y - p.vy) * kd; p.vz += (WIND.z - p.vz) * kd;
+        p.vx += eddy * Math.sin(p.y * .21 + t * .8 + p.sd) * dt;
+        p.vy += (.35 - 2.2 * Math.exp(-2.2 * a) + eddy * .6 * Math.sin(p.x * .17 + t * .7 + p.sd * 1.7)) * dt;
+        p.vz += eddy * .5 * Math.sin(p.x * .13 + p.y * .19 + t * .9 + p.sd * 2.3) * dt;
+        p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+        const f = a / p.life, r = (p.r0 + 1.3 * Math.sqrt(a)) * (f > .72 ? Math.max(0, 1 - (f - .72) / .28) : 1);   // spreads like diffusion, thins at the end
+        puffP.set(p.x, p.y, p.z); puffS.setScalar(Math.max(.01, r)); puffM.compose(puffP, puffQ, puffS); S.im.setMatrixAt(n, puffM);
+        S.im.setColorAt(n++, tintC.setScalar(p.tint));
       }
-      S.im.count = n; S.im.instanceMatrix.needsUpdate = true; S.im.visible = n > 0;
+      S.im.count = n; S.im.instanceMatrix.needsUpdate = true; if (S.im.instanceColor) S.im.instanceColor.needsUpdate = true; S.im.visible = n > 0;
     }
   }
 
@@ -89,7 +114,7 @@ function apJets(X, Z, dynRoot) {
     // green smoke swells into the bands of the Indian flag across the sky. A pull-up and climb together as they leave
     team: (dir) => ({ dur: 12, jets: [['mig35', 'saffron', -7, 4.2, -1.5], ['su34', 'white', 0, 0, 0], ['mig35b', 'green', -7, -4.2, 1.5]].map(([n, smk, back, dy, dz]) => ({ n, smk, path: (t) => {
       const x = dir * (-280 + 48 * t + back), xr = x * dir;   // xr: along the direction of travel, 0 in front of the windows
-      return [x, 13.5 + dy + Math.max(0, xr - 40) ** 2 * .0016, -96 + dz, 0];   // low enough that the top band clears the lounge's roof slats
+      return [x, 13.5 + dy + Math.max(0, xr - 40) ** 2 * .0016, -96 + dz, 0];   // low enough that the top band shows under the concourse roof
     } })) }),
     // the concept jet alone: lower and closer, a slow roll right in front of the glass, white smoke
     solo: (dir) => ({ dur: 11, jets: [{ n: 'concept', smk: 'white', path: (t) => {
@@ -120,7 +145,9 @@ function apJets(X, Z, dynRoot) {
       j.g.rotation.y = Math.atan2(-w.z, w.x); j.g.rotation.z = Math.atan2(w.y, Math.hypot(w.x, w.z)); j.g.rotation.x = p[3];
       const fk = .8 + Math.random() * .4; for (const f of j.fl) f.scale.set(fk, 1, 1);   // the afterburner flickers
       j.g.updateMatrixWorld(true);
-      w.set(0, 0, 0); for (const n of j.noz) w.add(n); w.divideScalar(j.noz.length).applyMatrix4(j.g.matrixWorld); emit(s.smk, w);   // one trail per jet, from between its engines
+      w.set(0, 0, 0); for (const n of j.noz) w.add(n); w.divideScalar(j.noz.length).applyMatrix4(j.g.matrixWorld);   // one trail per jet, from between its engines
+      if (s.last && dt > 0) { b.subVectors(w, s.last).divideScalar(dt); emitAlong(s.smk, s.last, w, b, dt); }
+      s.last = (s.last || new THREE.Vector3()).copy(w);
     }
     if (S.t > S.dur) { J.show = null; J.wait = 10 + Math.random() * 5; }
   });
