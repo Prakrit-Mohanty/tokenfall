@@ -357,6 +357,8 @@ function buildABZ(a) {
     const bb = new THREE.Box3().setFromObject(g);
     makeFader(compact(g), () => hero.zone === 'abz' && hero.x > bb.min.x - .6 && hero.x < bb.max.x + .6 && hero.y < bb.max.z && hero.y > bb.min.z - 8);
   }
+  // the Glass Bridge terminal (bridge-world.js) on the open floor by the lounge's carrom table; built after the turn so its screen faces the camera
+  if (TF.officeEntrance) { const [kx, kz] = rot(ctx - 3, ctz + 2.2); TF.officeEntrance({ x: kx, z: kz, zone: 'abz', label: 'Calfus · ABZ Office', near: [kx, kz + 1.3] }); sparkles(kx, kz + .7, 0xffd27a, 22, .6, 2.4); }
   const [px, pz] = rot(X(-2.5), Z(15.1));
   portal(px, pz, 0x7dff8a, 'abz', 'pune', 'Pune', { at: [AREAS.pune.cx + PUNE_ABZ[0], AREAS.pune.cz + PUNE_ABZ[1] + 3.8] });
 }

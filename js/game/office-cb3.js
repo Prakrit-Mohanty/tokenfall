@@ -366,7 +366,7 @@ function buildCB3(a) {
   const tx = RX, tz = Z(-5);
   for (const [dx, dz] of [[-.4, -.4], [.4, -.4], [-.4, .4], [.4, .4]]) box(.06, .6, .06, MAT.charcoal, tx + dx, 0, tz + dz);
   box(1, .07, 1, MAT.carrom, tx, .6, tz, { s: 0 }); colCirc(tx, tz, .6);
-  INTER.push({ x: tx, z: tz + 1.3, r: 1.3, label: 'Carrom Board', verb: 'Look', act: () => talk('Carrom Board', ['A carrom board on the rug, the coins mid-game.', 'The real tournament is downstairs on the second floor.']) });
+  INTER.push({ x: tx, z: tz + 1.3, r: 1.3, label: 'Carrom Board', verb: 'Play', act: playCarrom });
   chandelier(RX, Z(-5.2), 3.3);   // one chandelier over the carrom, clear of the sofa (the photos have it over the passage, not the seat)
   bigPlant(X(-3.1) + .45, Z(-10.6) + .45);   // at Santis's north-east corner, by the window counter, away from its door
   // the north-east desks, as on the plan: two blocks of back-to-back benches, three desks a side (12 seats each), running east-west,

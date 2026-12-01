@@ -486,7 +486,7 @@
       state.light = TF.pointLight('bridge', 0xffd9a6, 0.28, 22, L.cx, 6, L.cz);   // soft and wide: a small bright spot following you across the platform is what made the lighting swim
       TF.WALK.push(L.walk);
       const ports = TF.PORTALS.slice(snap.ports);
-      if (state.origin === 'lab' && state.kiosk) for (const q of ports) { q.to = 'lab'; q.at = state.kiosk.near; q.label = 'Calfus HQ · Conference Room'; }   // back to the terminal you came from
+      if (state.origin === 'lab' && state.kiosk) for (const q of ports) { q.to = state.kiosk.zone; q.at = state.kiosk.near; q.label = state.kiosk.label; }   // back to the terminal you came from
       state.reg = { walk: [L.walk], inter: TF.INTER.slice(snap.inter), ports, cols: TF.COL.slice(snap.cols), lights: TF.ZONE_LIGHTS.bridge.slice(snap.lights) };
       scene.children.filter((o) => !snap.kids.has(o)).forEach((o) => rootG.add(o));
       state.mist.forEach(({ m }) => rootG.add(m));
@@ -618,7 +618,7 @@
     });
 
     // ---- the terminal in the Calfus office's Conference Room (the lobby calls this while it builds the office) ----
-    // pos: { x, z } of the terminal against the north wall, near: where you stand when you come back from the bridge
+    // pos: { x, z, zone, label } of the terminal (zone: the office it stands in, label: the way-home sign), near: where you stand when you come back from the bridge
     TF.officeEntrance = (pos) => {
       state.kiosk = pos;
       const gold = ZONE_HEX.gold, { x, z } = pos;
@@ -629,14 +629,14 @@
       screen.position.set(x, 1.92, z + 0.12); screen.rotation.x = -0.16; screen.castShadow = true; scene.add(screen);
       const pad = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1.3), TF.glowDisc(gold)); pad.rotation.x = -Math.PI / 2; pad.position.set(x, 0.03, z + 0.95); scene.add(pad);
       TF.colBox(x - 0.38, z - 0.3, x + 0.38, z + 0.3);
-      TF.INTER.push({ x, z: z + 0.95, r: 1.3, label: 'The Glass Bridge', verb: 'Play', act: () => { if (!TF.traveling) TF.travel({ to: 'bridge', zone: 'lab' }); } });
+      TF.INTER.push({ x, z: z + 0.95, r: 1.3, label: 'The Glass Bridge', verb: 'Play', act: () => { if (!TF.traveling) TF.travel({ to: 'bridge', zone: pos.zone }); } });
     };
 
     // ---- hooking into the lobby ----
     function register(spec, o = {}) {
       state.spec = spec; state.specFor = o.specFor || null;
       TF.registerZone('bridge', { cx: CX, cz: CZ, name: 'The Glass Bridge', sub: 'Pick the right tile', color: ZONE_HEX.gold, ret: [0, 14.6], retDir: 'up', spawn: [0, -0.4], env: ENV });
-      TF.on('enter', (prev, z) => { if (z === 'bridge') { state.origin = prev === 'lab' ? 'lab' : 'lobby'; if (state.specFor) state.spec = state.specFor(); build(state.spec); } else if (prev === 'bridge') dispose(); });
+      TF.on('enter', (prev, z) => { if (z === 'bridge') { state.origin = state.kiosk && prev === state.kiosk.zone ? 'lab' : 'lobby'; if (state.specFor) state.spec = state.specFor(); build(state.spec); } else if (prev === 'bridge') dispose(); });
       if (o.referee) TF.addNPC('referee', REF.x, REF.z, 'bridge', o.referee, 'gaurav');   // not the player's model, and not the lobby's other regular
     }
 

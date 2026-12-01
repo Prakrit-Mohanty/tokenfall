@@ -399,3 +399,12 @@ function stool(x, z) {
   box(.05, .75, .05, MAT.chrome, x, 0, z); box(.4, .02, .4, MAT.charcoal, x, .02, z);
   const s = add(new THREE.Mesh(new THREE.CylinderGeometry(.2, .2, .07, 12), MAT.charcoal)); s.position.set(x, .8, z);
 }
+
+// every office carrom board but ABZ's plays the one game, at the HQ second floor's table (carrom-world.js draws it there): walk there under the fade, then open it
+let CARROM_AT = null;   // set by office-hq.js: where you stand to play
+function playCarrom() {
+  if (traveling || !CARROM_AT || !TF.carrom) return;
+  if (hero.zone === 'lab') return TF.carrom.open();
+  travel({ to: 'lab', at: CARROM_AT, dir: 'up' });
+  const w = setInterval(() => { if (!traveling && hero.zone === 'lab') { clearInterval(w); TF.carrom.open(); } }, 100);
+}

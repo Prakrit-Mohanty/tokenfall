@@ -92,8 +92,7 @@ function buildOffice(a) {
   box(.8, .9, .7, MAT.white, X(-5.2), 0, Z(5.7)); colBox(X(-5.2) - .4, Z(5.7) - .35, X(-5.2) + .4, Z(5.7) + .35);   // storage
   // four desk pods along the west windows, two computers on each side
   for (const z of [-5.6, -2.6, .4, 3.5]) deskCluster(X(-5.75), Z(z), 2, false);
-  room(X(-7), Z(-10.5), X(-3.1), Z(-7.2), 'e', 'Conference Room', ['The Conference Room.', 'Today\'s slide: “AI literacy 101: what models are good at, and where they go wrong.”', 'In the corner there is a terminal for the Glass Bridge: pick the right tile, or fall.'], { table: 'long', seats: 3, along: true, sGlass: true });
-  if (TF.officeEntrance) { TF.officeEntrance({ x: X(-3.1) - .55, z: Z(-10.5) + .6, near: [X(-3.1) - .5, Z(-10.5) + 1.9] }); sparkles(X(-3.1) - .55, Z(-10.5) + 1.3, 0xffd27a, 22, .6, 2.4); }
+  room(X(-7), Z(-10.5), X(-3.1), Z(-7.2), 'e', 'Conference Room', ['The Conference Room.', 'Today\'s slide: “AI literacy 101: what models are good at, and where they go wrong.”'], { table: 'long', seats: 3, along: true, sGlass: true });
   box(L(2.6), .9, .4, MAT.white, X(-4.4), 0, Z(-10.5) - .35); colBox(X(-5.7), Z(-10.5) - .55, X(-3.1), Z(-10.5) - .15);   // storage
 
   // ---- main corridor running north ----
@@ -176,7 +175,7 @@ function buildOffice(a) {
   for (const [dx, dz] of [[-.4, -.4], [.4, -.4], [-.4, .4], [.4, .4]]) box(.06, .6, .06, MAT.charcoal, tx + dx, 0, tz + dz);
   box(1, .07, 1, MAT.carrom, tx, .6, tz, { s: 0 }); colCirc(tx, tz, .6);
   for (let i = 0; i < 9; i++) { rr(-.3, .3); rr(-.3, .3); }   // the seeded random stream stays exactly where it was, so nothing built after this moves
-  if (TF.carrom) TF.carrom.table({ x: tx, z: tz, top: .67, size: 1 });
+  if (TF.carrom) TF.carrom.table({ x: tx, z: tz, top: .67, size: 1 }); CARROM_AT = [tx, tz + 1.6];
   INTER.push({ x: tx, z: tz + 1.6, r: 1.5, label: 'Carrom Board', verb: 'Play', act: () => (TF.carrom ? TF.carrom.open() : talk('Carrom Board', ['Someone left a game half finished. The queen is still on the board.', 'Carrom tournaments: coming soon to TokenFall!'])) });
   chandelier(X(.3), (SZ + tz) / 2, 3.15);
   // a counter with stools along the north windows, including the bit behind the tile wall

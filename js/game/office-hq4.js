@@ -418,7 +418,7 @@ function buildOffice4(a) {
   for (const [dx, dz, ry] of [[-.95, 0, Math.PI / 2], [.95, 0, -Math.PI / 2], [0, -.95, 0], [0, .95, Math.PI]]) shellChair(tx + dx, tz + dz, ry, velvet);
   for (const [dx, dz] of [[-.4, -.4], [.4, -.4], [-.4, .4], [.4, .4]]) box(.05, .6, .05, MAT.charcoal, tx + dx, 0, tz + dz);
   box(1, .07, 1, MAT.carrom, tx, .6, tz, { s: 0 }); colCirc(tx, tz, .6);
-  INTER.push({ x: tx - 1.7, z: tz, r: 1.3, label: 'Carrom Board', verb: 'Look', act: () => talk('Carrom Board', ['The fourth floor\'s board, by the window. The striker is missing, again.', 'The tournament table is two floors down, by the collab sofa on the second floor.']) });
+  INTER.push({ x: tx - 1.7, z: tz, r: 1.3, label: 'Carrom Board', verb: 'Play', act: playCarrom });
   INTER.push({ x: SX + .4, z: BW - 1.6, r: 1.3, label: 'Collab Area', verb: 'Look', act: () => talk('Collab Area', ['The black leather sectional against the brick wall, two screens above it.', 'Friday demos happen here. So does Friday cricket on the big screen.']) });
   crystalChandelier(tx, tz);
 
