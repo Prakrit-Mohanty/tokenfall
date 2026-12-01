@@ -1,5 +1,5 @@
-// TokenFall: fighter jets over the airport, seen from the lounge chairs at the glass. An air-show team of three (the Su-34 leading two
-// MiG-35s) sweeps past in a V trailing saffron, white and green smoke and pulls up as it leaves, and between their passes the concept jet
+// TokenFall: fighter jets over the airport, seen from the lounge chairs at the glass. An air-show team of three (the Su-34 between two
+// MiG-35s, stacked) sweeps past painting the Indian tricolour in saffron, white and green smoke and pulls up as it leaves, and between their passes the concept jet
 // comes through alone, lower, with a slow roll in front of the windows. A show every 10 to 15 s; sitting down in a lounge chair cues the
 // next one a couple of seconds later, so you never wait long.
 // The models are Sketchfab downloads packed by tools/jets-pack.mjs into assets/models/airport-jets.glb (README credits), fetched the first
@@ -63,7 +63,7 @@ function apJets(X, Z, dynRoot) {
 
   // ---- smoke: soft opaque puffs that swell and fade, one instanced mesh per colour (a see-through trail would trip the post pass) ----
   const PUFFS = 260, puffGeo = new THREE.IcosahedronGeometry(1, 1), smoke = {};
-  for (const [k, c, e] of [['saffron', 0xff9a3c, 0x6a3a10], ['white', 0xf6f6f2, 0x8a8a88], ['green', 0x2f9e48, 0x0f3a18]]) {
+  for (const [k, c, e] of [['saffron', 0xff9a3c, 0x6a3a10], ['white', 0xffffff, 0xe6e6e2], ['green', 0x2f9e48, 0x0f3a18]]) {
     const im = new THREE.InstancedMesh(puffGeo, new THREE.MeshLambertMaterial({ color: c, emissive: e, fog: false }), PUFFS);
     im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); im.frustumCulled = false; im.count = 0; root.add(im);
     smoke[k] = { im, p: Array.from({ length: PUFFS }, () => ({ x: 0, y: 0, z: 0, age: 9, life: 1 })), next: 0 };
@@ -85,10 +85,11 @@ function apJets(X, Z, dynRoot) {
   // ---- the shows. A path gives each jet's place along the pass; the jet faces along its own motion, rolls by the path's roll ----
   // the lounge looks north (-z) over the apron: passes run east-west across the view, 75 to 110 m out, low enough to clear the concourse roof
   const SHOWS = {
-    // the team in a V: the Su-34 leading, a MiG-35 each side and back, saffron-white-green smoke, a pull-up and climb as they leave
-    team: (dir) => ({ dur: 12, jets: [['su34', 'white', 0, 0, 0], ['mig35', 'saffron', -16, -1.2, -11], ['mig35b', 'green', -16, -1.2, 11]].map(([n, smk, back, dy, dz]) => ({ n, smk, path: (t) => {
+    // the team stacked one above another, the Su-34 in the middle and a MiG-35 above and below it, a little back: their saffron, white and
+    // green smoke swells into the bands of the Indian flag across the sky. A pull-up and climb together as they leave
+    team: (dir) => ({ dur: 12, jets: [['mig35', 'saffron', -7, 4.2, -1.5], ['su34', 'white', 0, 0, 0], ['mig35b', 'green', -7, -4.2, 1.5]].map(([n, smk, back, dy, dz]) => ({ n, smk, path: (t) => {
       const x = dir * (-280 + 48 * t + back), xr = x * dir;   // xr: along the direction of travel, 0 in front of the windows
-      return [x, 17 + dy + Math.max(0, xr - 40) ** 2 * .0016, -96 + dz, 0];
+      return [x, 13.5 + dy + Math.max(0, xr - 40) ** 2 * .0016, -96 + dz, 0];   // low enough that the top band clears the lounge's roof slats
     } })) }),
     // the concept jet alone: lower and closer, a slow roll right in front of the glass, white smoke
     solo: (dir) => ({ dur: 11, jets: [{ n: 'concept', smk: 'white', path: (t) => {
