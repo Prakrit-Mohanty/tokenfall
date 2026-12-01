@@ -315,7 +315,16 @@ function buildTextures() {
     }
   }));
   // soft round falloffs for the ground: contact shading (props.js contact(), tinted deep plum by its material) and the warm pools under lamps
-  const radial = (stops) => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 32); stops.forEach(([o, a]) => r.addColorStop(o, `rgba(255,255,255,${a})`)); g.fillStyle = r; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); };
+  // written pixel by pixel, not with a canvas gradient: Safari dithers gradients per channel, and in the faint rim that noise came out as rainbow specks on the ground
+  const radial = (stops) => {
+    const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), im = g.createImageData(64, 64), d = im.data;
+    for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) {
+      const o = Math.min(1, Math.hypot(x + .5 - 32, y + .5 - 32) / 32); let i = 1; while (i < stops.length - 1 && stops[i][0] < o) i++;
+      const [o0, a0] = stops[i - 1], [o1, a1] = stops[i], k = (y * 64 + x) * 4;
+      d[k] = d[k + 1] = d[k + 2] = 255; d[k + 3] = Math.round((a0 + (a1 - a0) * Math.min(1, Math.max(0, (o - o0) / (o1 - o0)))) * 255);
+    }
+    g.putImageData(im, 0, 0); return new THREE.CanvasTexture(c);
+  };
   TX.contact = radial([[0, .95], [.4, .6], [.75, .18], [1, 0]]); TX.pool = radial([[0, .9], [.35, .55], [.7, .16], [1, 0]]);
   // bushes: a vertical gradient on the sphere's UVs (v is 1 at the top), a lighter palette green on top and a slightly darker underside, so a bush reads as a bush by day and by moonlight
   const mixc = (a, b, t) => palRGB(a).map((v, i) => v + (palRGB(b)[i] - v) * t), rgbArr = (a) => `rgb(${a.map((v) => Math.round(v)).join(',')})`;
