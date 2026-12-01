@@ -1,6 +1,6 @@
 // Token Tower — the tower in the world. Browser: window.JengaWorld. Node: require('./jenga-world.js') (the pure part: poses, orbit maths, tag layout).
 //
-// A real table stands in the plaza beside the Token Brew terrace, built from the lobby's own helpers (TF.box, MAT.wood / MAT.darkWood, colliders, an interactable).
+// A real table stands in the Bengaluru office (zone 'blr'), in the aisle between the desk rows and the storage cabinets: the lobby table, scaled down by K, built from the game's own helpers (TF.box, MAT.wood / MAT.darkWood, colliders, an interactable).
 // The tower is one InstancedMesh of wood blocks; a candidate is marked by a colour-and-shape shell, a glyph and number on its pulled end, and a billboard tag above it.
 // Entering fades, hides the hero and eases the camera into an orbit around the tower; leaving restores the follow camera and the hero exactly where they stood.
 //
@@ -27,7 +27,9 @@
   else root.JengaWorld = api;
 })(this, function (E, CW, BG) {
   const REB = { fly: 0.9, stagger: 0.06 };   // the rebuild after a fall: seconds each block flies, and the delay per layer
-  const UNIT = 0.26, TOP = 0.78, B = E.BLOCK;   // metres per block width; table-top height
+  const K = 0.5;                                 // the whole set (table, tower, stools, sign) at half the lobby's size, to suit the office
+  const UNIT = 0.26 * K, TOP = 0.78 * K, B = E.BLOCK;   // metres per block width; table-top height
+  const ZONE = 'blr', SPOT = [15.0, -3.7];       // mid-aisle between the desk-row ends and the storage cabinets (office-blr.js)
   const STYLE = CW.STYLE;                        // the same colour and shape per answer slot as House Rules Carrom: amber triangle, green circle, cyan diamond, rose square
   const PULL_SECS = 0.5, JAM = 0.33;             // hold Space about 0.5 s; a wrong block slides out about a third of its length and jams
 
@@ -98,29 +100,21 @@
     const css = (hex) => '#' + hex.toString(16).padStart(6, '0');
 
     // ---- the spot: free ground near the Token Brew terrace, checked against the lobby's own colliders ----
-    const SPOTS = [[6.4, -6.4], [6.4, -5.0], [7.6, -5.4], [5.6, -7.6], [8.4, -3.4]];
-    function findSpot() {
-      const ring = []; for (let a = 0; a < 12; a++) ring.push([Math.cos(a * Math.PI / 6) * 1.5, Math.sin(a * Math.PI / 6) * 1.5]);
-      ring.push([0, 0], [0, 2.1]);
-      const spots = (TF.lobbySpots && TF.lobbySpots.tower) || SPOTS;
-      for (const [x, z] of spots) if (ring.every(([dx, dz]) => !TF.blocked(x + dx, z + dz, 0.05))) return [x, z];
-      return spots[0];
-    }
 
     // ---- the table and its dressing: wood top on dark legs, a plaque, two stools, a few spare blocks, all lobby helpers ----
     const geo = TF.boxGeo(size.len, size.hgt, size.wid, 0.5);
     let woodMat = null;   // made at build: the lobby's textures do not exist yet when this module installs
     function table(x, z) {
-      const T = 2.1, TH = 0.09, LEG = 0.1, H = TOP - TH;
+      const T = 2.1 * K, TH = 0.09 * K, LEG = 0.1 * K, H = TOP - TH;
       TF.box(T, TH, T, MAT.wood, x, H, z, { s: 0.8 });
-      TF.box(T - 0.2, 0.12, T - 0.2, MAT.darkWood, x, H - 0.12, z, { cast: false });
-      for (const sx of [-1, 1]) for (const sz of [-1, 1]) TF.box(LEG, H - 0.12, LEG, MAT.darkWood, x + sx * (T / 2 - 0.16), 0, z + sz * (T / 2 - 0.16));
-      TF.signBoard('TOKEN TOWER', x, 0.52, z + T / 2 + 0.05, 1.1, 0.26, 0, { w: 256, h: 56, size: 22 });
-      for (const [dx, dz] of [[-1.55, 0.7], [1.5, -0.4]]) { const st = TF.add(new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.22, 0.46, 12), MAT.wood)); st.position.set(x + dx, 0.23, z + dz); TF.colCirc(x + dx, z + dz, 0.3); }
+      TF.box(T - 0.2 * K, 0.12 * K, T - 0.2 * K, MAT.darkWood, x, H - 0.12 * K, z, { cast: false });
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) TF.box(LEG, H - 0.12 * K, LEG, MAT.darkWood, x + sx * (T / 2 - 0.16 * K), 0, z + sz * (T / 2 - 0.16 * K));
+      TF.signBoard('TOKEN TOWER', x, 0.52 * K, z + T / 2 + 0.05 * K, 1.1 * K, 0.26 * K, 0, { w: 256, h: 56, size: 22 });
+      for (const [dx, dz] of [[0.7, 1.55], [-0.4, -1.5]].map((v) => v.map((n) => n * K))) { const st = TF.add(new THREE.Mesh(new THREE.CylinderGeometry(0.26 * K, 0.22 * K, 0.46 * K, 12), MAT.wood)); st.position.set(x + dx, 0.23 * K, z + dz); TF.colCirc(x + dx, z + dz, 0.3 * K); }   // the lobby's two stools, turned to the table's north and south sides so the aisle stays open
       for (const [dx, dz, ry, k] of [[-0.5, 0.78, 0.15, 0], [-0.42, 0.74, -0.2, 1], [0.78, 0.45, 1.3, 0]]) {   // a few spare blocks on the table, one stacked on another; all clear of the tower (±0.39 m) and inside the table edge (±1.05 m)
-        const m = new THREE.Mesh(geo, woodMat); m.position.set(x + dx, TOP + size.hgt * (k + 0.5), z + dz); m.rotation.y = ry; m.castShadow = true; m.receiveShadow = true; scene.add(m);
+        const m = new THREE.Mesh(geo, woodMat); m.position.set(x + dx * K, TOP + size.hgt * (k + 0.5), z + dz * K); m.rotation.y = ry; m.castShadow = true; m.receiveShadow = true; scene.add(m);
       }
-      TF.colBox(x - T / 2 - 0.25, z - T / 2 - 0.25, x + T / 2 + 0.25, z + T / 2 + 0.25);
+      TF.colBox(x - T / 2 - 0.25 * K, z - T / 2 - 0.25 * K, x + T / 2 + 0.25 * K, z + T / 2 + 0.25 * K);
     }
 
     // ---- the tower: one instanced mesh, a held block, and pooled overlays for the four candidates ----
@@ -214,9 +208,9 @@
         let k = 1;
         if (S.rebuild) {   // flying home: from the fallen pose (or from above, for a slot that had nothing in it) along an arc, one layer after another
           k = Math.min(1, Math.max(0, (S.rebuild.t - b.layer * REB.stagger - unit(b.id) * 0.12) / REB.fly)); const e = k * k * (3 - 2 * k);
-          const f = S.rebuild.from.get(i) || { p: new THREE.Vector3(tmp.position.x, tmp.position.y + 1.2, tmp.position.z), q: tmp.quaternion.clone() };
+          const f = S.rebuild.from.get(i) || { p: new THREE.Vector3(tmp.position.x, tmp.position.y + 1.2 * K, tmp.position.z), q: tmp.quaternion.clone() };
           tmp.quaternion.setFromEuler(tmp.rotation); const qt = tmp.quaternion.clone();
-          tmp.position.lerpVectors(f.p, tmp.position.clone(), e); tmp.position.y += Math.sin(Math.PI * e) * 0.35; tmp.quaternion.copy(f.q).slerp(qt, e);
+          tmp.position.lerpVectors(f.p, tmp.position.clone(), e); tmp.position.y += Math.sin(Math.PI * e) * 0.35 * K; tmp.quaternion.copy(f.q).slerp(qt, e);
         }
         tmp.updateMatrix(); S.inst.setMatrixAt(i, tmp.matrix);
         const e = S.engr.get(b.id); if (e) { e.visible = k >= 1; }
@@ -381,7 +375,7 @@
     // and the tower (and fill the screen). Cast rays from the tower out toward the camera (at its look point and at its top) against the real
     // geometry near it; if anything solid is hit, the camera comes in to just this side of it. The rays start a metre out, past the tower, the
     // held block and the table, so the game's own pieces never count. Throttled (merged meshes are big), and the distance eases, so it glides.
-    const occRay = new THREE.Raycaster(), occO = new THREE.Vector3(), occD = new THREE.Vector3(), OCC_START = 1.0, OCC_MIN = 1.5;
+    const occRay = new THREE.Raycaster(), occO = new THREE.Vector3(), occD = new THREE.Vector3(), OCC_START = 1.0 * K, OCC_MIN = 1.5 * K;
     function occluders() {   // solid meshes whose bounds come within 25 m of the tower: gathered once per visit
       const out = [], c = new THREE.Vector3();
       scene.traverseVisible((m) => {
@@ -415,7 +409,7 @@
 
     // ---- enter and leave: fade, lock and hide the hero, ease the camera; the follow camera and the hero come back exactly as they were ----
     world.enter = (cb) => {
-      if (!S.built || S.active || S.leaving || TF.traveling || TF.talking || TF.locked || TF.zone !== 'lobby') return false;
+      if (!S.built || S.active || S.leaving || TF.traveling || TF.talking || TF.locked || TF.zone !== ZONE) return false;
       S.active = true; S.occList = null; S.occKey = null; S.occAt = null; S.occVal = null;
       TF.fade(() => {
         TF.lockPlayer(true); TF.hero.g.visible = false; world.light(true); if (S.sparkles) S.sparkles.visible = false;
@@ -572,13 +566,13 @@
     world.build = () => {
       if (S.built) return;
       woodMat = new THREE.MeshStandardMaterial({ map: TF.TX.wood, roughness: 0.92, metalness: 0 });
-      S.at = findSpot(); table(S.at[0], S.at[1]); blocks(); ghost();
+      S.at = [TF.AREAS[ZONE].cx + SPOT[0], TF.AREAS[ZONE].cz + SPOT[1]]; table(S.at[0], S.at[1]); blocks(); ghost();
       S.base = 0.05; S.play = 0.9;
-      S.light = TF.pointLight('lobby', 0xffd9a0, S.base, 7, S.at[0] - 0.4, TOP + 3.6, S.at[1] + 1.2);   // always a little on, so the number of lights never changes at run time
+      S.light = TF.pointLight(ZONE, 0xffd9a0, S.base, 7 * K, S.at[0] - 0.4 * K, TOP + 3.6 * K, S.at[1] + 1.2 * K);   // always a little on, so the number of lights never changes at run time
       S.rest = E.makeTower(BG.mulberry32(7)).tower;   // the half-played tower that stands on the table when nobody is playing
       world.setTower(S.rest);
-      if (TF.sparkles) S.sparkles = TF.sparkles(S.at[0], S.at[1], 0xffd27a, 18, 0.5, 2.2);   // the twinkle that says "you can play this"
-      TF.INTER.push({ x: S.at[0], z: S.at[1] + 2.1, r: 1.5, label: 'Token Tower', verb: 'Play', act: () => world.open() });
+      if (TF.sparkles) S.sparkles = TF.sparkles(S.at[0], S.at[1], 0xffd27a, 18, 0.5 * K, 2.2 * K);   // the twinkle that says "you can play this"
+      TF.INTER.push({ x: S.at[0] - 0.3, z: S.at[1] + 1.1, r: 1.1, label: 'Token Tower', verb: 'Play', act: () => world.open() });
       S.built = true;
     };
     world.keys = { onKey, onKeyUp, onDown, onMove, onUp };
