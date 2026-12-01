@@ -110,6 +110,9 @@
     duck: '<circle cx="8" cy="7" r="3.6"/><path d="M1.6 7.6l3.2-1.4v2.8z"/><path d="M4.5 13.5c0-2 2-3.3 4-3.3h3c3 0 5.5-1 8.5-3.3 1.2 6.5-3 13-9.5 13-4 0-6-3-6-6.4z"/><circle cx="7" cy="6.2" r="1" fill="#fff"/>',
     portal: '<circle cx="12" cy="12" r="9.2" fill="none" stroke="#222" stroke-width="2.2"/><path d="M12 5.8a6.2 6.2 0 0 1 6.2 6.2 4 4 0 0 1-4 4 2.6 2.6 0 0 1-2.6-2.6 1.3 1.3 0 0 1 1.3-1.3" fill="none" stroke="#222" stroke-width="2" stroke-linecap="round"/>',
     board: '<path d="M2.5 3.5h19v12h-19z"/><path d="M6 17h2v5H6zM16 17h2v5h-2z"/><path fill="#fff" d="M5 12h3v1.8H5zM9.5 9h3v4.8h-3zM14 6h3v7.8h-3z"/>',
+    food: '<path d="M2.5 11h19a9.5 8 0 0 1-19 0z"/><path d="M6 20.5h12" stroke="#222" stroke-width="2" stroke-linecap="round"/><path d="M8 3c-1.2 1.6 1.2 2.4 0 4.2M12 2c-1.2 1.6 1.2 2.4 0 4.2M16 3c-1.2 1.6 1.2 2.4 0 4.2" fill="none" stroke="#222" stroke-width="1.6" stroke-linecap="round"/>',
+    lab: '<path d="M9 2.5h6v2h-1v5l6 10a1.6 1.6 0 0 1-1.4 2.4H5.4A1.6 1.6 0 0 1 4 19.5l6-10v-5H9z"/><path fill="#fff" d="M7.6 15.5h8.8l2 3.6H5.6z"/>',
+    bot: '<rect x="4" y="6" width="16" height="12" rx="5"/><path d="M12 6V2.5" stroke="#222" stroke-width="2"/><circle cx="12" cy="2.5" r="1.8"/><rect x="6.5" y="9.5" width="11" height="5" rx="2.5" fill="#fff"/><circle cx="9.5" cy="12" r="1.3"/><circle cx="14.5" cy="12" r="1.3"/><path d="M7 18.5h10v3H7z"/>',
     pin: '<path d="M12 22s-7-7.4-7-12.4a7 7 0 0 1 14 0C19 14.6 12 22 12 22z" fill="#e8322a"/><circle cx="12" cy="9.5" r="2.8" fill="#fff"/>',
   };
   const badge = (x, z, y, g) => { const [cx, cy] = iso(x, z, y);
@@ -149,6 +152,28 @@
     return s;
   };
 
+  // ---- the lobby's layout (lobby-village.js): roads, homes, stalls, lamps. Read from its constants when they are there, so the map keeps up ----
+  const VR = typeof V_ROADS !== 'undefined' ? V_ROADS : [[-2.6, -30.5, 2.6, -10], [-2.6, 10, 2.6, 46], [-46, -2.6, -12, 2.6], [12, -2.6, 46, 2.6]];
+  const VX = typeof V_EXTRA_PATHS !== 'undefined' ? V_EXTRA_PATHS : [[0, -42.2, 5, 9.4], [5.15, 26, 5.1, 1.8], [32.4, -6, 5.6, 3]];
+  const ROADS = [...VR, ...VX.map(([x, z, w, d]) => [x - w / 2, z - d / 2, x + w / 2, z + d / 2])];
+  const HOMES = typeof V_HOMES !== 'undefined' ? V_HOMES : [];
+  const homeRect = (h) => { const q = Math.abs(Math.sin(h.ry || 0)) > .5, w = q ? h.d : h.w, d = q ? h.w : h.d; return [h.x - w / 2, h.z - d / 2, h.x + w / 2, h.z + d / 2]; };
+  const ROOFS = ['#d0563a', '#5f7bc0', '#3f9a5a', '#c0703a', '#8a5ad8', '#b8473f'];
+  const STALLS = (typeof V_STALLS !== 'undefined' ? V_STALLS : []).map(([n, c], i) => [-17 - i * 4.4, 5.6, '#' + c.toString(16).padStart(6, '0')]);
+  const LAMPS = typeof V_LAMPS !== 'undefined' ? V_LAMPS.map(([x, z]) => [x, z]) : [];
+  // a modern home: pastel walls, windows on the two faces you see (a row per storey), a flat roof with a parapet (solar panels on some) or a single slope
+  const modern = (x0, z0, x1, z1, wall, storeys, style, solar) => {
+    const h = 3.1 * storeys + .2; let s = shadowAt((x0 + x1) / 2 + 1, (z0 + z1) / 2 + 1, 4) + box(x0, z0, x1, z1, h, wall);
+    for (let k = 0; k < storeys; k++) { const y = .9 + k * 3.1;
+      for (let x = x0 + 1; x < x1 - 1.2; x += 2.4) s += poly(fS(z1, x, x + 1.3, y, y + 1.3), '#bfe4f5', 'stroke="#fff" stroke-width="1.1"');
+      for (let z = z0 + 1; z < z1 - 1.2; z += 2.4) s += poly(fE(x1, z, z + 1.3, y, y + 1.3), '#bfe4f5', 'stroke="#fff" stroke-width="1.1"'); }
+    s += poly(fS(z1, x0 + .8, x0 + 1.9, 0, 2.2), '#7a4a2a');
+    if (style === 'mono') s += poly([iso(x0 - .3, z0 - .3, h + 1.2), iso(x1 + .3, z0 - .3, h + 1.2), iso(x1 + .3, z1 + .3, h), iso(x0 - .3, z1 + .3, h)], shade(wall, .7), 'stroke="rgba(40,30,20,.4)" stroke-width="1"');
+    else { s += box(x0 - .15, z0 - .15, x1 + .15, z1 + .15, h + .35, shade(wall, .85), '#ece6da', h);
+      if (solar) s += poly([iso(x0 + .8, z0 + .8, h + .4), iso(x0 + (x1 - x0) * .6, z0 + .8, h + .4), iso(x0 + (x1 - x0) * .6, z1 - .8, h + .4), iso(x0 + .8, z1 - .8, h + .4)], '#33508a', 'stroke="#9fb8e8" stroke-width=".8"'); }
+    return s;
+  };
+
   function svg() {
     let s = '', defs = '';
     SP.length = 0; seed = 11;
@@ -174,34 +199,28 @@
     s += `<path d="${id}" transform="translate(0,34)" fill="#5a3b22"/><path d="${id}" transform="translate(0,26)" fill="#7a5130"/><path d="${id}" transform="translate(0,18)" fill="#9a6a3c"/><path d="${id}" transform="translate(0,12)" fill="#b8854c"/>`;
     s += `<path d="${id}" transform="translate(0,6)" fill="#5d9a2a"/><path d="${id}" fill="#8cc63f"/><path d="${id}" fill="url(#wm-grass)"/>`;
     s += `<g clip-path="url(#wm-isl)">`;
-    // lighter meadows
-    for (const [x, z, a, b] of [[-28, -8, 11, 8], [24, 22, 12, 9], [-38, 26, 9, 8], [32, -30, 10, 7], [-12, -22, 8, 6]]) s += ell(x, z, a, b, '#9fd352', 'opacity=".75"');
-    // the river across the north, with sandy banks and ripples
-    const RV = []; for (let x = -70; x <= 70; x += 7) RV.push([x, -33 + 2.2 * Math.sin(x / 9)]);
-    const rd = wpath(RV);
-    s += `<path d="${rd}" fill="none" stroke="#e8cf92" stroke-width="44" stroke-linecap="round"/><path d="${rd}" fill="none" stroke="#a6e1f7" stroke-width="36"/><path d="${rd}" fill="none" stroke="#3ea4e2" stroke-width="28"/>`;
-    s += `<path d="${rd}" fill="none" stroke="#fff" stroke-width="1.6" stroke-dasharray="8 26" opacity=".7" class="wm-flow" transform="translate(0,-5)"/><path d="${rd}" fill="none" stroke="#fff" stroke-width="1.4" stroke-dasharray="5 30" opacity=".5" class="wm-flow" transform="translate(0,6)"/>`;
+    // lighter meadows, and the games lawn
+    for (const [x, z, a, b] of [[-36, 24, 10, 8], [36, 20, 9, 8], [32, -24, 8, 6], [-38, -24, 9, 7], [0, 46, 12, 5]]) s += ell(x, z, a, b, '#9fd352', 'opacity=".75"');
+    s += flat(-28.2, -9, -16.9, -2.6, '#a6dc5c', 'stroke="#7fbf3f" stroke-width="1.5"');
+    // the river: straight across the north (V_RIVER), sandy banks, ripples
+    s += flat(-70, -38.4, 70, -29.6, '#e8cf92') + flat(-70, -37.5, 70, -30.5, '#a6e1f7') + flat(-70, -37, 70, -31, '#3ea4e2');
+    for (const z of [-35.6, -32.6]) s += `<path d="M${pt(iso(-70, z))}L${pt(iso(70, z))}" fill="none" stroke="#fff" stroke-width="1.5" stroke-dasharray="8 26" opacity=".6" class="wm-flow"/>`;
     s += `</g>`;
-    // ---- paths: organic sandy curves with a darker edge and stepping stones ----
-    const PATHS = [
-      [[[0, -42], [0, -36], [.5, -24], [-1, -14], [0, -8]], 24], [[[0, 8], [2.5, 20], [-1.5, 32], [0, 46]], 24],
-      [[[-8, 0], [-20, 2.5], [-32, -2], [-46, 0]], 24], [[[8, 0], [20, -2.5], [32, 2], [46, 0]], 24],
-      [[[-22, 1], [-27, 10], [-24, 19], [-13, 20], [-5, 12]], 11], [[[-17, 21], [-20, 27.5]], 9],
-      [[[-8, -6], [-15, -14], [-26, -14], [-31, -4], [-33, 0]], 11], [[[7, -6], [12, -7.5], [17, -7]], 10],
-      [[[2, -30], [10, -28], [24, -27], [38, -24]], 0],
-    ].filter((p) => p[1]);
-    for (const [W, w] of PATHS) s += `<path d="${wpath(W)}" fill="none" stroke="#d29a55" stroke-width="${w + 7}" stroke-linecap="round" stroke-linejoin="round"/>`;
-    for (const [W, w] of PATHS) s += `<path d="${wpath(W)}" fill="none" stroke="#f6d29a" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
-    for (const [W, w] of PATHS) if (w > 12) s += `<path d="${wpath(W)}" fill="none" stroke="#fbe6be" stroke-width="5" stroke-dasharray="6 13" stroke-linecap="round"/>`;
-    // the plaza: a tiled circle with a stone rim, flower beds round it
-    s += ell(0, 0, 14.5, 14.5, '#d29a55') + ell(0, 0, 13.6, 13.6, '#cdb58a') + ell(0, 0, 12.6, 12.6, 'url(#wm-tiles)') + ell(0, 0, 8, 8, 'none', 'stroke="#d9bf8c" stroke-width="2"');
-    for (const [x, z] of [[9, -9], [-9, -9], [9, 9]]) s += ell(x * 1.08, z * 1.08, 2, 2, '#5a9a30') + ell(x * 1.08, z * 1.08, 1.6, 1.6, '#e85a7a', 'opacity=".9"') + ell(x * 1.08 - .3, z * 1.08 - .3, .9, .9, '#ffd84a');
-    // the pond: a lighter rim, water, lily pads
-    { const PD = []; for (let i = 0; i < 14; i++) { const t = i / 14 * Math.PI * 2, r = 1 + .14 * Math.sin(t * 3 + .5); PD.push([-24 + Math.cos(t) * 8.5 * r, 35 + Math.sin(t) * 6.5 * r]); }
+    // ---- the roads: four straight ones out of the plaza (V_ROADS), the station approach, the spurs to the Prompt Lab and the EV bay ----
+    for (const [x0, z0, x1, z1] of ROADS) s += flat(x0 - .5, z0 - .5, x1 + .5, z1 + .5, '#d29a55');
+    for (const [x0, z0, x1, z1] of ROADS) s += flat(x0, z0, x1, z1, '#f6d29a');
+    for (const [x0, z0, x1, z1] of ROADS) { const along = x1 - x0 > z1 - z0, m = along ? (z0 + z1) / 2 : (x0 + x1) / 2;
+      if (Math.max(x1 - x0, z1 - z0) > 12) s += `<path d="M${pt(along ? iso(x0, m) : iso(m, z0))}L${pt(along ? iso(x1, m) : iso(m, z1))}" fill="none" stroke="#fbe6be" stroke-width="4" stroke-dasharray="6 13" stroke-linecap="round"/>`; }
+    // the plaza: a tiled square with a stone rim (V_PLAZA), the round planter
+    s += flat(-12.7, -10.7, 12.7, 10.7, '#d29a55') + flat(-12, -10, 12, 10, 'url(#wm-tiles)') + flat(-6.5, -6.5, 6.5, 6.5, 'none', 'stroke="#d9bf8c" stroke-width="2"');
+    s += ell(8.4, 6.4, 1.8, 1.8, '#5a9a30') + ell(8.4, 6.4, 1.4, 1.4, '#e85a7a', 'opacity=".9"') + ell(8.1, 6.1, .8, .8, '#ffd84a');
+    // the pond (V_POND): a sandy rim, water, lily pads
+    { const PD = []; for (let i = 0; i < 16; i++) { const t = i / 16 * Math.PI * 2, r = 1 + .05 * Math.sin(t * 3 + .5); PD.push([25 + Math.cos(t) * 8 * r, 25 + Math.sin(t) * 8 * r]); }
       const pd = smooth(PD.map((p) => iso(p[0], p[1])), true);
       s += `<path d="${pd}" fill="#e8d6a0" stroke="#e8d6a0" stroke-width="12" stroke-linejoin="round"/><path d="${pd}" fill="#a6e1f7" stroke="#a6e1f7" stroke-width="5"/><path d="${pd}" fill="url(#wm-water)" transform="translate(0,2)"/>`;
-      for (const [x, z] of [[-28, 33], [-26, 38], [-19, 36]]) s += ell(x, z, 1.1, 1.1, '#4fae4a') + ell(x + .3, z - .2, .35, .35, '#ff8fb0');
-      s += ell(-23, 34, 3, 1.6, 'none', 'stroke="#fff" stroke-width="1.2" opacity=".6"'); }
+      for (const [x, z] of [[21, 22], [28, 28], [29, 21], [22, 29]]) s += ell(x, z, 1.1, 1.1, '#4fae4a') + ell(x + .3, z - .2, .35, .35, '#ff8fb0');
+      s += ell(25, 25, 3.4, 2, 'none', 'stroke="#fff" stroke-width="1.2" opacity=".6"');
+      s += flat(16.2, 24.4, 19, 25.6, '#b07a4a', 'stroke="#8a5a32" stroke-width="1"'); }   // the little jetty
     // the glass bridge beyond the south gate: glass tiles over a dark chasm
     s += poly([iso(-5, 49), iso(5, 49), iso(5, 58), iso(-5, 58)], '#2b2f4a') + poly([iso(-5, 58), iso(5, 58), iso(5, 58, -3), iso(-5, 58, -3)], '#1d2036');
     for (let i = 0; i < 4; i++) for (const dx of [-2.1, 2.1]) s += flat(dx - 1.6, 49.6 + i * 2.1, dx + 1.6, 51.2 + i * 2.1, (i + (dx > 0)) % 3 === 1 ? 'rgba(170,220,255,.45)' : 'rgba(205,240,255,.95)', 'stroke="#fff" stroke-width="1.3"');
@@ -216,7 +235,8 @@
       h += box(-29.7, -51.6, 4.1, -49.2, 3.5, '#8f2f2c', '#6e2422') + box(4.5, -51.4, 20, -49.4, 3.4, '#8f2f2c', '#6e2422') + box(16.5, -51, 17.5, -50, 4.4, '#4a3a40', '#c45a3a');   // four coaches and the locomotive
       for (let x = -29.2; x < 4; x += 1.4) h += poly(fS(-49.2, x, x + .8, 2.1, 3), '#ffd9a0');
       h += box(-20.6, -45.4, -13.6, -41, 3.7, '#5f5a6c', '#c9b79a');   // the stone station house
-      h += poly([iso(8.9, -52.9, 5.3), iso(10.3, -52.9, 5.3), iso(10.3, -45.6, 5.3), iso(8.9, -45.6, 5.3)], '#b8473f', 'stroke="#8a3530" stroke-width="1"') + `<path d="M${pt(iso(10.3, -46, 5.3))}L${pt(iso(16.7, -46, .5))}" stroke="#b8473f" stroke-width="3"/>`;   // the red footbridge and its stair
+      h += poly([iso(19.3, -52.9, 5.3), iso(20.7, -52.9, 5.3), iso(20.7, -45.6, 5.3), iso(19.3, -45.6, 5.3)], '#b8473f', 'stroke="#8a3530" stroke-width="1"') + `<path d="M${pt(iso(20.7, -46, 5.3))}L${pt(iso(24.5, -46, .5))}" stroke="#b8473f" stroke-width="3"/>`;   // the red footbridge and its stair
+      h += box(5, -46.6, 7.2, -45.6, 1.1, '#a5693a', '#c98f58', .5) + box(4.8, -46.8, 7.4, -45.4, 2.8, '#e04a5a', '#f06a7a', 2.5);   // the chai stall on the platform
       { const a = iso(-20, -41, 4.2), b = iso(-14, -41, 4.2); h += `<text transform="translate(${f1((a[0] + b[0]) / 2)},${f1((a[1] + b[1]) / 2 - 1)}) skewY(30)" text-anchor="middle" font-size="7" font-weight="700" fill="#5a4256">STATION</text>`; }
       add(-46, h); }
     // the bridge over the river: a stone arch paved like the road, rails following its curve
@@ -241,21 +261,32 @@
       for (const [x, hh, c] of bars) l += poly(fS(-13.6, x, x + 1.1, 3.6, 3.6 + hh), c);
       l += poly(fS(-13.6, 11.2, 11.8, 6.2, 6.8), '#ffcf40');
       add(-1, l); }
-    // the games lawn: the Token Tower (stacked blocks) and the Spot Shot target
-    { let t = shadowAt(-22, -8, 3) + box(-24, -10, -20, -6, .4, '#c7a46a');
+    // the games lawn: the Token Tower (stacked blocks) and the Spot Shot stall with its target (V_GAME_SPOTS)
+    { const tx = -26, tz = -7.5; let t = shadowAt(tx, tz, 3) + box(tx - 2, tz - 2, tx + 2, tz + 2, .4, '#c7a46a');
       for (let i = 0; i < 12; i++) { const y = .4 + i * .7, c = i % 2 ? '#e8b04a' : '#f2c46a';
-        if (i % 2) for (const z of [-9.4, -8.2, -7]) { if (i === 9 && z === -8.2) continue; t += box(-23.2, z, -20.8, z + 1.1, y + .7, c, null, y); }
-        else for (const x of [-23.2, -22, -20.8]) { if (i === 10 && x === -22) continue; t += box(x, -9.4, x + 1.1, -6.9, y + .7, c, null, y); } }
-      add(-30, t); }
-    { const P = upright(-31, -10, 3.6, 2.4, 'z'), P2 = upright(-31, -10, 3.6, 1.6, 'z'), P3 = upright(-31, -10, 3.6, .7, 'z');
-      let g = shadowAt(-31, -10, 2) + `<path d="M${pt(iso(-31.8, -10, 0))}L${pt(iso(-31.2, -10, 3))}M${pt(iso(-30.2, -10, 0))}L${pt(iso(-30.8, -10, 3))}" stroke="#6b4426" stroke-width="2.4"/>`;
-      g += `<path d="${smooth(P, true)}" fill="#fff" stroke="#2b2b33" stroke-width="1.4"/><path d="${smooth(P2, true)}" fill="#e8322a"/><path d="${smooth(upright(-31, -10, 3.6, 1.15, 'z'), true)}" fill="#fff"/><path d="${smooth(P3, true)}" fill="#e8322a"/>`;
-      add(-41, g); }
-    // homes in the south-west
-    add(-22 + 13.5, cottage(-22, 7.5, -15, 12.5, '#f6e2c0', '#d0563a'));
-    add(-34 + 12, cottage(-34, 8, -28.5, 12.5, '#f3ecd8', '#5f7bc0'));
-    add(-31 + 21, cottage(-31.5, 16, -26, 20, '#ffe7c4', '#3f9a5a'));
-    for (let x = -35; x <= -14; x += 1.5) add(x + 14.7, box(x, 14.4, x + .3, 14.7, 1, '#fff'));
+        if (i % 2) for (const dz of [-1.4, -.2, 1]) { if (i === 9 && dz === -.2) continue; t += box(tx - 1.2, tz + dz, tx + 1.2, tz + dz + 1.1, y + .7, c, null, y); }
+        else for (const dx of [-1.2, 0, 1.2]) { if (i === 10 && dx === 0) continue; t += box(tx + dx, tz - 1.4, tx + dx + 1.1, tz + 1.1, y + .7, c, null, y); } }
+      add(tx + tz, t); }
+    { const gx = -20.5, gz = -7; let g = shadowAt(gx, gz, 2.4) + box(gx - 1.6, gz - .5, gx + 1.6, gz + .5, 1, '#a5693a', '#c98f58');
+      const P = upright(gx, gz - .2, 3.4, 1.9, 'z'), P2 = upright(gx, gz - .2, 3.4, 1.25, 'z'), P3 = upright(gx, gz - .2, 3.4, .55, 'z');
+      g += `<path d="M${pt(iso(gx - .8, gz - .2, 1))}L${pt(iso(gx - .5, gz - .2, 2.5))}M${pt(iso(gx + .8, gz - .2, 1))}L${pt(iso(gx + .5, gz - .2, 2.5))}" stroke="#6b4426" stroke-width="2.4"/>`;
+      g += `<path d="${smooth(P, true)}" fill="#fff" stroke="#2b2b33" stroke-width="1.4"/><path d="${smooth(P2, true)}" fill="#e8322a"/><path d="${smooth(upright(gx, gz - .2, 3.4, .9, 'z'), true)}" fill="#fff"/><path d="${smooth(P3, true)}" fill="#e8322a"/>`;
+      add(gx + gz, g); }
+    // the homes round the plaza (V_HOMES; Token Brew is drawn above), each in its own pastel, gabled, flat-roofed or with a single slope
+    HOMES.forEach((h, i) => { if (h.cafe) return; const [x0, z0, x1, z1] = homeRect(h);
+      add((x0 + x1) / 2 + (z0 + z1) / 2, h.style === 'gable' ? cottage(x0, z0, x1, z1, h.wall, ROOFS[i % ROOFS.length]) : modern(x0, z0, x1, z1, h.wall, h.storeys || 1, h.style, h.solar)); });
+    // the food stalls along the west road (V_STALLS): counters under coloured awnings, facing the road
+    STALLS.forEach(([x, z, col]) => add(x + z, shadowAt(x, z, 2) + box(x - 1.6, z + .2, x + 1.6, z + .95, 2.7, col, shade(col, 1.2)) + box(x - 1.5, z - .7, x + 1.5, z + .2, 1, '#a5693a', '#c98f58') + box(x - 1.75, z - 1, x + 1.75, z + .9, 2.8, col, '#fff4e0', 2.6)));
+    // the stage (TokenFall Talks): a timber deck, its steel frame and the lit screen
+    add(-9.5 - 20.5, shadowAt(-9.5, -20.5, 4) + box(-12, -24.5, -7, -16.5, .7, '#a5693a', '#c98f58') + box(-12.3, -24.5, -12, -16.5, 4.4, '#4a4a55', '#5a5a66') +
+      poly(fE(-11.98, -23.3, -17.7, 1.6, 4), '#1d2a3a', 'stroke="#8fe8ff" stroke-width="1.4"'));
+    // the Prompt Lab: a glass pavilion with a flat roof
+    add(10 + 26, shadowAt(10, 26, 4) + box(7.7, 23, 12.3, 29, .2, '#cfcabd') + box(7.7, 23, 12.3, 29, 3, '#bfe8f5', 'rgba(191,232,245,.6)', .2) + box(7.2, 22.5, 12.8, 29.5, 3.45, '#e9e4da', '#f4f0e6', 3.2) +
+      `<text transform="translate(${pt(iso(7.4, 26, 3.6))}) skewY(-30)" text-anchor="middle" font-size="6.5" font-weight="700" fill="#2b8fb0">PROMPT LAB</text>`);
+    // TOKEN-1, the little helper robot
+    { const [cx, cy] = iso(2, 23.8); add(25.8, `<ellipse cx="${f1(cx)}" cy="${f1(cy)}" rx="6" ry="2.4" fill="rgba(0,0,0,.22)"/><rect x="${f1(cx - 6)}" y="${f1(cy - 20)}" width="12" height="11" rx="4.5" fill="#fff" stroke="#2b2b33" stroke-width="1.4"/>` +
+      `<rect x="${f1(cx - 4.2)}" y="${f1(cy - 17.4)}" width="8.4" height="4.6" rx="2.3" fill="#2b2f4a"/><circle cx="${f1(cx - 1.8)}" cy="${f1(cy - 15)}" r="1" fill="#8fe8ff"/><circle cx="${f1(cx + 1.8)}" cy="${f1(cy - 15)}" r="1" fill="#8fe8ff"/>` +
+      `<path d="M${f1(cx)} ${f1(cy - 20)}v-4" stroke="#2b2b33" stroke-width="1.4"/><circle cx="${f1(cx)}" cy="${f1(cy - 24.5)}" r="1.6" fill="#ffb347"/><path d="M${f1(cx - 3)} ${f1(cy - 9)}h6l-1 6h-4z" fill="#fff" stroke="#2b2b33" stroke-width="1.2"/>`); }
     // the fountain: a tiered basin with spray
     { let f = ell(0, 0, 4.8, 4.8, '#9a968a', '', 0) + ell(0, 0, 4.8, 4.8, '#d8d3c6', '', .9) + ell(0, 0, 4.1, 4.1, '#4fb0e6', '', .9) + ell(0, 0, 3, 3, '#7fd0f5', 'opacity=".6"', .9);
       f += box(-.5, -.5, .5, .5, 3.2, '#cfcabd', null, .9) + ell(0, 0, 2.2, 2.2, '#bdb8aa', '', 3.2) + ell(0, 0, 2.2, 2.2, '#d8d3c6', '', 3.6) + ell(0, 0, 1.7, 1.7, '#4fb0e6', '', 3.6);
@@ -266,25 +297,20 @@
       add(0, f); }
     // the map board ("you are here" sits on it)
     add(-3.9 + 10.9 - .1, box(-4.8, 10.7, -3, 10.9, 3.2, '#8a5530', '#a5693a', 1.2) + box(-4.7, 10.75, -4.5, 10.85, 1.2, '#5a3a22') + box(-3.3, 10.75, -3.1, 10.85, 1.2, '#5a3a22'));
-    // the picnic lawn south-east: tables, a snack kiosk
-    for (const [x, z] of [[20, 17], [25, 17], [20, 22], [25, 22], [30, 20]]) add(x + z, box(x - 1.4, z - .8, x + 1.4, z + .8, 1.1, '#b07a4a', '#c98f58', .8) + box(x - 1.4, z - 1.5, x + 1.4, z - 1.1, .6, '#8a5a32') + box(x - 1.4, z + 1.1, x + 1.4, z + 1.5, .6, '#8a5a32'));
-    add(18 + 28, box(16.5, 26.5, 20.5, 29.5, 3, '#ffffff', '#4aa0d8') + poly(fS(29.5, 17, 20, 1.2, 2.6), '#ffe0a0', 'stroke="#fff" stroke-width="1.2"') + umbrella(23, 28, '#4aa0d8'));
-    add(22 + 20, person(22.5, 19.5, '#e85aa0') + person(27.5, 21, '#4a7ce0'));
     // the gates
-    add(-44, gate(-44, 0, 'x', '#ffa53a', 'air')); add(44, gate(44, 0, 'x', '#45c45a', 'pune')); add(44.2, gate(0, 44, 'z', '#a27be8', 'glass'));
-    // lamps, benches, people, a cart, a duck
-    for (const [x, z] of [[-9, 4.5], [9, -4.5], [4.5, 9], [-4.5, -9], [-24, 4], [24, -4], [4, 24], [-4, -22], [32, 4], [-32, -4], [4, 36], [3, -40]]) add(x + z, lamp(x, z));
+    add(-40, gate(-40, 0, 'x', '#ffa53a', 'air')); add(40, gate(40, 0, 'x', '#45c45a', 'pune')); add(40.2, gate(0, 40, 'z', '#a27be8', 'glass'));
+    // lamps, benches, people, a cart, ducks
+    for (const [x, z] of LAMPS) add(x + z, lamp(x, z));
     add(-11.3 + 3, bench(-11.3, 3, false)); add(11.3 - 3, bench(11.3, -3, false)); add(-3 + 11.3, bench(3, 11.3)); add(-3 - 11.3, bench(-3, -11.3));
-    for (const [x, z, c] of [[-6, 3, '#e04a5a'], [5, 6, '#4a7ce0'], [-2, -7, '#f0a030'], [7, -2, '#8a5ad8'], [-18, 1.5, '#3fae55'], [26, -1, '#e04a5a'], [1, 18, '#4a7ce0'], [-0.5, 30, '#f0a030'], [17, -6.5, '#2b2b33'], [-20, -12, '#e85aa0'], [-26, -6, '#4a7ce0'], [-22, 30, '#3fae55'], [1, -26, '#e04a5a'], [35, 1, '#8a5ad8'], [-36, -1, '#e8b04a'], [-14, 18.5, '#4a7ce0']]) add(x + z, person(x, z, c));
+    for (const [x, z, c] of [[-6, 3, '#e04a5a'], [5, 6, '#4a7ce0'], [-2, -7, '#f0a030'], [7, -2, '#8a5ad8'], [-18, 1.5, '#3fae55'], [26, -1, '#e04a5a'], [1, 18, '#4a7ce0'], [-0.5, 30, '#f0a030'], [17, -6.5, '#2b2b33'], [-15, -5, '#e85aa0'], [-23, -3.5, '#4a7ce0'], [-21.4, 2.6, '#3fae55'], [1, -26, '#e04a5a'], [35, 1, '#8a5ad8'], [-36, -1, '#e8b04a'], [-3.5, 18.5, '#4a7ce0'], [15.5, 22.5, '#e85aa0'], [-1, -44, '#3fae55']]) add(x + z, person(x, z, c));
     { const [cx, cy] = iso(28, 1.4); add(29.4, box(26.6, .6, 29.6, 2.2, 1, '#e04a5a', '#f06a7a', .3) + box(27.4, .7, 28.9, 2.1, 1.8, '#e04a5a', '#bfe8fa', 1) + `<circle cx="${f1(cx - 9)}" cy="${f1(cy + 2)}" r="2" fill="#222"/><circle cx="${f1(cx + 3)}" cy="${f1(cy + 6)}" r="2" fill="#222"/>`); }
-    { const [cx, cy] = iso(-25, 36); add(11, `<g transform="translate(${f1(cx)},${f1(cy)})"><ellipse cx="0" cy="1" rx="7" ry="2" fill="#2f8fd0"/><path d="M-6 -2q0 4 6 4q6 0 6 -4q-2 1 -4 -1z" fill="#fff"/><circle cx="4" cy="-4.5" r="2.6" fill="#3a8a3a"/><path d="M6.4 -4.5l2.6 .8l-2.6 .8z" fill="#f0a030"/><circle cx="4.6" cy="-5" r=".6" fill="#000"/></g>` +
+    { const [cx, cy] = iso(23, 27); add(50, `<g transform="translate(${f1(cx)},${f1(cy)})"><ellipse cx="0" cy="1" rx="7" ry="2" fill="#2f8fd0"/><path d="M-6 -2q0 4 6 4q6 0 6 -4q-2 1 -4 -1z" fill="#fff"/><circle cx="4" cy="-4.5" r="2.6" fill="#3a8a3a"/><path d="M6.4 -4.5l2.6 .8l-2.6 .8z" fill="#f0a030"/><circle cx="4.6" cy="-5" r=".6" fill="#000"/></g>` +
       `<g transform="translate(${f1(cx + 16)},${f1(cy - 8)}) scale(.7)"><path d="M-6 -2q0 4 6 4q6 0 6 -4q-2 1 -4 -1z" fill="#ffe27a"/><circle cx="4" cy="-4.5" r="2.4" fill="#ffe27a"/><path d="M6.2 -4.5l2.4 .8l-2.4 .8z" fill="#f0a030"/></g>`); }
     // vegetation: scatter trees and bushes where nothing else is
-    const SEG = []; for (const [W, w] of PATHS) for (let i = 0; i < W.length - 1; i++) SEG.push([W[i], W[i + 1], w / 9 + 1.6]);
-    const RECTS = [[-12, -56, 12, -38], [11, -19, 26, -3], [4, -16, 14, -11], [-26, -12, -18, -4], [-34, -13, -28, -7], [-37, 5, -12, 22], [-35, 26, -13, 44], [-7, 46, 7, 60], [-50, -7, -38, 7], [38, -7, 50, 7], [-6, 38, 6, 50], [-6, -44, 6, -26], [24, -1, 31, 4], [16, 13, 33, 31]];
-    const dseg = (x, z, a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz))); return Math.hypot(x - a[0] - t * dx, z - a[1] - t * dz); };
-    const free = (x, z, m) => (Math.abs(x / 55) ** 2.2 + Math.abs((z - 3) / 53) ** 2.2) ** (1 / 2.2) < .93 && Math.hypot(x, z) > 17 + m && Math.abs(z + 33 - 2.2 * Math.sin(x / 9)) > 6 + m &&
-      SEG.every(([a, b, r]) => dseg(x, z, a, b) > r + m) && RECTS.every(([a, b, c, d]) => x < a - m || x > c + m || z < b - m || z > d + m);
+    const RECTS = [[-34, -56, 27, -38], [-14, -12, 14, 12], [-29, -10.5, -15.5, -1.5], [-28.5, 3.5, -14.5, 7.5], [-13, -25.5, -5, -15.5], [6.5, 21.5, 13.5, 30.5], [4, -16, 14, -11],
+      [-44, -7, -36, 7], [36, -7, 44, 7], [-7, 36, 7, 60], [28.5, -9, 36, -4], [-44, -7, -39, -3], ...ROADS.map(([a, b, c, d]) => [a - 1, b - 1, c + 1, d + 1]), ...HOMES.map((h) => { const [a, b, c, d] = homeRect(h); return [a - 1.2, b - 1.2, c + 1.2, d + 1.2]; })];
+    const free = (x, z, m) => (Math.abs(x / 55) ** 2.2 + Math.abs((z - 3) / 53) ** 2.2) ** (1 / 2.2) < .93 && Math.abs(z + 34) > 5 + m && Math.hypot(x - 25, z - 25) > 10 + m &&
+      RECTS.every(([a, b, c, d]) => x < a - m || x > c + m || z < b - m || z > d + m);
     const placed = [];
     for (let n = 0, tries = 0; n < 62 && tries < 3000; tries++) {
       const x = -60 + rnd() * 120, z = -54 + rnd() * 114; if (!free(x, z, 1.2) || placed.some((p) => Math.hypot(p[0] - x, p[1] - z) < 5.2)) continue;
@@ -300,16 +326,18 @@
     s += `<g class="wm-cloud" fill="#fff" opacity=".85">` + [[120, 300, 1], [1150, 420, .8], [560, 760, .9], [880, 60, .7]].map(([x, y, k]) => `<g transform="translate(${x},${y}) scale(${k})"><ellipse cx="0" cy="0" rx="40" ry="14"/><ellipse cx="-14" cy="-10" rx="18" ry="14"/><ellipse cx="12" cy="-14" rx="22" ry="16"/></g>`).join('') + `</g>`;
     s += `<g class="wm-birds" fill="none" stroke="#3b4a5a" stroke-width="1.8" stroke-linecap="round">` + [[760, 60], [782, 70], [770, 84], [300, 640]].map(([x, y]) => `<path d="M${x - 6} ${y}q3 -4 6 0q3 -4 6 0"/>`).join('') + `</g>`;
     // ---- badges, names, gate pills ----
-    s += badge(5, -47, 6.5, 'train') + badge(0, 0, 9, 'fountain') + badge(18, -13.5, 7, 'cup') + badge(-22, -8, 9.2, 'tower') + badge(-31, -10, 6.2, 'target') + badge(9, -13.8, 7.8, 'board') + badge(-18.5, 10, 7, 'home') + badge(-24, 34, 1, 'duck') + badge(18.5, 28, 5, 'cup');
-    s += name(18, -13.5, -1.2, 'Token Brew') + name(-22, -6, -1.6, 'Token Tower') + name(-31, -8, -1.6, 'Spot Shot') + name(9, -12, -.6, 'Leaderboard') + name(-25, 16, -2.2, 'Homes') + name(-24, 42, -1, 'Pond') + name(0, 13.5, -1.2, 'Plaza', 12) + name(36, -36, 0, 'River', 12);
-    s += pill(-44, 0, 15, 'Airport', '#f0a030') + pill(44, 0, 15, 'Pune', '#3fae55') + pill(0, 44, 15, 'Glass Bridge', '#8f6ad8') + pill(0, -47, 9, 'Station', '#e04a5a');
+    s += badge(5, -47, 6.5, 'train') + badge(0, 0, 9, 'fountain') + badge(20, -13.5, 7, 'cup') + badge(-26, -7.5, 9.2, 'tower') + badge(-20.5, -7.2, 4.6, 'target') + badge(8.6, -13.8, 7.8, 'board') +
+      badge(-19, -12.5, 4.2, 'home') + badge(25, 25, 1, 'duck') + badge(10, 26, 3.6, 'lab') + badge(-21.4, 5.6, 3, 'food') + badge(2, 23.8, 4.2, 'bot');
+    s += name(15, -19.5, 4.6, 'Token Brew') + name(-26, -5, -1.6, 'Token Tower') + name(-19.5, -4.2, -1.6, 'Spot Shot') + name(8.6, -12, -.6, 'Leaderboard') + name(-27, 25.5, -2.2, 'Homes') + name(25, 35, -1, 'Pond') +
+      name(0, 13.5, -1.2, 'Plaza', 12) + name(36, -36, 0, 'River', 12) + name(-21.4, 9, -1, 'Food stalls', 12) + name(10, 31, -1, 'Prompt Lab', 12) + name(-9.5, -20.5, 5.6, 'Stage', 12) + name(4.5, 26.5, -1, 'TOKEN-1', 11);
+    s += pill(-40, 0, 15, 'Airport', '#f0a030') + pill(40, 0, 15, 'Pune', '#3fae55') + pill(0, 40, 15, 'Glass Bridge', '#8f6ad8') + pill(0, -47, 9, 'Station', '#e04a5a');
     // ---- you are here: drawn live on top when the map opens (see aim layer below) ----
     // ---- cards beyond the portals ----
-    s += card(16, 16, 254, iso(-44, 0, 11), '#f0a030', 'Airport portal', pvPlane, ['Fly to Pleasanton (US office)', 'The Calfus office in California']);
-    s += card(1010, 512, 256, iso(44, 0, 11), '#3fae55', 'Pune portal', pvCity, ['Crescent Bay → HQ floor', 'Carrom table on the HQ floor', 'ABZ office, 15th floor']);
-    s += card(16, 560, 254, iso(0, 44, 2), '#8f6ad8', 'Glass Bridge', pvGlass, ['Step on the right tile', 'Questions on understanding']);
+    s += card(16, 16, 254, iso(-40, 0, 11), '#f0a030', 'Airport portal', pvPlane, ['Fly to Pleasanton (US office)', 'The Calfus office in California']);
+    s += card(1010, 512, 256, iso(40, 0, 11), '#3fae55', 'Pune portal', pvCity, ['Crescent Bay → HQ floor', 'Carrom table on the HQ floor', 'ABZ office, 15th floor']);
+    s += card(16, 560, 254, iso(0, 40, 2), '#8f6ad8', 'Glass Bridge', pvGlass, ['Step on the right tile', 'Questions on understanding']);
     // ---- legend ----
-    { const L = [['train', 'Station'], ['fountain', 'Plaza &amp; fountain'], ['cup', 'Token Brew'], ['board', 'Leaderboard'], ['tower', 'Token Tower'], ['target', 'Spot Shot'], ['home', 'Homes'], ['duck', 'Pond'], ['portal', 'Portal: travel'], ['pin', 'You are here']];
+    { const L = [['train', 'Station'], ['fountain', 'Plaza &amp; fountain'], ['cup', 'Token Brew'], ['board', 'Leaderboard'], ['tower', 'Token Tower'], ['target', 'Spot Shot'], ['home', 'Homes'], ['duck', 'Pond'], ['food', 'Food stalls'], ['lab', 'Prompt Lab'], ['bot', 'TOKEN-1'], ['portal', 'Portal: travel'], ['pin', 'You are here']];
       const x = 1016, y = 14, w = 250, h = 30 + Math.ceil(L.length / 2) * 28 + 8;
       s += `<g><rect x="${x}" y="${y + 5}" width="${w}" height="${h}" rx="16" fill="rgba(20,50,70,.22)"/><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="16" fill="#fff"/><text x="${x + 16}" y="${y + 24}" font-size="14" font-weight="700" fill="#3f6a1a" letter-spacing="1">MAP KEY</text>` +
         L.map((l, i) => { const lx = x + 12 + (i % 2) * 120, ly = y + 34 + Math.floor(i / 2) * 28; return `<use xlink:href="#g-${l[0]}" x="${lx}" y="${ly}" width="20" height="20"/><text x="${lx + 27}" y="${ly + 15}" font-size="13" font-weight="600" fill="#333">${l[1]}</text>`; }).join('') + '</g>'; }
@@ -329,9 +357,10 @@
   const markup = () => cache || (cache = svg());
   // ---- click to go: places on the map (their badge or pill, and where in the world you end up), else any open ground ----
   const HOT = [
-    ['the station', 5, -47, 6.5, -32, .3, -46.6], ['the fountain', 0, 0, 9, -32, 0, 5], ['Token Brew', 18, -13.5, 7, -32, 18.1, -7], ['the Leaderboard', 9, -13.8, 7.8, -32, 8.6, -9.2],
-    ['Token Tower', -22, -8, 9.2, -32, -26, -3.2], ['Spot Shot', -31, -10, 6.2, -32, -20.5, -2.2], ['the homes', -18.5, 10, 7, -32, -16.2, -7], ['the pond', -24, 34, 1, -32, 16.4, 23.8],
-    ['the Prompt Lab', 18.5, 28, 5, -32, 6.3, 24.8], ['the Airport portal', -44, 0, 15, 0, -40, 0], ['the Pune portal', 44, 0, 15, 0, 40, 0], ['the Glass Bridge', 0, 44, 15, 0, 0, 40], ['the station', 0, -47, 9, 0, .3, -46.6],
+    ['the station', 5, -47, 6.5, -32, .3, -46.6], ['the fountain', 0, 0, 9, -32, 0, 5], ['Token Brew', 20, -13.5, 7, -32, 18.1, -7], ['the Leaderboard', 8.6, -13.8, 7.8, -32, 8.6, -9.2],
+    ['Token Tower', -26, -7.5, 9.2, -32, -26, -3.2], ['Spot Shot', -20.5, -7.2, 4.6, -32, -20.5, -2.2], ['the homes', -19, -12.5, 4.2, -32, -16.2, -7], ['the pond', 25, 25, 1, -32, 15.4, 25],
+    ['the Prompt Lab', 10, 26, 3.6, -32, 6.3, 24.8], ['the food stalls', -21.4, 5.6, 3, -32, -21.4, 2.2], ['TOKEN-1', 2, 23.8, 4.2, -32, 2, 21.6],
+    ['the Airport portal', -40, 0, 15, 0, -40, 0], ['the Pune portal', 40, 0, 15, 0, 40, 0], ['the Glass Bridge', 0, 40, 15, 0, 0, 40], ['the station', 0, -47, 9, 0, .3, -46.6],
   ];
   const SVGNS = 'http://www.w3.org/2000/svg';
   let svgEl = null, aim = null, me = null, target = null;
