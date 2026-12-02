@@ -11,6 +11,11 @@ function faceBox(w, h, d, mats, x, y, z) {
 function flowerBox(x, y, z, w, parent) {
   box(w, .22, .24, MAT.pot, x, y, z, { cast: false, p: parent });
   const n = Math.max(2, Math.round(w / .4));
+  if (Greenery.on()) {   // High: a row of leafy flowers in the place's own blossom colour (greenery.js); the decor random numbers are drawn just the same
+    for (let i = 0; i < n * 3; i++) decorRandom();
+    const into = parent ? Greenery.local() : null; Greenery.boxFlowers(x, y + .22, z, w, into); if (into) Greenery.defer(parent, into);
+    return;
+  }
   for (let i = 0; i < n; i++) {
     const bx = x - w / 2 + (i + .5) * w / n, m = add(new THREE.Mesh(jitterSphere(.16 + decorRandom() * .06, 1), decorRandom() < .3 ? MAT.leafLav : MAT.leafA), parent, false); m.position.set(bx, y + .3, z);
     if (decorRandom() < .6) { const b = add(new THREE.Mesh(new THREE.SphereGeometry(.06, 10, 8), MAT.blossom), parent, false); b.position.set(bx + .06, y + .46, z + .1); }

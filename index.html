@@ -5,21 +5,29 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>TokenFall Lobby</title>
 <script src="js/fresh-start.js?v=1"></script>
+<script>
+// the start menus (launcher/start.js) or straight into the game? Decided here, before the first paint: a deep link (?zone= / ?at=) or a reload of a
+// tab already past the menus skips them. With the menus the page opens on the launcher's own backdrop (css/game.css), never on the loading screen
+(function () { var q = new URLSearchParams(location.search), seen = false; try { seen = sessionStorage.getItem('tf.started') === '1'; } catch (e) {}
+  if (!q.has('zone') && !q.has('at') && !seen) document.documentElement.classList.add('tf-menu'); })();
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="css/typography.css?v=104">
-<link rel="stylesheet" href="css/game.css?v=7">
+<link rel="stylesheet" href="css/game.css?v=8">
 <link rel="stylesheet" href="css/storybook.css?v=6">
-<link rel="stylesheet" href="css/token1.css?v=6">
+<link rel="stylesheet" href="css/token1.css?v=9">
 <link rel="stylesheet" href="css/encounter.css?v=5">
 <link rel="stylesheet" href="css/char-select.css?v=21">
-<link rel="stylesheet" href="css/settings.css?v=109">
-<link rel="stylesheet" href="css/world-map.css?v=4">
+<link rel="stylesheet" href="css/username.css?v=3">
+<link rel="stylesheet" href="css/settings.css?v=110">
+<link rel="stylesheet" href="css/world-map.css?v=7">
 <link rel="stylesheet" href="css/sticker-logo.css?v=2">
 <link rel="stylesheet" href="css/mode-cards.css?v=10">
 </head>
 <body>
 <canvas id="c"></canvas>
+<div id="launcher"></div>   <!-- the start menus (launcher/start.js); before #ui so the first paint is already covered by its backdrop -->
 <div id="ui">
   <div id="tags"></div>
   <div id="prompt" class="panel"></div>
@@ -49,13 +57,14 @@
   </script>
 </div>
 
-<div id="launcher"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="launcher/office-city.js?v=7"></script>
 <script src="launcher/office-room.js?v=22"></script>
-<script src="launcher/tokenfall-launcher.js?v=27"></script>
-<script src="launcher/start.js?v=4"></script>
-<script src="launcher/char-select-screen.js?v=15"></script>
+<script src="launcher/tokenfall-launcher.js?v=28"></script>
+<script src="launcher/start.js?v=7"></script>
+<script src="launcher/char-select-screen.js?v=18"></script>
+<script src="launcher/username-service.js?v=1"></script>
+<script src="launcher/username-screen.js?v=3"></script>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script src="js/libs/anime.umd.min.js?v=4.5.0"></script>
@@ -94,16 +103,16 @@
 <script src="js/kitchen-play.js?v=16"></script>
 <script src="js/kitchen-progress.js?v=2"></script>
 <script src="js/storycorner.js?v=2"></script>
-<script src="js/ambience.js?v=110"></script>
-<script src="js/dreamworld.js?v=8"></script>
-<script src="js/daylight.js?v=8"></script>
+<script src="js/ambience.js?v=111"></script>
+<script src="js/dreamworld.js?v=10"></script>
+<script src="js/daylight.js?v=10"></script>
 <script src="js/game/game-events.js?v=3"></script>
 <script src="js/game/token1-meter.js?v=2"></script>
 <script src="js/game/token1-follow.js?v=4"></script>
-<script src="js/game/token1-lines.js?v=5"></script>
-<script src="js/game/token1-ui.js?v=5"></script>
-<script src="js/game/token1.js?v=11"></script>
-<script src="js/game/encounter-script.js?v=10"></script>
+<script src="js/game/token1-lines.js?v=6"></script>
+<script src="js/game/token1-ui.js?v=6"></script>
+<script src="js/game/token1.js?v=14"></script>
+<script src="js/game/encounter-script.js?v=11"></script>
 <script src="js/game/model-snapshot.js?v=3"></script>
 <script src="js/game/arena-models.js?v=3"></script>
 <script src="js/game/encounter-arena.js?v=3"></script>
@@ -128,11 +137,11 @@ const TOKEN1_ON = true;
 (window.TokenFallReady = window.TokenFallReady || []).push((TF) => Encounter.install(TF));
 (window.TokenFallReady = window.TokenFallReady || []).push((TF) => Music.install(TF));
 </script>
-<script src="js/game/setup.js?v=5"></script>
+<script src="js/game/setup.js?v=6"></script>
 <script src="js/game/palette.js?v=1"></script>
 <script src="js/models/calfus-c.js?v=1"></script>
 <script src="js/game/textures.js?v=8"></script>
-<script src="js/game/geometry.js?v=10"></script>
+<script src="js/game/geometry.js?v=13"></script>
 <script src="js/game/paving-layout.js?v=1"></script>
 <script src="js/game/paving.js?v=2"></script>
 <script src="js/game/kerb.js?v=1"></script>
@@ -141,54 +150,59 @@ const TOKEN1_ON = true;
 <script src="js/libs/meshopt-decoder.js?v=1"></script>
 <script src="js/model-files.js?v=7"></script>
 <script src="js/models/road-tex.js?v=3"></script>
+<script src="js/models/grass-tex.js?v=1"></script>
 <script src="js/models/token1-bot.js?v=102"></script>
-<script src="js/game/props.js?v=5"></script>
-<script src="js/game/buildings.js?v=24"></script>
+<script src="js/game/props.js?v=10"></script>
+<script src="js/game/buildings.js?v=25"></script>
 <script src="js/game/crescent-bay.js?v=29"></script>
 <script src="js/game/portals.js?v=2"></script>
 <script src="js/game/leaderboard.js?v=3"></script>
 <script src="js/game/fountain-water.js?v=102"></script>
 <script src="js/game/river.js?v=2"></script>
 <script src="js/game/arch-bridge.js?v=6"></script>
-<script src="js/game/lobby-village.js?v=129"></script>
-<script src="js/game/station.js?v=25"></script>
-<script src="js/game/far-country.js?v=4"></script>
-<script src="js/game/carriage.js?v=10"></script>
+<script src="js/game/lobby-village.js?v=137"></script>
+<script src="js/game/station.js?v=27"></script>
+<script src="js/game/carriage.js?v=11"></script>
 <script src="js/game/village-ai.js?v=105"></script>
 <script src="js/game/village-robots.js?v=2"></script>
-<script src="js/game/areas.js?v=14"></script>
-<script src="js/game/office-kit.js?v=16"></script>
+<script src="js/game/areas.js?v=16"></script>
+<script src="js/game/office-kit.js?v=18"></script>
 <script src="js/game/office-hq.js?v=12"></script>
 <script src="js/game/office-hq4.js?v=32"></script>
 <script src="js/game/abz-city.js?v=5"></script>
 <script src="js/game/office-abz.js?v=115"></script>
-<script src="js/game/airport.js?v=23"></script>
-<script src="js/game/airport-apron.js?v=20"></script>
-<script src="js/game/airport-jets.js?v=3"></script>
+<script src="js/game/airport.js?v=27"></script>
+<script src="js/game/airport-apron.js?v=23"></script>
+<script src="js/game/airport-jets.js?v=6"></script>
+<script src="js/game/airport-sky.js?v=1"></script>
 <script src="js/game/airport-assets.js?v=4"></script>
-<script src="js/game/office-us.js?v=5"></script>
-<script src="js/game/office-blr.js?v=13"></script>
+<script src="js/game/airport-upper.js?v=9"></script>
+<script src="js/game/office-us.js?v=6"></script>
+<script src="js/game/office-blr.js?v=14"></script>
 <script src="js/game/office-cb3.js?v=38"></script>
 <script src="js/game/stairwell.js?v=16"></script>
 <script src="js/game/lift-car.js?v=13"></script>
+<script src="js/game/blr-leave.js?v=2"></script>
 <script src="js/models/autorickshaw.js?v=1"></script>
-<script src="js/game/city.js?v=15"></script>
-<script src="js/game/pune.js?v=162"></script>
-<script src="js/game/build-areas.js?v=8"></script>
+<script src="js/game/city.js?v=19"></script>
+<script src="js/game/pune.js?v=169"></script>
+<script src="js/game/build-areas.js?v=10"></script>
 <script src="js/game/effects.js?v=4"></script>
+<script src="js/game/greenery.js?v=5"></script>
 <script src="js/game/grounding.js?v=1"></script>
 <script src="js/game/chatter.js?v=1"></script>
 <script src="js/game/char-select.js?v=9"></script>
-<script src="js/game/characters.js?v=26"></script>
+<script src="js/game/characters.js?v=30"></script>
 <script src="js/game/ui.js?v=7"></script>
-<script src="js/game/settings.js?v=5"></script>
-<script src="js/game/world-map.js?v=15"></script>
+<script src="js/game/settings.js?v=6"></script>
+<script src="js/game/world-map.js?v=23"></script>
+<script src="js/game/zone-maps.js?v=3"></script>
 <script src="js/game/post.js?v=5"></script>
 <script src="js/game/walk-to.js?v=112"></script>
-<script src="js/game/transit.js?v=3"></script>
-<script src="js/game/loop.js?v=133"></script>
+<script src="js/game/transit.js?v=4"></script>
+<script src="js/game/loop.js?v=140"></script>
 <script src="js/game/ambient.js?v=1"></script>
 <script src="js/game/groundlife.js?v=1"></script>
-<script src="js/game/main.js?v=24"></script>
+<script src="js/game/main.js?v=32"></script>
 </body>
 </html>

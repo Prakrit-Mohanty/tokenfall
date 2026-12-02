@@ -81,3 +81,5 @@ html body #ui .pl-tip em { font-style: normal; color: #c9773a; font-weight: 600;
 /* the place panel opens the lobby map (walk-to.js) */
 html body #ui #loc { pointer-events: auto; cursor: pointer; transition: transform .15s; }
 html body #ui #loc:hover { transform: translateY(-2px); }
+html body #ui .st-seg button:disabled { opacity: .45; cursor: default; }
+html body #ui .st-note { margin: -2px 0 0; font-size: 13px; color: #9a8466; text-align: right; }   /* under the Graphics row: a change reloads the world */

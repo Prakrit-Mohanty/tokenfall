@@ -392,7 +392,7 @@ function stationBuild() {
   const train = new THREE.Group(); train.userData.dyn = true; scene.add(train); train.position.set(0, 0, Z);
   const first = CARRIAGE.platformCoach(train, RAIL, 1.42), LM = first.length;   // its corridor side flush with the platform edge
   const coaches = [1, 2, 3].map((i) => ({ x: -i * (LM + .32) }));
-  CARRIAGE.platformRake(train, RAIL, 1.42, coaches.map((c) => c.x));
+  const rake = CARRIAGE.platformRake(train, RAIL, 1.42, coaches.map((c) => c.x));
   { const x0 = coaches[coaches.length - 1].x - LM / 2 - .3, x1 = 20; contact((x0 + x1) / 2, Z, (x1 - x0) / 2, 1.7, 0, .145); }
   // the coaches' name, in the gold serif of the locomotive's plates, where the model's own lettering was (carriage.js unletter): both sides of all four, one draw
   { const tex = canvasTex(512, 64, (g) => {
@@ -431,11 +431,52 @@ function stationBuild() {
     travel({ to: 'carriage', zone: 'lobby', kind: 'carriage', label: 'Bengaluru Express', at: CARRIAGE.inside(i), dir: CARRIAGE.faces(i) });
   };
   doors.forEach((x, i) => INTER.push({ x, z: STATION.board + .25, r: 1.5, label: 'Bengaluru Express', verb: i ? 'Step aboard · rear door' : 'Step aboard · front door', act: () => board(i) }));
-  // a click anywhere on the carriage: the nearer door, at once if you are at it, else walk over first and board on arrival
-  first.click = () => {
-    const i = Math.abs(hero.x - doors[0]) < Math.abs(hero.x - doors[1]) ? 0 : 1, x = doors[i];
-    if (Math.hypot(hero.x - x, hero.y - STATION.board) < 1.8) board(i); else if (typeof walkStartAt === 'function') walkStartAt(x, STATION.board + .25, 'the Bengaluru Express', () => board(i));
+  // ...but nobody has to find a door: anywhere along the four coaches you can get on. Walk up against a coach's side and you are taken aboard
+  // at once, into the compartment nearest where you stood, beside its bench (its "Sit and ride to Bengaluru" in reach); a little further back on
+  // the platform, E does the same. Stepping off puts you back at the edge, so walking up again only boards once you have stepped away from it.
+  const trainX0 = coaches[coaches.length - 1].x - LM / 2, trainX1 = LM / 2, seats = first.seatXs;
+  const seatNear = (x) => seats.reduce((b, s, i) => (Math.abs(x - s) < Math.abs(x - seats[b]) ? i : b), 0);
+  const sitAboard = () => {
+    if (traveling || playerLocked) return;
+    if (typeof walkStop === 'function') walkStop(false);
+    const i = seatNear(hero.x);
+    travel({ to: 'carriage', zone: 'lobby', kind: 'carriage', label: 'Bengaluru Express', at: CARRIAGE.seat(i) || CARRIAGE.inside(1), dir: 'up' });
   };
+  const along = { x: 0, z: STATION.board + .25, r: 0, label: 'Bengaluru Express', verb: 'Step aboard', act: sitAboard };
+  INTER.push(along);
+  let edgeArmed = false;
+  anim.push(() => {
+    if (typeof hero === 'undefined' || !hero) return;
+    if (zone !== 'lobby' || S.phase) { along.r = 0; edgeArmed = false; return; }   // back from the carriage you stand at the edge: not armed until you step away
+    const beside = hero.x > trainX0 - .5 && hero.x < trainX1 + .5;
+    along.r = beside ? 1.9 : 0;
+    if (!beside) return;
+    along.x = Math.max(trainX0 + .3, Math.min(trainX1 - .3, hero.x));
+    const touching = hero.y < STATION.board + .35;   // right up against the coach
+    if (!touching) edgeArmed = true;
+    else if (edgeArmed && !traveling && !playerLocked && !dialog) { edgeArmed = false; sitAboard(); }
+  });
+  // a click anywhere on the train's coaches: aboard at once if you are beside it, else walk to the platform edge there first
+  first.click = rake.click = () => {
+    const x = Math.max(trainX0 + .3, Math.min(trainX1 - .3, hero.x));
+    if (Math.abs(hero.y - STATION.board) < 2 && hero.x > trainX0 - .5 && hero.x < trainX1 + .5) sitAboard();
+    else if (typeof walkStartAt === 'function') walkStartAt(x, STATION.board + .25, 'the Bengaluru Express', sitAboard);
+  };
+  // the lobby map's Bengaluru Express card (world-map.js): the whole trip in one click. Run to the platform edge beside the nearest coach, step
+  // aboard (by the walk's end, or by walking up against the coach, whichever comes first), take a breath in the compartment, then the same departure
+  // as E on its bench. A walk called off on the way (a key, or no way there) calls the ride off too
+  let rideOn = false;
+  const ride = () => {
+    if (traveling || playerLocked || zone !== 'lobby' || S.phase) return false;
+    if (Math.abs(hero.y - STATION.board) < 2 && hero.x > trainX0 - .5 && hero.x < trainX1 + .5) { rideOn = true; sitAboard(); return true; }
+    if (typeof walkStartAt !== 'function' || !walkStartAt(Math.max(trainX0 + .3, Math.min(trainX1 - .3, hero.x)), STATION.board + .25, 'the Bengaluru Express', sitAboard)) return false;
+    rideOn = true; return true;
+  };
+  life.push(() => {
+    if (!rideOn) return;
+    if (zone === 'lobby' && !traveling && !walkTo) { rideOn = false; return; }   // the walk ended without boarding
+    if (zone === 'carriage' && !traveling) { rideOn = false; setTimeout(() => { if (zone === 'carriage' && !traveling && !S.phase) depart(); }, 900); }
+  });
   // ---- departure: sit down in a compartment (carriage.js) and the view cuts back out to the platform, hidden and still: you are aboard. The camera
   // stands back along the platform as the engine whistles and pulls away east in great white chuffs, faster and faster, off the island's edge,
   // and you step off in the Calfus Bengaluru office (office-blr.js); then the train is put back at the platform for next time ----
@@ -498,7 +539,7 @@ function stationBuild() {
     }
     steam.step(dt);
   });
-  window.lobbyStation = { train, state: S, steam, chimney: CH, depart };
+  window.lobbyStation = { train, state: S, steam, chimney: CH, depart, ride };
 }
 function vStation() {
   const s0 = seed, d0 = decorSeed;

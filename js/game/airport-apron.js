@@ -1,7 +1,7 @@
 // TokenFall: the view through Pune Airport's glass wall. A chunky storybook airliner (lathe-turned fuselage with a painted livery,
 // swept wings, engines with spinning fans, an upswept tail), the apron with our own plane docked at Gate 7, a concourse across the way
 // with planes at its jet bridges, two planes that slowly taxi past the window, take off and later land again, a baggage train
-// looping round our plane, a tower, a hangar and drifting clouds. A window seat lets you sit and watch it all.
+// looping round our plane, a tower, and beyond it all the far view (airport-sky.js). A window seat lets you sit and watch it all.
 // Classic script: shares one global scope with the other js/game files; buildApron(cx, cz) is called from buildAirport (airport.js).
 
 const AP_LIVERY = [
@@ -12,6 +12,11 @@ const AP_LIVERY = [
   { main: '#f2a03a', acc: '#3a7a5a', name: 'GPU AIR' },
 ];
 const AP_L = 19, AP_R = 1.35, AP_Y = 2.4;   // fuselage length, radius, centre height
+// the concourse across the apron: its stands' x (gates 21 to 24; 22 is the gate planes' own) and the line their noses stop at. Spaced so no two
+// wings overlap and every wing keeps a metre or more from the taxiways' long legs at x = +-55; the taxiway in front of the window runs at
+// AP_TW, halfway between our planes' tails (Gate 7 and Gate 12, about z = -34) and the concourse planes' tails (about z = -61), so a
+// taxiing plane's wings (12 m each side) pass clear of both
+const AP_GATES = [-32.5, -10, 14.7, 34.6], AP_STAND = -83, AP_TW = -47.5, AP_TURN = AP_TW - 10;
 const AP_ONCE = {};
 // the blinking lights of planes that are running: one shared strobe and beacon material, flashed from buildApron's anim
 const AP_FLASH = { strobe: new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0 }), beacon: new THREE.MeshStandardMaterial({ color: 0xff3a2a, emissive: 0xff2a1a, emissiveIntensity: 0 }) };
@@ -252,9 +257,9 @@ function apStandDecal(num) {
 }
 function apMarkings(X, Z, gp, RW) {
   const white = apMat('white', 0xf6f6f2), yellow = apMat('yel', 0xf2c418, { roughness: .8 });
-  // our stand (nose at z -14, plane along -z) and the four concourse stands (nose at z -75, along +z)
+  // our stand (nose at z -14, plane along -z) and the four concourse stands (nose at AP_STAND, along +z)
   const d = gp(24, 36, apStandDecal('7'), X(9.8), Z(-14 - 18 + .5), .011); d.castShadow = false;
-  ['21', '22', '23', '24'].forEach((n, i) => { const m = gp(24, 36, apStandDecal(n), X(-30 + i * 20), Z(-75 + 18 - .5), .011); m.rotation.z = Math.PI; });
+  ['21', '22', '23', '24'].forEach((n, i) => { const m = gp(24, 36, apStandDecal(n), X(AP_GATES[i]), Z(AP_STAND + 18 - .5), .011); m.rotation.z = Math.PI; });
   // runway: edge lines, touchdown-zone bars, aiming points and its numbers
   for (const s of [-1, 1]) gp(250, .4, white, X(0), Z(RW + s * 5.6), .006);
   for (const [x0, dir] of [[-104, 1], [98, -1]]) for (let k = 0; k < 3; k++) for (const s of [-1, 1]) gp(6, .7, white, X(x0 + dir * (18 + k * 12)), Z(RW + s * 2.6), .006);
@@ -267,8 +272,8 @@ function apMarkings(X, Z, gp, RW) {
   const wl = apMat('rwLight', 0xffffff, { emissive: 0xfff6d8, emissiveIntensity: 1.2 }), bl = apMat('twLight', 0x4a7aff, { emissive: 0x3a6aff, emissiveIntensity: 1.3 }), post = apMat('ltPost', 0x6a6e74);
   const light = (m, x, z) => { box(.08, .3, .08, post, X(x), 0, Z(z), { cast: false }); const c = new THREE.Mesh(apOnce('ltCap', () => new THREE.SphereGeometry(.1, 8, 6)), m); c.position.set(X(x), .34, Z(z)); scene.add(c); };
   for (let x = -120; x <= 120; x += 10) for (const s of [-1, 1]) light(wl, x, RW + s * 6.4);
-  for (let z = -56; z >= RW + 14; z -= 6) for (const x of [-62.5, -47.5, 47.5, 62.5]) light(bl, x, z);
-  for (let x = -40; x <= 40; x += 8) for (const s of [-1, 1]) light(bl, x, -42 + s * 7.5);
+  for (let z = AP_TURN - 4; z >= RW + 14; z -= 6) for (const x of [-62.5, -47.5, 47.5, 62.5]) light(bl, x, z);
+  for (let x = -40; x <= 40; x += 8) for (const s of [-1, 1]) light(bl, x, AP_TW + s * 7.5);
   // taxiway signs: black-on-yellow direction boards and a red runway-holding sign at each runway entry
   const sign = (x, z, ry, parts) => {
     const W = 512, H = 96, cv = apCanvas(W, H, (g) => {
@@ -279,9 +284,10 @@ function apMarkings(X, Z, gp, RW) {
     const sg = new THREE.Mesh(new THREE.BoxGeometry(3.2, .7, .3), [bodyM, bodyM, bodyM, bodyM, fm, fm]); sg.position.set(X(x), .75, Z(z)); sg.rotation.y = ry; sg.castShadow = true; scene.add(sg);
     for (const s of [-1.2, 1.2]) box(.12, .45, .12, post, X(x) + Math.cos(ry) * s, 0, Z(z) - Math.sin(ry) * s, { cast: false });
   };
-  sign(-64, -60, Math.PI / 2, [['B', '#1e1e22', '#f2c418', .3], ['← 27', '#f2c418', '#1e1e22', .7]]);
-  sign(64, -60, -Math.PI / 2, [['B', '#1e1e22', '#f2c418', .3], ['09 →', '#f2c418', '#1e1e22', .7]]);
-  for (const x of [-64, 64]) sign(x, RW + 14, x < 0 ? Math.PI / 2 : -Math.PI / 2, [['27-09', '#c8241e', '#ffffff', 1]]);
+  // (beyond the wingtips of a plane on the long legs at x = +-55: a wing reaches 12 m out)
+  sign(-69, -62, Math.PI / 2, [['B', '#1e1e22', '#f2c418', .3], ['← 27', '#f2c418', '#1e1e22', .7]]);
+  sign(69, -62, -Math.PI / 2, [['B', '#1e1e22', '#f2c418', .3], ['09 →', '#f2c418', '#1e1e22', .7]]);
+  for (const x of [-69, 69]) sign(x, RW + 14, x < 0 ? Math.PI / 2 : -Math.PI / 2, [['27-09', '#c8241e', '#ffffff', 1]]);
   sign(-22, -33, 0, [['A', '#1e1e22', '#f2c418', .3], ['GATES 21-24 ↑', '#f2c418', '#1e1e22', .7]]);
 }
 // the work around a parked plane, all at our Gate 7 plane unless noted; a wind sock by the runway
@@ -312,23 +318,23 @@ function apEquipment(X, Z, dynRoot) {
     bx(g, 1.7, .2, 1.7, dark, 0, .35, 0); wheels(g, [-.6, .6], [-.7, .7]); bx(g, .9, .1, .1, steel, -1.25, .4, 0);
     const c = bx(g, 1.5, 1.4, 1.5, apMat('uld', 0xc8ccd2, { roughness: .35, metalness: .4 }), 0, .55, 0); bx(g, 1.2, 1.1, .02, apMat('uldCurtain', 0x3a5aa0), 0, .7, .76); }
   // a pushback tug resting by the concourse, a belt loader at gate 23
-  { const g = veh(-18, -70, Math.PI / 2); bx(g, 2.6, .7, 1.7, yel, 0, .25, 0); bx(g, .9, .6, 1.3, glassM, -.6, .95, 0); wheels(g, [-.8, .8], [-.8, .8]); }
-  { const g = veh(13.6, -66, Math.PI); bx(g, 3.2, .6, 1.4, yel, -.6, .25, 0); wheels(g, [-1.6, .6], [-.62, .62]); const belt = bx(g, 4.2, .12, .8, dark, .6, 1.05, 0); belt.rotation.z = .27; }
-  // the wind sock on its mast by the runway, swinging a little in the breeze
-  box(.16, 7, .16, apMat('ltPost', 0x6a6e74), X(84), 0, Z(-104));
-  const sock = new THREE.Group(); sock.position.set(X(84), 6.8, Z(-104)); sock.userData.dyn = true; dynRoot.add(sock);
+  { const g = veh(-21.5, AP_STAND - 3, Math.PI / 2); bx(g, 2.6, .7, 1.7, yel, 0, .25, 0); bx(g, .9, .6, 1.3, glassM, -.6, .95, 0); wheels(g, [-.8, .8], [-.8, .8]); }
+  { const g = veh(AP_GATES[2] + 3.6, AP_STAND + 9, Math.PI); bx(g, 3.2, .6, 1.4, yel, -.6, .25, 0); wheels(g, [-1.6, .6], [-.62, .62]); const belt = bx(g, 4.2, .12, .8, dark, .6, 1.05, 0); belt.rotation.z = .27; }
+  // the wind sock on its mast by the runway, swinging a little in the breeze (back from the runway: a landing plane's wingtip passes 105 m out)
+  box(.16, 7, .16, apMat('ltPost', 0x6a6e74), X(90), 0, Z(-97));
+  const sock = new THREE.Group(); sock.position.set(X(90), 6.8, Z(-97)); sock.userData.dyn = true; dynRoot.add(sock);
   const sockM = new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(apCanvas(64, 256, (g) => { for (let i = 0; i < 5; i++) { g.fillStyle = i % 2 ? '#ffffff' : '#ff6a1a'; g.fillRect(0, i * 51, 64, 52); } })), side: THREE.DoubleSide, roughness: .8 });
   const cone = new THREE.Mesh(new THREE.CylinderGeometry(.18, .45, 3, 14, 1, true).rotateZ(Math.PI / 2).translate(1.5, 0, 0), sockM); sock.add(cone);
-  anim.push((t) => { if (typeof zone !== 'undefined' && zone !== 'airport') return; sock.rotation.y = -.5 + Math.sin(t * .4) * .25; cone.rotation.z = -.12 + Math.sin(t * 1.3) * .05; });
+  anim.push((t) => { if (typeof zone !== 'undefined' && !apZone(zone)) return; sock.rotation.y = -.5 + Math.sin(t * .4) * .25; cone.rotation.z = -.12 + Math.sin(t * 1.3) * .05; });
 }
 
 function buildApron(cx, cz) {
   const X = (v) => cx + v, Z = (v) => cz + v;
-  const RW = -115, TW = -42;
+  const RW = -115, TW = AP_TW, TT = AP_TURN;
   // everything that moves lives in one group, shown only while you are in the airport (it is only animated there, and would otherwise sit
   // wherever it was made, which for a new group is the world origin: the lobby fountain)
   const dynRoot = new THREE.Group(); dynRoot.userData.dyn = true; dynRoot.visible = false; scene.add(dynRoot);
-  anim.push(() => { dynRoot.visible = typeof zone !== 'undefined' && zone === 'airport'; });
+  anim.push(() => { dynRoot.visible = typeof zone !== 'undefined' && apZone(zone); });
   // ground: pale concrete apron in big slabs, grass beyond the concourse, the runway behind it
   const slab = apConcrete();
   const gp = (w, d, m, x, z, y) => { const k = new THREE.Mesh(new THREE.PlaneGeometry(w, d), m); k.rotation.x = -Math.PI / 2; k.position.set(x, y, z); k.receiveShadow = true; scene.add(k); return k; };
@@ -341,8 +347,8 @@ function buildApron(cx, cz) {
   // taxi lines: the loop the moving planes follow, and the lead-in to our gate
   const yl = (x0, z0, x1, z1) => { const k = gp(Math.hypot(x1 - x0, z1 - z0), .22, yellow, X((x0 + x1) / 2), Z((z0 + z1) / 2), .008); k.rotation.z = Math.atan2(-(z1 - z0), x1 - x0); };
   const ya = (c0, c1, R, a0, a1) => { for (let i = 0; i < 10; i++) { const p = (k) => [c0 + R * Math.cos(a0 + (a1 - a0) * k / 10), c1 + R * Math.sin(a0 + (a1 - a0) * k / 10)]; const [u0, w0] = p(i), [u1, w1] = p(i + 1); yl(u0, w0, u1, w1); } };
-  yl(-45, TW, 45, TW); yl(-55, -52, -55, RW + 10); yl(55, -52, 55, RW + 10);
-  ya(-45, -52, 10, Math.PI, Math.PI / 2); ya(45, -52, 10, Math.PI / 2, 0); ya(-45, RW + 10, 10, -Math.PI / 2, -Math.PI); ya(45, RW + 10, 10, 0, -Math.PI / 2);
+  yl(-45, TW, 45, TW); yl(-55, TT, -55, RW + 10); yl(55, TT, 55, RW + 10);
+  ya(-45, TT, 10, Math.PI, Math.PI / 2); ya(45, TT, 10, Math.PI / 2, 0); ya(-45, RW + 10, 10, -Math.PI / 2, -Math.PI); ya(45, RW + 10, 10, 0, -Math.PI / 2);
   yl(9.8, -14, 9.8, TW); gp(4, .5, apMat('red', 0xe0483a), X(9.8), Z(-13.4), .009);
   apMarkings(X, Z, gp, RW); apEquipment(X, Z, dynRoot);
 
@@ -362,35 +368,34 @@ function buildApron(cx, cz) {
   const parked = [];
   // the concourse across the apron: low terminal, window band, jet bridges, light masts, planes at three of four gates
   const termM = apMat('term', 0xe8e2d6, { roughness: .7 }), roofM = apMat('roof', 0x8fa2b0, { roughness: .5 });
-  box(84, 6, 8, termM, X(0), 0, Z(-88)); box(84.4, 1.8, .1, glassM, X(0), 2.2, Z(-83.95), { cast: false }); box(86, .6, 9, roofM, X(0), 6, Z(-88));
+  const CZ = AP_STAND - 13;   // the concourse's middle
+  box(84, 6, 8, termM, X(0), 0, Z(CZ)); box(84.4, 1.8, .1, glassM, X(0), 2.2, Z(CZ + 4.05), { cast: false }); box(86, .6, 9, roofM, X(0), 6, Z(CZ));
   for (let i = 0; i < 4; i++) {
-    const gx = -30 + i * 20;
-    box(1.6, 2.2, 8, bridgeM, X(gx + 2.4), 2.2, Z(-80)); box(.4, 2.2, .4, apMat('dark', 0x30363e), X(gx + 2.4), 0, Z(-78));
-    gp(.22, 18, yellow, X(gx), Z(-66), .008);
+    const gx = AP_GATES[i];
+    box(1.6, 2.2, 8, bridgeM, X(gx + 2.4), 2.2, Z(AP_STAND - 5)); box(.4, 2.2, .4, apMat('dark', 0x30363e), X(gx + 2.4), 0, Z(AP_STAND - 3));
+    gp(.22, 18, yellow, X(gx), Z(AP_STAND + 9), .008);
     if (i === 1) continue;
-    const p = apPlane(AP_LIVERY[(i + 1) % 4]); p.g.userData.dyn = true; p.g.position.set(X(gx), 0, Z(-75 + AP_L / 2)); p.g.rotation.y = Math.PI / 2; scene.add(p.g); parked.push(p);
+    const p = apPlane(AP_LIVERY[(i + 1) % 4]); p.g.userData.dyn = true; p.g.position.set(X(gx), 0, Z(AP_STAND + AP_L / 2)); p.g.rotation.y = Math.PI / 2; scene.add(p.g); parked.push(p);
   }
-  for (const x of [-40, -20, 0, 20, 40]) { box(.35, 14, .35, apMat('pole', 0x8a9098), X(x), 0, Z(-82)); box(2.2, .3, .5, apMat('pole', 0x8a9098), X(x), 14, Z(-82)); for (const d of [-.7, 0, .7]) box(.5, .2, .4, apMat('lamp', 0xfff2c8, { emissive: 0xfff2c8, emissiveIntensity: .6 }), X(x + d), 13.8, Z(-81.9), { cast: false }); }
-  // control tower and a curved hangar off to the sides
+  for (const x of [-40, -20, 0, 20, 40]) { box(.35, 14, .35, apMat('pole', 0x8a9098), X(x), 0, Z(AP_STAND - 7)); box(2.2, .3, .5, apMat('pole', 0x8a9098), X(x), 14, Z(AP_STAND - 7)); for (const d of [-.7, 0, .7]) box(.5, .2, .4, apMat('lamp', 0xfff2c8, { emissive: 0xfff2c8, emissiveIntensity: .6 }), X(x + d), 13.8, Z(AP_STAND - 6.9), { cast: false }); }
+  // the control tower off to the east (no hangar: it stood across the runway's west end, where the planes climb out, and hid them)
   const towerG = new THREE.Group(); towerG.userData.dyn = true; scene.add(towerG);
   { const scene = towerG;   // the stand-in tower, swapped for the kit's when the models arrive
     const tw = apMat('tower', 0xf0ebe0); const sh = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 2.2, 22, 18), tw); sh.position.set(X(72), 11, Z(-96)); sh.castShadow = true; scene.add(sh);
     const cab = new THREE.Mesh(new THREE.CylinderGeometry(4, 3, 3.2, 16), glassM); cab.position.set(X(72), 23.6, Z(-96)); scene.add(cab);
     const cap = new THREE.Mesh(new THREE.CylinderGeometry(4.6, 4.2, .8, 16), apMat('main#ff7a6a', new THREE.Color('#ff7a6a'))); cap.position.set(X(72), 25.6, Z(-96)); scene.add(cap);
     const ant = new THREE.Mesh(new THREE.CylinderGeometry(.08, .08, 4, 6), apMat('pole', 0x8a9098)); ant.position.set(X(72), 28, Z(-96)); scene.add(ant); }
-  { const h = new THREE.Mesh(new THREE.CylinderGeometry(12, 12, 30, 24, 1, false, 0, Math.PI), apMat('hangar', 0xc8d4dc, { roughness: .4, metalness: .3 }));
-    h.rotation.z = Math.PI / 2; h.rotation.y = Math.PI / 2; h.position.set(X(-78), 0, Z(-98)); h.castShadow = true; h.userData.dyn = true; scene.add(h); towerG.userData.hangar = h; }
 
   // two planes on one loop, half a loop apart: pushed back from the empty concourse gate by a tug, a slow taxi past the window,
   // takeoff, gone for a while, then a landing, the taxi back, and nose-in at the gate again where the tug waits
-  const H = Math.PI / 2, G = -10, GZ = -75 + AP_L / 2;
+  const H = Math.PI / 2, G = AP_GATES[1], GZ = AP_STAND + AP_L / 2;
   const route = apRoute([
-    { a: [G, 0, GZ], b: [G, 0, -52], v0: 1, v1: 1.2, rev: true, tug: 'push' },          // pushback, tail first
-    { arc: true, c: [-20, -52], R: 10, a0: 0, a1: H, v0: 1.2, v1: .6, rev: true, tug: 'push' },   // swung round onto the taxiway
+    { a: [G, 0, GZ], b: [G, 0, TT], v0: 1, v1: 1.2, rev: true, tug: 'push' },           // pushback, tail first
+    { arc: true, c: [-20, TT], R: 10, a0: 0, a1: H, v0: 1.2, v1: .6, rev: true, tug: 'push' },   // swung round onto the taxiway
     { wait: 6, tug: 'leave' },                                                            // towbar off, the tug drives away
     { a: [-20, 0, TW], b: [45, 0, TW], v0: 1.2, v1: 4 },                                  // the slow pass in front of the window
-    { arc: true, c: [45, -52], R: 10, a0: H, a1: 0, v0: 4, v1: 5 },
-    { a: [55, 0, -52], b: [55, 0, RW + 10], v0: 5, v1: 5 },
+    { arc: true, c: [45, TT], R: 10, a0: H, a1: 0, v0: 4, v1: 5 },
+    { a: [55, 0, TT], b: [55, 0, RW + 10], v0: 5, v1: 5 },
     { arc: true, c: [45, RW + 10], R: 10, a0: 0, a1: -H, v0: 5, v1: 3 },                  // lines up on the runway
     { wait: 5 },
     { a: [45, 0, RW], b: [-62, 0, RW], v0: .5, v1: 46 },                                 // takeoff roll
@@ -400,11 +405,11 @@ function buildApron(cx, cz) {
     { a: [60, 0, RW], b: [-30, 0, RW], v0: 34, v1: 8 },                                   // rollout
     { a: [-30, 0, RW], b: [-45, 0, RW], v0: 8, v1: 5 },
     { arc: true, c: [-45, RW + 10], R: 10, a0: -H, a1: -Math.PI, v0: 5, v1: 5 },
-    { a: [-55, 0, RW + 10], b: [-55, 0, -52], v0: 5, v1: 5 },
-    { arc: true, c: [-45, -52], R: 10, a0: Math.PI, a1: H, v0: 5, v1: 4 },
+    { a: [-55, 0, RW + 10], b: [-55, 0, TT], v0: 5, v1: 5 },
+    { arc: true, c: [-45, TT], R: 10, a0: Math.PI, a1: H, v0: 5, v1: 4 },
     { a: [-45, 0, TW], b: [-20, 0, TW], v0: 4, v1: 3 },
-    { arc: true, c: [-20, -52], R: 10, a0: H, a1: 0, v0: 3, v1: 2 },                     // turns in to the gate
-    { a: [G, 0, -52], b: [G, 0, GZ], v0: 2, v1: .3 },                                    // nose in, stops at the line
+    { arc: true, c: [-20, TT], R: 10, a0: H, a1: 0, v0: 3, v1: 2 },                      // turns in to the gate
+    { a: [G, 0, TT], b: [G, 0, GZ], v0: 2, v1: .3 },                                    // nose in, stops at the line
     { wait: 26, tug: 'park' },                                                            // parked; the tug arrives and hooks up
   ]);
   const movers = [0, .5].map((k, i) => { const p = apPlane(AP_LIVERY[i ? 2 : 4], true); p.g.userData.dyn = true; p.g.rotation.order = 'YZX'; dynRoot.add(p.g); return { ...p, off: k * route.T, pitch: 0, st: {}, tug: apTug(dynRoot) }; });
@@ -412,7 +417,7 @@ function buildApron(cx, cz) {
   const tv = new THREE.Vector3();
   const local = (s, lx, lz) => tv.set(X(s.x) + Math.cos(s.yaw) * lx + Math.sin(s.yaw) * lz, 0, Z(s.z) - Math.sin(s.yaw) * lx + Math.cos(s.yaw) * lz);
   anim.push((t) => {
-    if (typeof zone !== 'undefined' && zone !== 'airport') return;
+    if (typeof zone !== 'undefined' && !apZone(zone)) return;
     for (const m of movers) {
       const s = apAt(route, t + m.off, m.st);
       m.g.visible = !s.hidden;
@@ -457,7 +462,7 @@ function buildApron(cx, cz) {
   window.__apron.shuttle = { plane: shuttle, circuit, T: CIRC_LEN / CIRC_V };
   const cp = new THREE.Vector3(), ct = new THREE.Vector3();
   anim.push((t) => {
-    if (typeof zone !== 'undefined' && zone !== 'airport') return;
+    if (typeof zone !== 'undefined' && !apZone(zone)) return;
     const m = shuttle, u = ((t * CIRC_V / CIRC_LEN) % 1 + 1) % 1;
     circuit.getPointAt(u, cp); circuit.getTangentAt(u, ct);
     const y = Math.max(0, cp.y), yaw = Math.atan2(-ct.z, ct.x);
@@ -479,30 +484,23 @@ function buildApron(cx, cz) {
   const wheels = apOnce('cw', () => { const k = new THREE.CylinderGeometry(.2, .2, .14, 10); k.rotateX(Math.PI / 2); return k; });
   for (const t of train) for (const [wx, wz] of [[.5, .5], [.5, -.5], [-.5, .5], [-.5, -.5]]) { const w = new THREE.Mesh(wheels, apMat('dark', 0x30363e)); w.position.set(wx, .2, wz); t.add(w); }
   anim.push((t) => {
-    if (typeof zone !== 'undefined' && zone !== 'airport') return;
+    if (typeof zone !== 'undefined' && !apZone(zone)) return;
     train.forEach((c, i) => { const [x, z, yaw] = onLoop(t * 2.2 - i * 2); c.position.set(X(x), 0, Z(z)); c.rotation.y += (((yaw - c.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * .15; });
   });
 
-  // puffy clouds drifting east, unfogged so they stay bright against the sky
-  const cloudM = new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x9aa8b4, fog: false });
-  const puff = new THREE.SphereGeometry(1, 14, 10), clouds = [];
-  for (let i = 0; i < 16; i++) {
-    const c = new THREE.Group(); c.userData.dyn = true; const n = 4 + (i % 4), sc = 5 + (i * 37 % 7);
-    for (let k = 0; k < n; k++) { const p = new THREE.Mesh(puff, cloudM); p.position.set((k - n / 2) * 1.3, Math.sin(k * 2.1) * .4 + (k % 2) * .5, Math.cos(k * 1.7) * .6); p.scale.setScalar(1 + ((k * 13) % 5) * .18); c.add(p); }
-    c.scale.set(sc, sc * .6, sc * .8); c.position.set(-150 + i * 19, 15 + (i * 23 % 18), -135 - (i * 41 % 60)); c.userData.x0 = c.position.x; dynRoot.add(c); clouds.push(c);
-  }
-  anim.push((t) => { if (typeof zone !== 'undefined' && zone !== 'airport') return; for (const c of clouds) c.position.x = X(((c.userData.x0 + t * .7 + 160) % 320) - 160); });
+  // the far view: hills, the city, the clouds, all behind everything that flies (airport-sky.js)
+  if (typeof apFarView === 'function') apFarView();
   if (typeof apJets === 'function') try { apJets(X, Z, dynRoot); } catch (e) { console.warn('airport jets', e); }   // the air-show jets past the windows (airport-jets.js)
   TF.zoneEnv.airport = { near: 60, far: 215 };
   // the real models (airport-assets.js) replace the stand-ins the first time you come in
   const swap = (p, name, len) => { const m = apAsset(name, len); if (!m) return; for (const c of [...p.g.children]) p.g.remove(c); p.g.add(m); p.gear = []; p.fans = []; };
-  TF.on('enter', (prev, z) => { if (z === 'airport') apWhenAssets(() => {
+  TF.on('enter', (prev, z) => { if (apZone(z)) apWhenAssets(() => {
     if (swap.done) return; swap.done = true;
     swap(ours, 'a320', 21);                                                        // the A320 at Gate 7
-    [['183Airplane', 22], ['181Airplane', 21], ['182Airplane', 25]].forEach(([n, l], i) => parked[i] && swap(parked[i], n, l));
+    [['182Airplane', 24], ['181Airplane', 20], ['183Airplane', 13.6]].forEach(([n, l], i) => parked[i] && swap(parked[i], n, l));   // gates 21, 23, 24 (AP_GATES): sized so their wings clear each other and the taxiways
     swap(movers[0], '184Airplane', 19); swap(movers[1], '181Airplane', 21); swap(shuttle, '183Airplane', 22); shuttle.unfog(shuttle.g);
-    for (const c of [...towerG.children]) towerG.remove(c); towerG.userData.hangar.visible = false;
-    apPlace('02ControlTower', X(72), Z(-96), 0, null, .32); apPlace('04Hangar', X(-78), Z(-100), 0, 40);
+    for (const c of [...towerG.children]) towerG.remove(c);
+    apPlace('02ControlTower', X(72), Z(-96), 0, null, .32);
     apApronKit(X, Z);
   }); });
 }
@@ -597,14 +595,16 @@ function apLoungeRow(X, Z) {
 // and an extinguisher inside the hall
 function apApronKit(X, Z) {
   const put = (n, x, z, ry, len, k) => apPlace(n, X(x), Z(z), ry, len, k);
-  put('20PassengerBus', -22, -60, 0, 12);
-  put('19Firetruck', 62, -88, Math.PI / 2, 6.5);
-  put('211BaggageTruck', -14, -28, Math.PI / 2, 3.6); put('212BaggageTruck', -36, -63, 0, 3.4); put('213BaggageTruck', -40.5, -63, 0, 3.4);
-  for (let i = 0; i < 5; i++) put(['05Container', '05Container2', '05Container3', '05Container4', '05Container5'][i], -70 + i * 3.2, -84, 0, 2.8);
-  put('03AirplaneStairs', 33.5, -58, Math.PI / 2, 5.5);
+  // parked clear of every path a plane takes: the bus on the service road along the concourse (not under the wing of the plane pushing back
+  // from gate 22), the fire truck and the containers back from the taxiways' long legs at x = +-55 (a wing reaches 12 m either side)
+  put('20PassengerBus', -20, AP_STAND - 4, 0, 12);
+  put('19Firetruck', 74, -80, Math.PI / 2, 6.5);
+  put('211BaggageTruck', -14, -28, Math.PI / 2, 3.6); put('212BaggageTruck', -36, AP_STAND + 12, 0, 3.4); put('213BaggageTruck', -40.5, AP_STAND + 12, 0, 3.4);
+  for (let i = 0; i < 5; i++) put(['05Container', '05Container2', '05Container3', '05Container4', '05Container5'][i], 70 + i * 3.2, -88, 0, 2.8);   // east of the tower (the west side has the pier's bus)
+  put('03AirplaneStairs', AP_GATES[3] - 3.1, AP_STAND + 17, Math.PI / 2, 5.5);
   // inside the hall (it spans x -16..16, z -10..10)
-  for (const [x, z] of [[-13.6, 5.8], [-15.3, 3.4]]) put('14Trashcan', x, z, 0, null, 1);
-  for (const [x, z, ry] of [[-15.3, 1.2, Math.PI / 2], [15.3, 1.2, -Math.PI / 2], [15.3, -4.5, -Math.PI / 2]]) { put('15Advertising', x, z, ry, null, 1); colBox(X(x) - .5, Z(z) - .8, X(x) + .5, Z(z) + .8); }
-  put('174Model', -15.3, -.8, Math.PI / 2, null, 1); colBox(X(-15.7), Z(-1.3), X(-14.9), Z(-.3));
+  for (const [x, z] of [[-13.6, 5.8], [-15.3, 7.1]]) put('14Trashcan', x, z, 0, null, 1);   // (the west wall's strip by the escalators holds the lift now: airport-upper.js)
+  for (const [x, z, ry] of [[-15.3, 5.0, Math.PI / 2], [15.3, 1.2, -Math.PI / 2], [15.3, -4.5, -Math.PI / 2]]) { put('15Advertising', x, z, ry, null, 1); colBox(X(x) - .5, Z(z) - .8, X(x) + .5, Z(z) + .8); }
+  put('174Model', -15.3, -2.2, Math.PI / 2, null, 1); colBox(X(-15.7), Z(-2.7), X(-14.9), Z(-1.7));
   put('176Model', 15.6, 3.2, -Math.PI / 2, null, 1);
 }

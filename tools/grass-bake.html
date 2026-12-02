@@ -1,0 +1,19 @@
+<!doctype html><html><body style="margin:0"><script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script><script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script>
+window.bake = () => new Promise((res) => new THREE.GLTFLoader().load('../grass.glb', (g) => {
+  const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); r.localClippingEnabled = true; r.outputEncoding = THREE.sRGBEncoding;
+  const s = new THREE.Scene(); s.add(g.scene);
+  s.add(new THREE.HemisphereLight(0xffffff, 0x505050, .55)); const d = new THREE.DirectionalLight(0xffffff, .6); d.position.set(.4, 1, .8); s.add(d);
+  const planes = [new THREE.Plane(new THREE.Vector3(0, 0, 1), 0), new THREE.Plane(new THREE.Vector3(0, 0, -1), 0)];
+  const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .85, metalness: 0, side: THREE.DoubleSide, clippingPlanes: planes });
+  mat.onBeforeCompile = (sh) => { sh.vertexShader = 'varying float vH;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vH = (modelMatrix * vec4(transformed, 1.)).y;');
+    sh.fragmentShader = 'varying float vH;\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb *= mix(.32, 1., smoothstep(-.03, .17, vH));'); };
+  g.scene.traverse((o) => { if (o.isMesh) o.material = mat; });
+  const out = {};
+  // the ground: straight down on the middle of the patch, every blade
+  planes[0].constant = 10; planes[1].constant = 10; r.setSize(512, 512); r.setViewport(0, 0, 512, 512); r.setClearColor(0x2a2a2a, 1); r.clear();
+  const top = new THREE.OrthographicCamera(-.2, .2, .2, -.2, -5, 5); top.position.set(-.2, 2, .5); top.up.set(0, 0, -1); top.lookAt(-.2, 0, .5);
+  r.render(s, top); out.ground = r.domElement.toDataURL('image/webp', .88);
+  res(out);
+}));
+</script></body></html>

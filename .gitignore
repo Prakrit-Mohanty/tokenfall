@@ -12,3 +12,10 @@ kenney/
 perf/demo-polish/**/*.png
 perf/demo-polish/*.png
 Planes/
+
+# reference photos of the real offices (not loaded by the game; the repo is public)
+CB 3rd/
+Cb office /
+# source models kept locally only (the game loads the packed copies in assets/models)
+hogwarts_express_-_locomotive.glb
+hogwarts_express_carriage.blend

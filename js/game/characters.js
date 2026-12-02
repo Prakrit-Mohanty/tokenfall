@@ -143,12 +143,41 @@ function makeChar(name, x, z, opt = {}) {
 }
 function stepChar(c, dt) {
   const px = c.x, pz = c.y; c.update(dt);
-  if (blocked(c.x, c.y)) {
+  // a wanderer (not the hero, not a walker on a route) never steps into its zone's no-go (NPC_NOGO: Pune's carriageways); one already in it may step out
+  const ng = c !== hero && !c.route ? NPC_NOGO[c.zone] : null, inNg = ng && ng(px, pz);
+  const stop = ng && !inNg ? (x, z) => blocked(x, z) || ng(x, z) : blocked;
+  if (stop(c.x, c.y)) {
     const nx = c.x, nz = c.y;
     c.x = nx; c.y = pz;
-    if (blocked(c.x, c.y)) { c.x = px; c.y = nz; if (blocked(c.x, c.y)) { c.x = px; c.y = pz; return false; } }
+    if (nx === px || stop(c.x, c.y)) { c.x = px; c.y = nz; if (nz === pz || stop(c.x, c.y)) {
+      // nothing ahead or along either axis. Against one round thing (a table, a trunk, a post) slide along its edge, round the side last taken
+      // when met head on; anywhere else (a box's corner) try the step turned 45 degrees. Either way you go round instead of stopping dead
+      const dx = nx - px, dz = nz - pz, m = Math.hypot(dx, dz), o = roundBlock(nx, nz);
+      let s = c.slide || 1;
+      if (o) {
+        let ux = px - (o.ex ?? o.x), uz = pz - (o.ez ?? o.z); if (o.ex !== undefined) { ux /= (o.rx + .32) ** 2; uz /= (o.rz + .32) ** 2; }
+        const l = Math.hypot(ux, uz) || 1, a = (dx * ux + dz * uz) / l; ux /= l; uz /= l;
+        let tx = dx - a * ux, tz = dz - a * uz; const t = Math.hypot(tx, tz);
+        if (t < m * .35) { tx = -uz * s * m * .35; tz = ux * s * m * .35; } else s = Math.sign(-tx * uz + tz * ux) || s;
+        if (!stop(px + tx, pz + tz)) { c.x = px + tx; c.y = pz + tz; c.slide = s; return true; }
+      }
+      for (const k of [s, -s]) { const tx = px + (dx - k * dz) * .5, tz = pz + (dz + k * dx) * .5; if (!stop(tx, tz)) { c.x = tx; c.y = tz; c.slide = k; return true; } }
+      c.x = px; c.y = pz; return false;
+    } }
   }
   return true;
+}
+// the one round collider (a circle or an ellipse) a step into (x, z) runs into, or null when it is a box, the edge of the walkable ground or more than one thing
+function roundBlock(x, z, pad = .32) {
+  if (!walkable(x, z)) return null;
+  let hit = null;
+  for (const c of COL) {
+    const r = c.r !== undefined, e = c.ex !== undefined;
+    if (!(r ? (x - c.x) ** 2 + (z - c.z) ** 2 < (c.r + pad) ** 2 : e ? ((x - c.ex) / (c.rx + pad)) ** 2 + ((z - c.ez) / (c.rz + pad)) ** 2 < 1 : x > c.x0 - pad && x < c.x1 + pad && z > c.z0 - pad && z < c.z1 + pad)) continue;
+    if (hit || !(r || e)) return null;
+    hit = c;
+  }
+  return hit;
 }
 // squash and stretch: jump the mesh's scale (and a small lift) to a pose, then ease it home with an overshoot. Feet stay planted: the mesh's origin is at the feet.
 // One tween per character (tween() replaces the one in flight), so rapid starts and stops never stack.
@@ -162,16 +191,19 @@ function syncChar(c) {
   lightChar(c);
   const rc = c.rects[f.start + f.col];
   c.cell.value.set(rc[0] / c.atlas.w, 1 - (rc[1] + rc[3]) / c.atlas.h, rc[2] / c.atlas.w, rc[3] / c.atlas.h); c.box.value.set(rc[4], rc[5], rc[6], rc[7]);
-  const fl = c === hero && TF.heroFloor[zone] ? TF.heroFloor[zone]() : floorAt(c.x, c.y); c.fy = (c.fy || 0) + (fl - (c.fy || 0)) * .4;   // stand on a deck or a step, easing up and down (the shoes were sunk into it)
+  // rigid: a vehicle drawn as a character card (Prakrit on his bike, pune.js): it rides on the road, and none of a walker's life below (lean, sway,
+  // breathing, the step's squash, the start and stop bounce, the hop) moves the card
+  const rigid = c.rigid;
+  const fl = rigid ? 0 : c === hero && TF.heroFloor[zone] ? TF.heroFloor[zone]() : floorAt(c.x, c.y); c.fy = (c.fy || 0) + (fl - (c.fy || 0)) * .4;   // stand on a deck or a step, easing up and down (the shoes were sunk into it)
   c.g.position.set(c.x, c.fy, c.y);
   // a little life: lean into the direction of travel, breathe when still, squash on the beat of each step
   const vx = c.x - (c.px ?? c.x), vz = c.y - (c.py ?? c.y); c.px = c.x; c.py = c.y;
   const lean = c.leanX = (c.leanX || 0) + (Math.max(-1, Math.min(1, vx * 40)) - (c.leanX || 0)) * .2, fwd = c.leanZ = (c.leanZ || 0) + (Math.max(-1, Math.min(1, vz * 40)) - (c.leanZ || 0)) * .2;
-  const beat = c.moving ? Math.abs(Math.sin(f.col / 11 * Math.PI * 2)) : Math.sin(performance.now() / 700) * .5;
-  c.mesh.rotation.z = -lean * .07 + c.sw.v * (c.moving ? .008 : .02); c.mesh.rotation.x = fwd * .06;
+  const beat = rigid ? 0 : c.moving ? Math.abs(Math.sin(f.col / 11 * Math.PI * 2)) : Math.sin(performance.now() / 700) * .5;
+  c.mesh.rotation.z = rigid ? 0 : -lean * .07 + c.sw.v * (c.moving ? .008 : .02); c.mesh.rotation.x = rigid ? 0 : fwd * .06;
   // start: a squat and a small push up; stop: a stretch settling down; landing (the sprite's hop or the bridge's own jump coming back to ground): a wide squash
-  const air = (c.noLift ? 0 : c.anim === 'jump' && c.data.jumpHeight ? f.lift / c.data.jumpHeight * JUMP_M * CHAR_SCALE : f.lift * .55 * SPU * CHAR_SCALE) + (c.alt || 0);   // a jump peaks at JUMP_M whoever jumps (the sheets' own hops ran 0.2 to 0.35 m); the bridge's alt is real metres
-  if (c.wasMoving !== undefined && c.moving !== c.wasMoving) c.moving ? charPulse(c, 1.04, .93, .035, 260) : charPulse(c, .97, 1.04, 0, 320);
+  const air = (c.noLift || rigid ? 0 : c.anim === 'jump' && c.data.jumpHeight ? f.lift / c.data.jumpHeight * JUMP_M * CHAR_SCALE : f.lift * .55 * SPU * CHAR_SCALE) + (c.alt || 0);   // a jump peaks at JUMP_M whoever jumps (the sheets' own hops ran 0.2 to 0.35 m); the bridge's alt is real metres
+  if (!rigid && c.wasMoving !== undefined && c.moving !== c.wasMoving) c.moving ? charPulse(c, 1.04, .93, .035, 260) : charPulse(c, .97, 1.04, 0, 320);
   if (c.prevAir > .01 && Math.abs(air) < .001) charPulse(c, 1.09, .9, 0, 300);
   c.wasMoving = c.moving; c.prevAir = air;
   const K = CHAR_SCALE * c.sizeK;   // sizeK: a place can scale one character (the Token Brew Kitchen's steep camera once made the hero small); the squash and the blob follow
@@ -198,6 +230,9 @@ const NPC_TALK = {
 let npcs = [];
 const CHATTER_OFFICE = ['who booked the Prompt Lab again?', 'chai break in 5?', 'the carrom queen is MINE', 'standup in the Token Room', 'love the marigolds', 'anyone seen my charger?'];
 const NPC_BOUNDS = { us: [-309.5, -307, -290.5, -293], lobby: [-16, -10.5, 16, 17.5], lab: [-9.6, -317.5, 9.6, -282.3], abz: [-12.2, 286.7, 12, 313.3], pune: [279, -8.5, 336, 9] };
+// where a zone's wanderers never set foot: (x, z) => true there. Pune's carriageways (pune.js): the wanderers keep to the footpaths, and only the
+// street's walkers on a route cross, on a zebra. Both the target picker (routeClear) and every step (stepChar) keep them out
+const NPC_NOGO = {};
 const OFFICE_NPCS = ['rahul.k', 'meera_s', 'devansh'];
 Object.assign(NPC_TALK, {
   Murali: ['Good to see you on the floor.', 'Ship small, check often. That is most of the job.'],
@@ -224,31 +259,53 @@ function randomSpot() {
   for (let i = 0; i < 200; i++) { const x = rr(-15, 15), z = rr(-9, 16); if (!blocked(x, z, .6)) return { x, z }; }
   return { x: 0, z: 2 };
 }
-// NPCs move diagonally first, then straight; check that whole route for obstacles
-function routeClear(x0, z0, x1, z1) {
+// NPCs move diagonally first, then straight; check that whole route for obstacles, and that it never steps into the zone's no-go (nogo: NPC_NOGO's
+// predicate). One already standing in it may walk out: only stepping in from outside counts
+function routeClear(x0, z0, x1, z1, nogo) {
   const dx = x1 - x0, dz = z1 - z0, d = Math.min(Math.abs(dx), Math.abs(dz));
   const mx = x0 + Math.sign(dx) * d, mz = z0 + Math.sign(dz) * d;
+  let out = !(nogo && nogo(x0, z0));
   for (const [ax, az, bx, bz] of [[x0, z0, mx, mz], [mx, mz, x1, z1]]) {
     const n = Math.ceil(Math.hypot(bx - ax, bz - az) / .25);
-    for (let i = 1; i <= n; i++) if (blocked(ax + (bx - ax) * i / n, az + (bz - az) * i / n, .5)) return false;
+    for (let i = 1; i <= n; i++) {
+      const x = ax + (bx - ax) * i / n, z = az + (bz - az) * i / n;
+      if (blocked(x, z, .5)) return false;
+      if (nogo) { if (!nogo(x, z)) out = true; else if (out) return false; }
+    }
   }
   return true;
 }
 function pickTarget(c) {
+  const nogo = NPC_NOGO[c.zone];
   for (let i = 0; i < 60; i++) {
     const far = i < 40, a = Math.random() * 6.283, r = far ? 3 + Math.random() * 10 : .8 + Math.random() * 2;
     const x = c.x + Math.cos(a) * r, z = c.y + Math.sin(a) * r;
     const b = NPC_BOUNDS[c.zone];
-    if (x > b[0] && x < b[2] && z > b[1] && z < b[3] && routeClear(c.x, c.y, x, z)) return { x, z };
+    if (x > b[0] && x < b[2] && z > b[1] && z < b[3] && routeClear(c.x, c.y, x, z, nogo)) return { x, z };
   }
   return null;
 }
 function npcThink(c, dt) {
+  if (c.route) return routeThink(c, dt);
   if (c.wait > 0) { c.wait -= dt; c.setInput({ up: false, down: false, left: false, right: false }); return; }
   if (!c.target) { c.target = pickTarget(c); if (!c.target) { c.wait = 500; return; } }
   const dx = c.target.x - c.x, dz = c.target.z - c.y;
   if (Math.hypot(dx, dz) < .35 || c.stuck > 350) { const stuck = c.stuck > 350; c.target = null; c.stuck = 0; c.wait = stuck ? 200 : 1500 + Math.random() * 5000; return; }
   c.setInput({ left: dx < -.2, right: dx > .2, up: dz < -.2, down: dz > .2 });
+}
+// a walker on a route (pune.js: the street's pedestrians) goes round its points in a loop. A point may hold them (a crossing's kerb): hold() true
+// keeps them waiting there, facing the way they will go, until it is safe to step off. A point's pause (ms) is a moment's stop on arrival
+function routeThink(c, dt) {
+  const R = c.route, p = R.pts[R.i], still = { up: false, down: false, left: false, right: false };
+  if (c.wait > 0) { c.wait -= dt; c.setInput(still); return; }
+  const dx = p.x - c.x, dz = p.z - c.y;
+  if (Math.hypot(dx, dz) < .3) {
+    const next = R.pts[(R.i + 1) % R.pts.length];
+    if (next.hold && next.hold()) { c.setInput(still); const ax = next.x - c.x, az = next.z - c.y; c.dir = Math.abs(ax) > Math.abs(az) ? (ax > 0 ? 'right' : 'left') : (az > 0 ? 'down' : 'up'); return; }
+    R.i = (R.i + 1) % R.pts.length; if (p.pause) c.wait = p.pause;
+    return;
+  }
+  c.setInput({ left: dx < -.15, right: dx > .15, up: dz < -.15, down: dz > .15 });
 }
 function say(c, text, ms = 4200) {
   if (!c.bubble) { c.bubble = document.createElement('div'); c.bubble.className = 'bubble'; tagsEl.appendChild(c.bubble); }

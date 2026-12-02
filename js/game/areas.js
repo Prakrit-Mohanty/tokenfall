@@ -6,6 +6,7 @@ const AREAS = {
   lab: { cx: 0, cz: -300, name: 'Calfus HQ', sub: 'Calfus · Floor 2', color: 0x5cd6ff, spawn: [-1.54, 10.7] },
   lab4: { cx: 0, cz: -600, name: 'Calfus HQ', sub: 'Calfus · Floor 4', color: 0x5cd6ff, spawn: [-1.47, 10.3] },   // two floors up the same lift (office-hq4.js)
   airport: { cx: -300, cz: 0, name: 'Pune Airport', sub: 'Departures', color: 0xffb347, ret: [-15, 0], spawn: [0, 6] },
+  airport1: { cx: -336, cz: 0, name: 'Pune Airport', sub: '1st Floor · Sky Lounge', color: 0x7fd3ff, spawn: [13.2, -.75] },   // the terminal's upper floor, 8 m up, beside the ground floor's west wall: up the escalator or the lift (airport-upper.js)
   us: { cx: -300, cz: -300, name: 'Calfus US', sub: 'Pleasanton, California', color: 0x2ab3a6, spawn: [0, 2.2] },
   pune: { cx: 300, cz: 0, name: 'Pune', sub: 'Crescent Bay · ABZ', color: 0x7dff8a, ret: [15, 0], spawn: [4.2, 6.2] },   // on the strip outside Crescent Bay's tall wall, clear of its planter (crescent-bay.js)
   abz: { cx: 0, cz: 300, name: 'ABZ', sub: 'Calfus · ABZ Office', color: 0x9fd8ff, spawn: [7.4, 16.8] },

@@ -5,15 +5,125 @@
 
 const AIRPORT_HALF = [16, 10];
 const AIRPORT_GATE = [12, -6.6];
+// the airport's two floors: this departures hall (zone "airport") and the 1st floor's Sky Lounge above it (zone "airport1", airport-upper.js).
+// Both look out over the same apron, so the planes, clouds and jets move, and the real models load, in either.
+const AP_ZONES = { airport: 1, airport1: 1 };
+const apZone = (z) => !!AP_ZONES[z];
+
+// ================= the airport's signs =================
+// One minimal sign family for both floors, after real terminal signage: a charcoal panel, a yellow tile with a black
+// pictogram, a short white label; gate signs are the yellow version (yellow panel, black tile, black words). Each canvas is as wide as its
+// words at one fixed size and each board as wide as its canvas, so a label is never squeezed or cut off: more words make a wider board,
+// never smaller letters. Poppins 700 is loaded before the world is built (main.js), so the measured widths are the drawn ones.
+const AP_SIGN = { row: 128, px: 58, pad: 26, tile: 92, gap: 24 };
+const AP_THEME = {
+  dark: { bg: '#24262a', line: 'rgba(255,255,255,.14)', text: '#ffffff', dim: '#c4c9d0', tile: '#ffc20e', ink: '#141414', edge: 0x1b1c1f },
+  yellow: { bg: '#ffc20e', line: 'rgba(0,0,0,.2)', text: '#141414', dim: '#3a3220', tile: '#141414', ink: '#ffc20e', edge: 0xd9a200 },
+  lounge: { bg: '#2a2420', line: 'rgba(232,200,138,.2)', text: '#ecd09a', dim: '#cdbb9a', tile: '#c8a060', ink: '#2a2420', edge: 0x5a3a22 },   // the Sky Lounge's own: walnut and brass
+};
+const apSignFont = (px, wt = 700) => `${wt} ${px}px Poppins, Nunito, system-ui, sans-serif`;
+// pictograms, drawn in a 100 × 100 box in the current colour
+const AP_ARROW = { right: 0, downright: .25, down: .5, downleft: .75, left: 1, upleft: -.75, up: -.5, upright: -.25 };
+const AP_ICON = {
+  arrow(g, a) { g.translate(50, 50); g.rotate(a * Math.PI); g.beginPath(); g.moveTo(-34, -10); g.lineTo(4, -10); g.lineTo(4, -30); g.lineTo(37, 0); g.lineTo(4, 30); g.lineTo(4, 10); g.lineTo(-34, 10); g.closePath(); g.fill(); },
+  plane(g) { g.translate(50, 50); g.rotate(Math.PI / 4); g.beginPath();   // an airliner from above, nose up and to the right
+    g.moveTo(0, -42); g.quadraticCurveTo(7, -38, 7, -26); g.lineTo(7, -9); g.lineTo(40, 9); g.lineTo(40, 17); g.lineTo(7, 9); g.lineTo(6, 26); g.lineTo(17, 34); g.lineTo(17, 40); g.lineTo(0, 36);
+    g.lineTo(-17, 40); g.lineTo(-17, 34); g.lineTo(-6, 26); g.lineTo(-7, 9); g.lineTo(-40, 17); g.lineTo(-40, 9); g.lineTo(-7, -9); g.lineTo(-7, -26); g.quadraticCurveTo(-7, -38, 0, -42); g.closePath(); g.fill(); },
+  lift(g) { g.lineWidth = 7; g.strokeRect(20, 12, 60, 76);
+    for (const s of [-1, 1]) { g.beginPath(); g.moveTo(50, 50 + s * 30); g.lineTo(65, 50 + s * 10); g.lineTo(35, 50 + s * 10); g.closePath(); g.fill(); } },
+  escalator(g) { g.lineWidth = 9; g.beginPath(); g.moveTo(8, 84); g.lineTo(28, 84); g.lineTo(70, 38); g.lineTo(92, 38); g.stroke();
+    g.beginPath(); g.arc(44, 30, 9, 0, 7); g.fill(); g.beginPath(); g.moveTo(36, 42); g.lineTo(54, 42); g.lineTo(52, 60); g.lineTo(40, 70); g.closePath(); g.fill(); },
+  cup(g) { g.beginPath(); g.moveTo(20, 42); g.lineTo(70, 42); g.lineTo(65, 80); g.quadraticCurveTo(64, 86, 57, 86); g.lineTo(33, 86); g.quadraticCurveTo(26, 86, 25, 80); g.closePath(); g.fill();
+    g.lineWidth = 7; g.beginPath(); g.arc(71, 58, 10, -Math.PI / 2, Math.PI / 2); g.stroke();
+    g.lineWidth = 5; for (const x of [34, 46, 58]) { g.beginPath(); g.moveTo(x, 34); g.quadraticCurveTo(x - 6, 25, x, 15); g.stroke(); } },
+  bag(g) { g.beginPath(); g.moveTo(24, 38); g.lineTo(76, 38); g.lineTo(82, 88); g.lineTo(18, 88); g.closePath(); g.fill(); g.lineWidth = 7; g.beginPath(); g.arc(50, 38, 14, Math.PI, 0); g.stroke(); },
+  case(g) { g.beginPath(); g.roundRect ? g.roundRect(18, 30, 64, 52, 8) : g.rect(18, 30, 64, 52); g.fill(); g.lineWidth = 7; g.strokeRect(38, 16, 24, 14);
+    for (const x of [30, 70]) { g.beginPath(); g.arc(x, 88, 6, 0, 7); g.fill(); } },
+  exit(g) { g.lineWidth = 8; g.beginPath(); g.moveTo(56, 28); g.lineTo(56, 14); g.lineTo(16, 14); g.lineTo(16, 86); g.lineTo(56, 86); g.lineTo(56, 72); g.stroke();
+    g.beginPath(); g.moveTo(32, 43); g.lineTo(64, 43); g.lineTo(64, 30); g.lineTo(88, 50); g.lineTo(64, 70); g.lineTo(64, 57); g.lineTo(32, 57); g.closePath(); g.fill(); },
+  chair(g) { const r = (x, y, w, h) => { g.beginPath(); g.roundRect ? g.roundRect(x, y, w, h, 5) : g.rect(x, y, w, h); g.fill(); };
+    r(26, 20, 48, 40); r(14, 44, 15, 36); r(71, 44, 15, 36); r(26, 58, 48, 18); r(20, 80, 7, 10); r(73, 80, 7, 10); },
+  info(g) { g.beginPath(); g.arc(50, 22, 9, 0, 7); g.fill(); g.fillRect(42, 38, 16, 48); },
+};
+function apIconDraw(g, name, x, y, s, th) {
+  g.save(); g.translate(x, y);
+  g.fillStyle = th.tile; g.beginPath(); g.roundRect ? g.roundRect(0, 0, s, s, s * .1) : g.rect(0, 0, s, s); g.fill();
+  g.fillStyle = g.strokeStyle = th.ink; g.lineCap = g.lineJoin = 'round';
+  if (name in AP_ARROW || AP_ICON[name]) { g.scale(s / 100, s / 100); name in AP_ARROW ? AP_ICON.arrow(g, AP_ARROW[name]) : AP_ICON[name](g); }
+  else { let px = s * .7; g.font = apSignFont(px); while (g.measureText(name).width > s * .86 && px > 8) g.font = apSignFont(px -= 2); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(name, s / 2, s / 2 + s * .04); }   // a gate number
+  g.restore();
+}
+// rows: [[icon, text, small?], ...], one row each. icon: an AP_ARROW / AP_ICON name or a short string on the tile (a gate number), or null;
+// small: quieter words after the label. o.theme: 'dark' | 'yellow'; o.aspect: at least this wide for its height (a board of a set size)
+function apSignCanvas(rows, o = {}) {
+  const th = AP_THEME[o.theme || 'dark'], S = AP_SIGN, R = S.row, px = S.px, sp = Math.round(px * .72);
+  const m = document.createElement('canvas').getContext('2d');
+  const wOf = (t, f) => { m.font = f; return t ? m.measureText(t).width : 0; };
+  const wide = rows.map(([ic, tx, sm]) => S.pad + (ic ? S.tile + (tx ? S.gap : 0) : 0) + wOf(tx, apSignFont(px)) + (sm ? S.gap * 1.2 + wOf(sm, apSignFont(sp, 600)) : 0) + S.pad);
+  const H = R * rows.length, W = Math.ceil(Math.max(...wide, o.aspect ? H * o.aspect : 0) / 4) * 4;
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d');
+  g.fillStyle = th.bg; g.fillRect(0, 0, W, H);
+  rows.forEach(([ic, tx, sm], i) => {
+    const y = i * R, x0 = o.center ? (W - wide[i]) / 2 : 0;
+    if (i) { g.fillStyle = th.line; g.fillRect(S.pad, y - 1, W - 2 * S.pad, 3); }
+    let x = x0 + S.pad;
+    if (ic) { apIconDraw(g, ic, x, y + (R - S.tile) / 2, S.tile, th); x += S.tile + S.gap; }
+    g.textBaseline = 'middle'; g.textAlign = 'left';
+    if (tx) { g.fillStyle = th.text; g.font = apSignFont(px); g.fillText(tx, x, y + R / 2 + px * .06); x += wOf(tx, apSignFont(px)) + S.gap * 1.2; }
+    if (sm) { g.fillStyle = th.dim; g.font = apSignFont(sp, 600); g.fillText(sm, x, y + R / 2 + sp * .07); }
+  });
+  const tex = new THREE.CanvasTexture(cv); tex.anisotropy = 8;
+  return { tex, W, H, th };
+}
+// a sign board: a slim box with the sign on its front (and its back, o.back), centred at x, y, z and turned ry; o.h: its height in metres
+// (default .4 a row). The board's width comes from the words. Returns the mesh (userData.w, userData.h: its size).
+function apSign(rows, x, y, z, ry = 0, o = {}) {
+  const c = apSignCanvas(rows, o), h = o.h || .4 * rows.length, w = h * c.W / c.H;
+  const face = new THREE.MeshStandardMaterial({ map: c.tex, emissive: 0xffffff, emissiveMap: c.tex, emissiveIntensity: o.glow ?? .5, roughness: .55, transparent: true });   // (transparent: kept out of the static batches, so it can fade)
+  const edge = new THREE.MeshStandardMaterial({ color: c.th.edge, roughness: .5, metalness: .2, transparent: true });
+  const b = new THREE.Mesh(new PlainBox(w, h, .06), [edge, edge, edge, edge, face, o.back ? face : edge]);
+  b.position.set(x, y, z); b.rotation.y = ry; b.castShadow = true; b.receiveShadow = true; (o.parent || scene).add(b);
+  b.userData.w = w; b.userData.h = h; AP_SIGNS.push({ b, mats: [face, edge], k: 1, box: null }); return b;
+}
+// a sign standing between the camera and you turns see-through (as the departures board does) and comes back once you have passed
+const AP_SIGNS = [];
+{ const ray = new THREE.Ray(), to = new THREE.Vector3(), hit = new THREE.Vector3();
+  anim.push(() => {
+    if (!apZone(zone) || typeof hero === 'undefined' || !hero) return;
+    const base = TF.heroFloor[zone] ? hero.fy || 0 : 0;
+    for (const s of AP_SIGNS) {
+      if (!s.box) { s.b.updateWorldMatrix(true, false); s.box = new THREE.Box3().setFromObject(s.b).expandByScalar(.05); }
+      let want = 1;
+      if (!TF.cameraHeld && Math.abs(s.box.min.x - hero.x) < 30 && Math.abs(s.box.min.z - hero.y) < 30)
+        for (const h of [.35, 1.0, 1.6]) { to.set(hero.x, base + h, hero.y); const d = camera.position.distanceTo(to); ray.origin.copy(camera.position); ray.direction.copy(to).sub(camera.position).divideScalar(d);
+          if (ray.intersectBox(s.box, hit) && hit.distanceTo(camera.position) < d - .3) { want = .16; break; } }
+      if (Math.abs(want - s.k) < .002) continue;
+      s.k += (want - s.k) * .15; for (const m of s.mats) { m.opacity = s.k; m.depthWrite = s.k > .95; }
+    }
+  }); }
+// the biggest bold size, at most px, that fits text into maxW; sets it on g
+function apFitFont(g, text, maxW, px, wt = 700) { g.font = apSignFont(px, wt); while (px > 8 && g.measureText(text).width > maxW) g.font = apSignFont(px -= 2, wt); return px; }
+// a gate's flight screen, as minimal as the signs: the gate number on a yellow tile, the city, and a green BOARDING bar
+function apFlightScreen(num, city, status = 'Boarding') {
+  return (g, W, H) => {   // three bands, each word as big as its band allows: GATE n on yellow, the city, BOARDING on green
+    g.fillStyle = '#131a2e'; g.fillRect(0, 0, W, H); g.textBaseline = 'middle'; g.textAlign = 'center';
+    const p = Math.round(W * .05), band = (y, h, bg, fg, t) => { g.fillStyle = bg; g.fillRect(0, y, W, h); g.fillStyle = fg; apFitFont(g, t, W - 2 * p, Math.round(h * .66)); g.fillText(t, W / 2, y + h / 2 + h * .04); };
+    band(0, H * .3, '#ffc20e', '#141414', 'Gate ' + num);
+    g.fillStyle = '#fff'; apFitFont(g, city, W - 2 * p, Math.round(H * .25)); g.fillText(city, W / 2, H * .5);
+    band(H * .7, H * .3, '#3fbf68', '#fff', status);
+  };
+}
 
 // the departures board: the real thing's layout (yellow header, time / destination / flight / gate / status rows) in the game's
 // soft, rounded storybook look; a live clock, a blinking BOARDING, and a "next arrival" line along the bottom
 const DEP_ROWS = [
-  ['SFO', 'San Francisco', 'TF 007', '7', 'BOARDING'], ['DEL', 'Delhi', 'TF 214', '3', 'ON TIME'], ['BLR', 'Bengaluru', 'TF 118', '5', 'DELAYED'],
+  ['SFO', 'San Francisco', 'TF 007', '7', 'BOARDING'], ['DEL', 'Delhi', 'TF 214', '3', 'ON TIME'], ['BLR', 'Bengaluru', 'TF 312', '12', 'BOARDING'],
   ['DXB', 'Dubai', 'TF 562', '2', 'ON TIME'], ['SIN', 'Singapore', 'TF 330', '4', 'GATE OPEN'], ['LHR', 'London', 'TF 901', '6', 'CANCELLED'],
 ];
 const DEP_STATUS = { 'BOARDING': ['#5ccf7a', '#2f8a48'], 'ON TIME': ['#7fc8f0', '#3a86b4'], 'DELAYED': ['#ffb04a', '#c0741a'], 'GATE OPEN': ['#c9a6ff', '#7a52c4'], 'CANCELLED': ['#ff7a8a', '#b83a4c'] };
-function departuresBoard(x, y, z) {
+// o (the 1st floor's board, airport-upper.js): rows, the footer line, its zone; this hall's board leaves them out
+function departuresBoard(x, y, z, o = {}) {
+  const rows = o.rows || DEP_ROWS, footer = o.footer || '✈  Next arrival: TF 008 from San Francisco · on time   ·   Have a cosy flight!', zk = o.zone || 'airport';
   const W = 1024, H = 560, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d');
   const F = (wt, px) => `${wt} ${px}px "Fredoka", "Baloo 2", "Trebuchet MS", sans-serif`;
   const rr = (x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
@@ -33,7 +143,7 @@ function departuresBoard(x, y, z) {
     rr(W - 170, 40, 124, 58, 29); g.fillStyle = '#fff6dc'; g.fill(); g.fillStyle = '#5a3a12'; g.font = F(700, 36); g.textAlign = 'center'; g.fillText(clock, W - 108, 70); g.textAlign = 'left';
     const cols = [52, 150, 560, 700, 790]; g.font = F(600, 24); g.fillStyle = '#9fc4d4';
     ['Code', 'Destination', 'Flight', 'Gate', 'Status'].forEach((h, i) => g.fillText(h, cols[i] + 8, 142));
-    DEP_ROWS.forEach((r, i) => {
+    rows.forEach((r, i) => {
       const ry = 162 + i * 56; rr(40, ry, W - 80, 48, 24); g.fillStyle = i % 2 ? '#3a5a6c' : '#36546a'; g.fill();
       g.font = F(700, 28); g.fillStyle = '#ffd04a'; g.fillText(r[0], cols[0] + 8, ry + 25);
       g.fillStyle = '#fffaf0'; g.fillText(r[1], cols[1] + 8, ry + 25);
@@ -43,7 +153,7 @@ function departuresBoard(x, y, z) {
       rr(cols[4] + 6, ry + 6, 176, 36, 18); g.fillStyle = sh; g.fill(); rr(cols[4] + 6, ry + 4, 176, 34, 17); g.fillStyle = blink ? '#fffaf0' : bg; g.fill();
       g.fillStyle = blink ? sh : '#fff'; g.font = F(700, 20); g.fillText(r[4], cols[4] + 94, ry + 22); g.textAlign = 'left';
     });
-    g.font = F(600, 22); g.fillStyle = '#ffd04a'; g.fillText('✈  Next arrival: TF 008 from San Francisco · on time   ·   Have a cosy flight!', 52, H - 52);
+    g.font = F(600, 22); g.fillStyle = '#ffd04a'; g.fillText(footer, 52, H - 52);
     tex.needsUpdate = true;
   };
   draw(0);
@@ -62,11 +172,12 @@ function departuresBoard(x, y, z) {
   const mats = [m, backM, legM, footM]; let fade = 1;
   anim.push(() => {
     // fade to a ghost while you are on the glass side of it and the follow camera looks through it
-    const behind = typeof hero !== 'undefined' && hero && zone === 'airport' && hero.y < z - .4 && Math.abs(hero.x - x) < w / 2 + 2.5 && !TF.cameraHeld;
+    const behind = typeof hero !== 'undefined' && hero && zone === zk && hero.y < z - .4 && Math.abs(hero.x - x) < w / 2 + 2.5 && !TF.cameraHeld;
     const want = behind ? .14 : 1; if (Math.abs(want - fade) < .002) return;
     fade += (want - fade) * .12; for (const k of mats) { k.opacity = fade; k.depthWrite = fade > .95; }
   });
-  let last = -1; anim.push((t) => { const k = Math.floor(t * 2); if (k !== last) { last = k; draw(t); } });
+  let last = -1; anim.push((t) => { const k = Math.floor(t * 2); if (k !== last && (!o.zone || zone === zk)) { last = k; draw(t); } });   // the 1st floor's board redraws only while you are up there
+  return bg;
 }
 
 // gate seating like the real terminals: double-sided rows of blue upholstered seats, back to back on one steel spine, tall backs
@@ -109,10 +220,7 @@ function gateSeven(X, Z, gx, gz, hz) {
   const canvasMat = (w, h, draw, glow = .9) => { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; draw(cv.getContext('2d'), w, h); const t = new THREE.CanvasTexture(cv); t.anisotropy = 8;
     return new THREE.MeshStandardMaterial({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: glow, roughness: .4 }); };
   const F = (wt, px) => `${wt} ${px}px "Fredoka", "Baloo 2", sans-serif`;
-  const flight = (g, W, H) => { g.fillStyle = '#16245a'; g.fillRect(0, 0, W, H); g.fillStyle = '#2aa59a'; g.fillRect(0, 0, W, H * .26);
-    g.fillStyle = '#fff'; g.font = F(700, H * .17); g.textBaseline = 'middle'; g.fillText('TokenAir  TF 007', W * .05, H * .13);
-    g.font = F(700, H * .2); g.fillText('San Francisco', W * .05, H * .45); g.font = F(500, H * .13); g.fillStyle = '#b8c8f0'; g.fillText('SFO  ·  on to Pleasanton', W * .05, H * .65);
-    g.fillStyle = '#5ccf7a'; g.beginPath(); g.roundRect ? g.roundRect(W * .05, H * .76, W * .42, H * .17, H * .08) : g.rect(W * .05, H * .76, W * .42, H * .17); g.fill(); g.fillStyle = '#fff'; g.font = F(700, H * .12); g.fillText('BOARDING', W * .09, H * .85); };
+  const flight = apFlightScreen('7', 'San Francisco');   // the gate's screens: the gate, the city, BOARDING (apSign's look)
   // carpet
   const carpet = canvasMat(256, 256, (g, W) => { g.fillStyle = '#c4935e'; g.fillRect(0, 0, W, W); for (let i = 0; i < 9000; i++) { const c = ['#b8844e', '#d0a06a', '#a87444', '#c88a58', '#dcb07c'][i % 5]; g.fillStyle = c; g.fillRect(Math.random() * W, Math.random() * W, 2, 2); } }, 0);
   carpet.map.wrapS = carpet.map.wrapT = THREE.RepeatWrapping; carpet.map.repeat.set(10, 4); carpet.emissiveIntensity = 0; carpet.roughness = 1;
@@ -150,25 +258,15 @@ function gateSeven(X, Z, gx, gz, hz) {
     for (const z of zs) { box(.07, .95, .07, chrome, X(lx), 0, Z(z), { cast: false }); const base = new THREE.Mesh(new THREE.CylinderGeometry(.18, .2, .05, 16), chrome); base.position.set(X(lx), .025, Z(z)); scene.add(base); const cap = new THREE.Mesh(new THREE.SphereGeometry(.06, 10, 8), chrome); cap.position.set(X(lx), .97, Z(z)); scene.add(cap); }
     for (let i = 0; i < zs.length - 1; i++) box(.025, .07, 1.3, belt, X(lx), .86, Z((zs[i] + zs[i + 1]) / 2), { cast: false });
   }
-  // the sign over the jet-bridge door
-  const head = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 1.05), canvasMat(400, 124, (g, W, H) => { g.fillStyle = '#2b48b4'; g.fillRect(0, 0, W, H);
-    g.fillStyle = '#fff'; g.font = F(700, 96); g.textBaseline = 'middle'; g.fillText('7', 22, H / 2 + 4); g.font = F(600, 30); g.fillText('San Francisco  SFO', 100, H * .33); g.fillStyle = '#5ccf7a'; g.font = F(700, 26); g.fillText('TF 007  ·  BOARDING', 100, H * .72); }, .7));
-  head.position.set(X(gx), 3.55, Z(-hz) + .36); scene.add(head);
+  // the sign over the jet-bridge door: yellow, the gate number on a black tile, the city
+  apSign([['7', 'San Francisco']], X(gx), 3.55, Z(-hz) + .36, 0, { theme: 'yellow', h: .72 });
 }
 
-// a wayfinding sign on a timber post: dark board, white text and arrows, the little icon row underneath
+// the hall's wayfinding sign on a post: one row per place, an arrow tile and a word (apSign)
 function airportWaySign(x, z) {
-  const wood = new THREE.MeshStandardMaterial({ color: 0x8a5a34, roughness: .6 });
-  box(.22, 3.2, .22, wood, x - 1.05, 0, z); box(.3, .06, .3, MAT.chrome, x - 1.05, 0, z);
-  const cv = document.createElement('canvas'); cv.width = 512; cv.height = 256; const g = cv.getContext('2d');
-  g.fillStyle = '#20252c'; g.fillRect(0, 0, 512, 256); g.fillStyle = '#fff'; g.font = '600 50px "Fredoka", sans-serif'; g.textBaseline = 'middle';
-  g.fillText('←  Check-in · Exit', 26, 58); g.textAlign = 'right'; g.fillText('Gate 7  →', 486, 130);
-  g.fillStyle = 'rgba(255,255,255,.3)'; g.fillRect(26, 172, 460, 3);
-  ['#f2c418', '#2f6ad0', '#2f6ad0', '#f2c418'].forEach((c, i) => { g.fillStyle = c; g.beginPath(); g.arc(300 + i * 46, 214, 18, 0, 7); g.fill(); });
-  g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = '700 22px sans-serif'; ['☕', '♿', '🚻', '✈'].forEach((t, i) => g.fillText(t, 300 + i * 46, 216)); g.textAlign = 'right'; g.font = '600 40px "Fredoka", sans-serif'; g.fillText('→', 486, 214);
-  const t = new THREE.CanvasTexture(cv), m = new THREE.MeshStandardMaterial({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: .35, roughness: .5 }), side = new THREE.MeshStandardMaterial({ color: 0x20252c });
-  const b = new THREE.Mesh(new THREE.BoxGeometry(2.0, 1.0, .1), [side, side, side, side, m, m]); b.position.set(x, 2.6, z); b.castShadow = true; scene.add(b);
-  colBox(x - 1.25, z - .2, x - .85, z + .2);
+  const b = apSign([['left', 'Check-in'], ['right', 'Gate 7'], ['down', 'Exit'], ['escalator', '1st Floor'], ['downleft', 'Lift']], x, 2.75, z, 0, { h: 2.0, back: true });   // the escalators are just behind you, the lift down the passage past them
+  box(.12, 2.75 - b.userData.h / 2, .12, new THREE.MeshStandardMaterial({ color: 0x2a2e36, roughness: .4 }), x, 0, z); box(.36, .05, .36, MAT.chrome, x, 0, z, { cast: false });
+  colCirc(x, z, .2);
 }
 
 // the check-in island, like a real terminal's: a timber-slatted backdrop wall with a lit navy TokenAir band and a screen over each desk,
@@ -184,8 +282,8 @@ function airportCheckIn(X, Z) {
   const slats = lit(512, 160, (g, W, H) => { g.fillStyle = '#9a6a3e'; g.fillRect(0, 0, W, H); for (let x = 0; x < W; x += 12) { g.fillStyle = x % 24 ? '#c8925a' : '#bf8650'; g.fillRect(x + 2, 0, 8, H); } }, 0);
   slats.map.wrapS = THREE.RepeatWrapping; slats.map.repeat.set(2, 1);
   const wall = new THREE.Mesh(new THREE.BoxGeometry(bw, 3.0, .3), [navy, navy, navy, navy, slats, navy]); wall.position.set(X(bcx), 1.5, Z(bz)); wall.castShadow = wall.receiveShadow = true; scene.add(wall);
-  const band = lit(1024, 96, (g, W, H) => { g.fillStyle = '#1f2f66'; g.fillRect(0, 0, W, H); g.fillStyle = '#2aa59a'; g.fillRect(0, H - 8, W, 8);
-    g.fillStyle = '#fff'; g.font = F(700, 52); g.textBaseline = 'middle'; g.fillText('✈  TokenAir', 30, H / 2); g.font = F(500, 38); g.textAlign = 'right'; g.fillText('Check-in  ·  Bag drop  ·  San Francisco', W - 30, H / 2); }, .7);
+  const bc = apSignCanvas([['case', 'Check-in', 'TokenAir']], { aspect: (bw + .2) / .75, center: true });
+  const band = new THREE.MeshStandardMaterial({ map: bc.tex, emissive: 0xffffff, emissiveMap: bc.tex, emissiveIntensity: .5, roughness: .55 });
   const bnd = new THREE.Mesh(new THREE.BoxGeometry(bw + .2, .75, .36), [navy, navy, navy, navy, band, navy]); bnd.position.set(X(bcx), 3.35, Z(bz)); bnd.castShadow = true; scene.add(bnd);
   colBox(X(bx0), Z(bz - .2), X(bx1), Z(bz + .2));
   // the desks
@@ -196,8 +294,8 @@ function airportCheckIn(X, Z) {
     box(1.5, 1.0, .7, deskW, x, 0, dz); box(1.5, .14, .72, navy, x, .86, dz); box(1.62, .05, .82, walnut, x, 1.0, dz); box(1.44, .06, .64, rubber, x, 0, dz, { cast: false });
     box(.05, .34, .5, new THREE.MeshStandardMaterial({ color: 0x1a1c20 }), x - .35, 1.05, dz - .05);   // the agent's screen, back to you
     // overhead screen on the backdrop
-    const scr = new THREE.Mesh(new THREE.PlaneGeometry(1.1, .62), lit(220, 124, (g, W, H) => { g.fillStyle = '#16245a'; g.fillRect(0, 0, W, H); g.fillStyle = '#ffd04a'; g.font = F(700, 64); g.textBaseline = 'middle'; g.fillText(num, 14, H / 2);
-      g.fillStyle = '#fff'; g.font = F(700, 26); g.fillText(title, 64, H * .36); g.fillStyle = '#9fc4e8'; g.font = F(500, 18); g.fillText(sub, 64, H * .66); }, .85));
+    const scr = new THREE.Mesh(new THREE.PlaneGeometry(1.1, .62), lit(440, 248, (g, W, H) => { g.fillStyle = '#131a2e'; g.fillRect(0, 0, W, H);   // the desk's number and what it is for, nothing else
+      const t = H * .5; apIconDraw(g, num, (W - t) / 2, H * .1, t, AP_THEME.dark); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; apFitFont(g, title, W * .9, Math.round(H * .24)); g.fillText(title, W / 2, H * .8); }, .85));
     scr.position.set(x, 2.25, Z(bz) + .17); scene.add(scr); box(1.2, .72, .04, new THREE.MeshStandardMaterial({ color: 0x1a1c20 }), x, 1.89, Z(bz) + .14, { cast: false });
     // bag scale with its little display, the belt into the wall, the rubber-flap slot
     const sx = x + 1.15;
@@ -234,8 +332,7 @@ function airportCheckIn(X, Z) {
   }
   post(px[0], -3.7); box(.025, .07, 1.12, beltM, X(px[0]), .86, Z(-3.1), { cast: false }); colBox(X(px[0]) - .06, Z(-3.7), X(px[0]) + .06, Z(-2.5));   // closes the far left end of the outer lane
   // a sign at the queue's mouth
-  const mouth = new THREE.Mesh(new THREE.PlaneGeometry(.7, .45), lit(140, 90, (g, W, H) => { g.fillStyle = '#1f2f66'; g.fillRect(0, 0, W, H); g.fillStyle = '#fff'; g.font = F(700, 22); g.textAlign = 'center'; g.fillText('Check-in', W / 2, 38); g.fillStyle = '#ffd04a'; g.font = F(600, 18); g.fillText('queue here ↰', W / 2, 66); }, .7));
-  box(.06, 1.2, .06, chrome, X(-6.4), 0, Z(-2.0), { cast: false }); mouth.position.set(X(-6.4), 1.45, Z(-2.0) + .04); scene.add(mouth);
+  box(.06, 1.2, .06, chrome, X(-6.4), 0, Z(-2.0), { cast: false }); apSign([['case', 'Check-in']], X(-6.4), 1.42, Z(-2.0) + .04, 0, { h: .3 });
   // talking to each desk
   INTER.push({ x: X(-13.3), z: Z(-5.6), r: 1.3, label: 'Check-in', verb: 'Ask', act: () => talk('Check-in', ['"Flying to Pleasanton? San Francisco via Gate 7. Boarding now."', '"Window or aisle? Window, of course. The planes are the best part."']) });
   INTER.push({ x: X(-10.8), z: Z(-5.6), r: 1.3, label: 'Bag drop', verb: 'Drop bag', act: () => talk('Bag drop', ['"18.4 kg, just under. Tag on, and off it goes."', 'Your suitcase rides the belt into the wall. See you in San Francisco, little suitcase.']) });
@@ -293,7 +390,7 @@ function buildAirport(a) {
     // the blue gate benches sit on the left of the hall towards the entrance, well clear of the check-in queue, leaving the middle open
     for (const zc of [4.7, 6.95]) { gateBench(X(-12.2), X(-5.6), Z(zc)); colBox(X(-13.1), Z(zc) - .85, X(-4.7), Z(zc) + .85); }
     apLoungeRow(X, Z);   // lounge chairs facing the glass, to sit in and watch the planes (airport-apron.js)
-    box(3, 1.1, 1.4, MAT.wood, X(11), 0, Z(6)); box(3.2, .1, 1.6, MAT.concrete, X(11), 1.1, Z(6)); ledSign(['CHAI CORNER'], '#ffd27a', X(11), 2.6, Z(6) - .5, 2.6, .5); colBox(X(9.5), Z(5.3), X(12.5), Z(6.7));
+    box(3, 1.1, 1.4, MAT.wood, X(11), 0, Z(6)); box(3.2, .1, 1.6, MAT.concrete, X(11), 1.1, Z(6)); apSign([['cup', 'Chai Corner']], X(11), 2.6, Z(6) - .5, 0, { h: .5 }); colBox(X(9.5), Z(5.3), X(12.5), Z(6.7));
     INTER.push({ x: X(11), z: Z(4.6), r: 1.5, label: 'Chai Corner', verb: 'Order', act: () => talk('Chai Corner', ['Airport chai, ₹180. Same chai, airport price.', 'The last cutting chai before Pleasanton. Savour it.']) });
     for (const [x, z] of [[-14.6, 8.4], [14.6, 8.4], [6, 8.4]]) bigPlant(X(x), Z(z));
     // Gate 7: the desk, the jet-bridge door in the glass wall, the boarding portal
@@ -304,13 +401,12 @@ function buildAirport(a) {
       g.fillStyle = 'rgba(255,248,226,.8)'; g.fillRect(70, 40, 116, 250); g.fillStyle = 'rgba(120,140,160,.5)'; for (let y = 60; y < 290; y += 34) g.fillRect(70, y, 116, 3);
       g.fillStyle = '#3a4250'; g.fillRect(0, 0, 256, 10); g.fillRect(0, 0, 10, 320); g.fillRect(246, 0, 10, 320); g.fillRect(124, 0, 8, 320);
       g.fillStyle = 'rgba(255,255,255,.35)'; g.beginPath(); g.moveTo(20, 300); g.lineTo(60, 20); g.lineTo(80, 20); g.lineTo(40, 300); g.fill();
-      g.fillStyle = '#2b48b4'; g.fillRect(30, 150, 80, 26); g.fillRect(146, 150, 80, 26); g.fillStyle = '#fff'; g.font = '700 18px "Fredoka", sans-serif'; g.fillText('GATE 7', 38, 169); g.fillText('GATE 7', 154, 169);
       const t = new THREE.CanvasTexture(cv), dm = new THREE.Mesh(new THREE.PlaneGeometry(2, 2.6), new THREE.MeshStandardMaterial({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: .35, roughness: .2 }));
       dm.position.set(X(gx), 1.4, Z(-hz) + .31); scene.add(dm); }
     portal(X(gx), Z(gz), 0x2aa59a, 'airport', 'us', 'Board · Pleasanton', { kind: 'flight' });
     gateSeven(X, Z, gx, gz, hz);
     // back to the lobby at the entrance
-    box(5, 3, .2, MAT.glassLit, cx, 0, Z(hz) - .1, { cast: false }); ledSign(['EXIT · TokenFall'], '#d6ecff', cx, 3.4, Z(hz) - .2, 3.4, .5);
+    box(5, 3, .2, MAT.glassLit, cx, 0, Z(hz) - .1, { cast: false }); apSign([['exit', 'Exit', 'TokenFall Lobby']], cx, 3.4, Z(hz) - .2, 0, { h: .5, back: true });
     portal(cx, Z(hz - 2.4), a.color, 'airport', 'lobby', 'TokenFall Lobby');
     for (const [x, z] of [[-9, 0], [9, 0], [0, 6]]) pointLight('airport', 0xfff2dc, 1.3, 14, X(x), 3.6, Z(z));
   });

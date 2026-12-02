@@ -100,16 +100,14 @@
         });
         if (animate && !still && info.animate) info.animate([{ opacity: 0, transform: 'translateX(18px)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'ease-out' });
       };
-      // the picker fades out over the loading screen (260 ms, opacity only, on the compositor) instead of cutting to it; the game's own work starts after
+      // the picker does not fade out: the next screen (the username) fades in over it, and it goes once covered, so nothing under it ever shows (launcher/start.js)
       let leaving = false;
       const confirm = () => {
         if (leaving) return; leaving = true;
         CS.setChoice(roster[sel].id);
-        const id = roster[sel].id, go = () => { if (!el.isConnected) return; el.remove(); done(id); };
-        if (still || !window.anime || !anime.waapi) return go();
-        el.style.pointerEvents = 'none';
-        setTimeout(go, 600);   // never leave the picker up if the animation does not report back
-        anime.waapi.animate(el, { opacity: 0, duration: 260, ease: 'out(3)', onComplete: go });
+        el.style.pointerEvents = 'none'; el.inert = true; clips.forEach((v) => v.pause());
+        done(roster[sel].id);
+        if (window.TokenFallMenus) TokenFallMenus.goWhenCovered(el); else setTimeout(() => el.remove(), 700);
       };
 
       thumbs.forEach((t, i) => { t.addEventListener('click', () => show(i, true)); t.addEventListener('dblclick', confirm); });
@@ -130,5 +128,5 @@
       requestAnimationFrame(() => el.classList.add('on'));
     });
   }
-  window.CharSelectScreen = { run };
+  window.CharSelectScreen = { run, drawHead };   // drawHead: the username screen shows the same face (launcher/username-screen.js)
 })();

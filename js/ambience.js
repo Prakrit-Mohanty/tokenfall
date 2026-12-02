@@ -165,7 +165,7 @@
       if (out && !night && S.p.stars < 0.2 && (S.t.bird -= dt) <= 0) { chirp(); S.t.bird = rnd(4, 9); }
       if (out && night && (S.t.cricket -= dt) <= 0) { cricket(); S.t.cricket = rnd(1.6, 3.6); }
     });
-    TF.on('enter', () => world.chime());
+    TF.on('enter', () => { if (!TF.quietEnter) world.chime(); });   // quietEnter: a floor changed mid-ride (the airport's escalators and lift), not a trip
     TF.ambience = world;
     return world;
   }

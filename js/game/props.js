@@ -20,7 +20,7 @@ function flushContacts() {
       const c = Math.cos(ry), sn = Math.sin(ry);
       [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([u, v], j) => {
         const a = u * rx, b = v * rz, i = q * 4 + j;
-        pos.set([x + a * c + b * sn, y + dy, z - a * sn + b * c], i * 3); nor.set([0, 1, 0], i * 3); uv.set([(u + 1) / 2, (v + 1) / 2], i * 2); col.set([k, k, k], i * 3);
+        pos.set([x + a * c + b * sn, y + dy, z - a * sn + b * c], i * 3); nor.set([0, 1, 0], i * 3); uv.set([(u + 1) / 2, (v + 1) / 2], i * 2); col.set(Array.isArray(k) ? k : [k, k, k], i * 3);   // k: a strength, or an [r, g, b] tint
       });
       idx.push(q * 4, q * 4 + 2, q * 4 + 1, q * 4, q * 4 + 3, q * 4 + 2);
     });
@@ -59,11 +59,21 @@ function bollard(x, z) {
   post(.15, .55, MAT.metal, x, 0, z, .12); const g = add(new THREE.Mesh(new THREE.SphereGeometry(.13, 16, 12), MAT.warmGlow), undefined, false); g.position.set(x, .66, z);
   colCirc(x, z, .14);
 }
+// a park bench: two dark cast-iron side frames (a solid side plate, the back's upright, an armrest on its post), a seat of four wooden slats with
+// gaps between, and a backrest of three slats leaning back. The back is on its -z side (it is turned by ry); same footprint as before
+const benchIron = () => MAT.benchIron || (MAT.benchIron = new THREE.MeshStandardMaterial({ color: 0x3b4642, roughness: .6, metalness: 0 }));
 function bench(x, z, ry = 0) {
   PAVE_U.addBench(x, z);   // the paving grows moss in the joints under benches
   const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; scene.add(g);
-  for (const dx of [-.75, .75]) box(.22, .46, .54, MAT.concrete, dx, 0, 0, { p: g });
-  for (let i = 0; i < 4; i++) box(1.9, .08, .115, MAT.wood, 0, .44, -.18 + i * .12, { p: g });
+  const iron = benchIron();
+  for (const sx of [-.9, .9]) {
+    box(.06, .42, .46, iron, sx, 0, 0, { p: g });                 // the side plate under the seat
+    box(.06, .5, .14, iron, sx, .4, -.215, { p: g }).rotation.x = -.16;   // the back's upright, leaning with it
+    box(.06, .22, .14, iron, sx, .42, .2, { p: g });              // the armrest's front post
+    box(.08, .04, .52, iron, sx, .64, -.01, { p: g });            // the armrest
+  }
+  for (let i = 0; i < 4; i++) box(1.86, .045, .1, MAT.wood, 0, .42, -.165 + i * .115, { p: g });   // the seat
+  for (const y of [.5, .63, .76]) box(1.86, .095, .03, MAT.wood, 0, y, -.25 - (y - .5) * .16, { p: g }).rotation.x = -.16;   // the backrest
   contact(x, z, 1.4, .75, ry);
   const c = Math.abs(Math.sin(ry)) > .5; colBox(x - (c ? .3 : .95), z - (c ? .95 : .3), x + (c ? .3 : .95), z + (c ? .95 : .3));
 }
@@ -129,11 +139,17 @@ function tree(x, z, s = 1, leaf = MAT.leafA, collide = true) {
   const n = 5 + (rnd() * 3 | 0), blobs = [];
   // some green canopies come out lavender or rose (chosen from the separate decor sequence, so the layout's own random numbers never shift)
   const canopy = leaf === MAT.leafA || leaf === MAT.leafB || leaf === MAT.leafC ? ((u) => u < .2 ? MAT.leafLav : u < .38 ? MAT.blossom : leaf)(decorRandom()) : leaf;
+  // High (greenery.js): each blob of the canopy becomes a clump of leaf cards in the blob's own colour, the same size and in the same place. A tree
+  // that sways and fades keeps them in its own mesh; a still one has them baked into the shared batches where it ends up standing.
+  // The layout's random numbers are drawn the same either way, so every tier has the same trees in the same places
+  const leafy = Greenery.on(), into = leafy ? Greenery.local() : null, tint = leafy ? Greenery.colorOf(canopy) : null;
   for (let i = 0; i < n; i++) {
     const r = (i ? rr(.75, 1.15) : 1.35) * s * 1.18, a = rnd() * 6.283, d = i ? rr(.7, 1.2) * s : 0;   // puffier, rounder clouds of leaves
-    const m = add(new THREE.Mesh(jitterSphere(r, 2), canopy), g);
-    m.position.set(Math.cos(a) * d, (i ? rr(2.3, 3.5) : 3.2) * s, Math.sin(a) * d * .8); blobs.push([m.position, r]);
+    const px = Math.cos(a) * d, py = (i ? rr(2.3, 3.5) : 3.2) * s, pz = Math.sin(a) * d * .8;
+    if (leafy) { Greenery.clump(px, py, pz, r, r * .85, r, tint, { into, base: 2.1 * s, blossom: canopy === MAT.blossom ? .28 : canopy === MAT.leafLav ? .12 : 0 }); blobs.push([new THREE.Vector3(px, py, pz), r]); }
+    else { const m = add(new THREE.Mesh(jitterSphere(r, 2), canopy), g); m.position.set(px, py, pz); blobs.push([m.position, r]); }
   }
+  if (leafy) { if (collide) for (const m of Greenery.meshes(into)) g.add(m); else Greenery.defer(g, into); }
   treeBlossoms(g, blobs, s);
   if (collide) { g.userData.dyn = true; const ph = rnd() * 6; anim.push(t => { g.rotation.z = Math.sin(t * .7 + ph) * .012; }); }
   if (collide) colCirc(x, z, .4 * s);
@@ -143,7 +159,14 @@ function tree(x, z, s = 1, leaf = MAT.leafA, collide = true) {
 function bush(x, z, s = 1, leaf = MAT.leafB) {
   PAVE_U.addPlant(x, z, s);
   const mat = [MAT.leafA, MAT.leafB, MAT.leafC].indexOf(leaf), foliage = mat < 0 ? leaf : MAT.bush[mat];   // palette greens, lighter on top and darker underneath
-  for (let i = 0; i < 3; i++) { const m = add(new THREE.Mesh(jitterSphere(rr(.45, .6) * s, 1), foliage)); m.position.set(x + (i - 1) * .45 * s, .35 * s, z + rr(-.15, .15)); }
+  // High: three clumps of leaves in the bush's own gradient (its map: light on top, darker beneath), a third of them in flower
+  const leafy = Greenery.on(), grad = leafy && (mat < 0 ? Greenery.colorOf(foliage) : { top: Greenery.colorOf(foliage, .92), mid: Greenery.colorOf(foliage, .5), under: Greenery.colorOf(foliage, .1) });
+  const bloom = leafy && Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1 < .33 ? .2 : 0;   // from the spot itself: no layout random drawn
+  for (let i = 0; i < 3; i++) {
+    const r = rr(.45, .6) * s, px = x + (i - 1) * .45 * s, pz = z + rr(-.15, .15);
+    if (leafy) Greenery.clump(px, .35 * s, pz, r, r * .85, r, grad, { base: 0, blossom: bloom });
+    else { const m = add(new THREE.Mesh(jitterSphere(r, 1), foliage)); m.position.set(px, .35 * s, pz); }
+  }
   contact(x, z, 1.5 * s, 1.0 * s); colCirc(x, z, .6 * s);
 }
 function planterTree(x, z, leaf, s = 1) {
@@ -152,6 +175,7 @@ function planterTree(x, z, leaf, s = 1) {
 }
 function pot(x, z, s = 1) {
   PAVE_U.addPlant(x, z, s);
+  if (Greenery.on()) { Greenery.pottedPlant(x, z, s); colCirc(x, z, .35 * s); return; }   // High: a turned pot of the place's own kind, and a plant of the place's own (greenery.js)
   const p = add(new THREE.Mesh(new THREE.CylinderGeometry(.32 * s, .26 * s, .6 * s, 12), MAT.concrete)); p.position.set(x, .3 * s, z);
   const b = add(new THREE.Mesh(jitterSphere(.42 * s, 1), MAT.leafA)); b.position.set(x, .85 * s, z);
   colCirc(x, z, .35 * s);
@@ -193,5 +217,6 @@ function umbrellaTable(x, z, cloth) {
   const k = add(new THREE.Mesh(new THREE.SphereGeometry(.1, 12, 10), MAT.gold)); k.position.set(x, 2.78, z);
   for (const [dx, dz] of [[-.85, 0], [.85, 0]]) { post(.26, .34, MAT.metal, x + dx, 0, z + dz, .22); post(.32, .12, cloth, x + dx, .34, z + dz); box(.1, .5, .5, MAT.metal, x + dx * 1.35, .36, z + dz); }
   contact(x, z, 1.55); colCirc(x, z, 1.1);
+  return COL[COL.length - 1];   // its collider: the lobby trims it to the table and stools once it is laid out (lobby-village.js vFitTables)
 }
 function glowStrip(color) { return new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 1.4 }); }

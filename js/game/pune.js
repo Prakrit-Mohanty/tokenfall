@@ -13,7 +13,7 @@ const PUNE_GALLI = [104, 25, 112, 50];
 const PUNE_SQUARE = [96, 50, 120, 62];
 const PUNE_ROAD_X = [-160, 260];
 const PUNE_PARK_AISLE = -6.95;   // Crescent Bay's drive (crescent-bay.js), x from cx: the north kerb is dropped for it
-const PUNE_LANE_X = [-70, 160];
+const PUNE_LANE_X = [-125, 215];   // where the traffic wraps round: 65 m past either end of the road you can walk, well into the haze, so no car pops in or out where you can see it
 const PUNE_LANES = { eastOuter: 12.6, eastInner: 14.6, westInner: 17.4, westOuter: 19.4 };
 const PUNE_TAXI_STANDS = { cb: [5, 8.6], abz: [80, 8.6] };
 const PUNE_TAXI_BAY = PUNE_MZ - 5.05;
@@ -86,8 +86,19 @@ function puneGround(cx, cz, M) {
   // (it lies at .034, just over the painted lane lines, whose 10 mm boxes top out at .031)
   const zm = pOnce('zebra', () => new THREE.MeshStandardMaterial({ color: MAT.white.color, roughness: MAT.white.roughness, alphaTest: .5,
     map: canvasTex(32, 4, (g) => { g.fillStyle = '#fff'; g.fillRect(0, 0, 16, 4); }, { keep: true }) }));   // one 1 m period per repeat: a 0.5 m bar, a 0.5 m gap
-  for (const x of [cx + PUNE_RX - 5.4, cx + PUNE_RX + 5.4, cx + PUNE_RX2 - 5.4, cx + PUNE_RX2 + 5.4, gx]) plane(11.5, x === gx ? 4 : 2.4, zm, x, .034, Mz, 1).rotation.y = Math.PI / 2;
-  for (const sx of [PUNE_RX, PUNE_RX2]) for (const z of [Mz - 7.5, Mz + 7.5]) plane(5.5, 2.4, zm, cx + sx, .034, z, 1);
+  for (const x of [cx + PUNE_RX - 5.4, cx + PUNE_RX + 5.4, cx + PUNE_RX2 - 5.4, cx + PUNE_RX2 + 5.4, gx]) {
+    const w = x === gx ? 4 : 2.4; plane(11.5, w, zm, x, .034, Mz, 1).rotation.y = Math.PI / 2;
+    traffic.zebras.push({ x0: x - w / 2, z0: Mz - 5.75, x1: x + w / 2, z1: Mz + 5.75 });   // the cars wait for anyone on it (city.js)
+  }
+  for (const sx of [PUNE_RX, PUNE_RX2]) for (const z of [Mz - 7.5, Mz + 7.5]) { plane(5.5, 2.4, zm, cx + sx, .034, z, 1); traffic.zebras.push({ x0: cx + sx - 2.75, z0: z - 1.2, x1: cx + sx + 2.75, z1: z + 1.2 }); }
+  // keep clear: each junction with its two zebras for the main road, the main road with the two side zebras for the side street, and the galli's crossing
+  for (const J of [cx + PUNE_RX, cx + PUNE_RX2]) traffic.clear.push({ axis: 'x', a: J - 6.6, b: J + 6.6, lo: Mz - 5.75, hi: Mz + 5.75 }, { axis: 'z', a: Mz - 8.7, b: Mz + 8.7, lo: J - 2.75, hi: J + 2.75 });
+  traffic.clear.push({ axis: 'x', a: gx - 2, b: gx + 2, lo: Mz - 5.75, hi: Mz + 5.75 });
+  // the stop lines: a white bar across each lane that meets a signal, a metre short of the zebra (the cars' fronts wait at it, city.js)
+  for (const J of [cx + PUNE_RX, cx + PUNE_RX2]) {
+    plane(.3, 5.6, MAT.white, J - 7.45, .033, Mz - 2.9, 1); plane(.3, 5.6, MAT.white, J + 7.45, .033, Mz + 2.9, 1);   // the main road, each way's own half
+    plane(2.6, .3, MAT.white, J - 1.4, .033, Mz - 9.55, 1); plane(2.6, .3, MAT.white, J + 1.4, .033, Mz + 9.55, 1);   // the side street, each way's own half
+  }
   manholes([[cx + 20, cz + PUNE_MZ - 2], [cx + 70, cz + PUNE_MZ + 2], [cx - 30, cz + PUNE_MZ - 1.5], [cx + 44, cz + PUNE_MZ + 3]]);
 }
 
@@ -139,23 +150,49 @@ function puneTowers(cx, cz, M) {
   plane(30, 2.84, cbStone(), cx + 37, .022, front + 1.42, 2);   // its plaza in the same stone as the forecourts round it, stopping at the footpath's edging band (z 6.84), not running over the footpath
   officeBlock(cx + 30, front - 8, 15, 16, 30, { floors: 9, fins: 2.5, front: MAT.glass, side: MAT.cladding });
   ledSign(['SKYLINE TOWER'], '#d6ecff', cx + 30, 3.6, front + .1, 3.6, .5);
-  for (const x of [24, 36]) { box(1.8, .5, 1.8, MAT.concrete, cx + x, 0, front + 2.6); bush(cx + x, front + 2.6, .9, MAT.leafA); colBox(cx + x - .9, front + 1.7, cx + x + .9, front + 3.5); }
+  // (two square concrete planters stood here, half on the footpath, and caught people walking past the street tree beside one: gone. Their bushes'
+  // twelve layout random draws are still taken, so everything built after them stays exactly where it was)
+  for (let i = 0; i < 12; i++) rnd();
   puneBlock(cx + 46.5, front, 11, 12, 22, { facing: 1 });
   INTER.push({ x: cx + 30, z: front + 1.6, r: 1.8, label: 'Skyline Tower', verb: 'Look', act: () => talk('Skyline Tower', ['Thirty floors of glass. The lifts have a waiting list.', 'A screen in the lobby: "Today\'s town hall: AI at work — what changes, what doesn\'t."']) });
 }
 
 // a fuel station on the corner before ABZ: a canopy, two pump islands, a price board and a kiosk
+// the fuel station: a white canopy on four columns with a teal and orange fascia carrying its name, six light panels under it that come on at
+// dusk, two islands with yellow and black kerb ends and striped bollards, two modern dispensers on each (a lit price display, a nozzle in its
+// holster, the hose hanging in a loop), the kiosk with a striped awning and a lit sign, and the price totem by the road
 function puneFuel(cx, cz) {
   const x = cx + 70, z = cz + 1, teal = pOnce('fuelTeal', () => new THREE.MeshStandardMaterial({ color: 0x2a8a8a, roughness: .5 }));
+  const orange = pOnce('fuelOrange', () => new THREE.MeshStandardMaterial({ color: 0xf08a2e, roughness: .5 })), rubber = pOnce('fuelHose', () => new THREE.MeshStandardMaterial({ color: 0x24262a, roughness: .7 }));
+  const panel = pOnce('fuelPanel', () => glowStrip(0xfff3dc)), display = pOnce('fuelDisplay', () => glowStrip(0x9ff0c8));
+  const yb = pOnce('yb', () => std(canvasTex(8, 2, (g) => { for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? '#1c1c20' : '#f2c418'; g.fillRect(i, 0, 1, 2); } }, { nearest: true }), 1));
+  const redWhite = pOnce('fuelBollard', () => std(canvasTex(2, 8, (g) => { for (let i = 0; i < 8; i++) { g.fillStyle = (i >> 1) % 2 ? '#ffffff' : '#d8402e'; g.fillRect(0, i, 2, 1); } }, { nearest: true }), 1));
   plane(14, 12, MAT.concrete, x, .021, z, 1.5);
-  box(13, .7, 8.5, MAT.white, x, 4.6, z); box(13.1, .25, 8.6, teal, x, 4.6, z);
-  for (const [dx, dz] of [[-4.5, -2.6], [4.5, -2.6], [-4.5, 2.6], [4.5, 2.6]]) { box(.4, 4.6, .4, MAT.white, x + dx, 0, z + dz); colCirc(x + dx, z + dz, .3); }
+  // the canopy: its slab, the fascia in teal with an orange line, the name on the front, the light panels under it
+  box(13, .7, 8.5, MAT.white, x, 4.6, z); box(13.1, .25, 8.6, teal, x, 4.6, z); box(13.12, .08, 8.62, orange, x, 4.86, z);
+  ledSign(['TOKEN FUEL'], '#ffffff', x, 4.98, z + 4.32, 3.4, .42, 0, [256, 32], PLAIN);
+  for (const dx of [-4, 0, 4]) for (const dz of [-2, 2]) box(2.6, .04, 1.3, panel, x + dx, 4.56, z + dz, { cast: false });
+  for (const [dx, dz] of [[-4.5, -2.6], [4.5, -2.6], [-4.5, 2.6], [4.5, 2.6]]) { box(.4, 4.6, .4, MAT.white, x + dx, 0, z + dz); box(.44, .5, .44, teal, x + dx, 0, z + dz); colCirc(x + dx, z + dz, .3); }
   for (const dx of [-2.2, 2.2]) {
     box(1, .25, 4.2, MAT.concrete, x + dx, 0, z);
-    for (const dz of [-1.1, 1.1]) { box(.6, 1.5, .5, teal, x + dx, .25, z + dz); box(.4, .3, .04, MAT.screen, x + dx, 1.25, z + dz + .26, { cast: false }); }
+    for (const dz of [-2.06, 2.06]) box(1.02, .26, .1, yb, x + dx, 0, z + dz, { cast: false });   // the island's kerb ends
+    for (const dz of [-1.9, 1.9]) { const b = box(.14, .62, .14, redWhite, x + dx, .25, z + dz); b.castShadow = true; }   // bollards guarding the dispensers
+    for (const dz of [-1.1, 1.1]) {
+      box(.62, 1.55, .5, teal, x + dx, .25, z + dz); box(.64, .3, .52, MAT.white, x + dx, 1.8, z + dz);   // the dispenser and its white head
+      box(.44, .18, .03, display, x + dx, 1.86, z + dz + .27, { cast: false }); box(.44, .18, .03, display, x + dx, 1.86, z + dz - .27, { cast: false });   // its lit price display, both faces
+      box(.4, .3, .04, MAT.screen, x + dx, 1.1, z + dz + .26, { cast: false });
+      // the nozzle in its holster on the dispenser's side, the hose hanging from the top in a loop
+      const sx = x + dx + (dx < 0 ? -.33 : .33), hz = z + dz;
+      box(.06, .22, .12, rubber, sx, .95, hz, { cast: false });
+      const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(sx, 1.72, hz - .12), new THREE.Vector3(sx + (dx < 0 ? -.1 : .1), 1.1, hz - .16), new THREE.Vector3(sx + (dx < 0 ? -.14 : .14), .5, hz - .05), new THREE.Vector3(sx + (dx < 0 ? -.08 : .08), .62, hz + .08), new THREE.Vector3(sx, 1.02, hz + .04)]);
+      const hose = new THREE.Mesh(new THREE.TubeGeometry(curve, 24, .022, 6), rubber); hose.castShadow = true; scene.add(hose);
+    }
     colBox(x + dx - .55, z - 2.15, x + dx + .55, z + 2.15);
   }
+  // the kiosk: plaster, a lit shop front, a striped awning over it and a lit sign above
   box(5, 3, 3, MAT.plaster, x, 0, z - 5.5); box(4, 2.2, .06, MAT.glassLit, x, .3, z - 3.97, { cast: false }); colBox(x - 2.5, z - 7, x + 2.5, z - 4);
+  for (let i = 0; i < 8; i++) box(.6, .08, .7, i % 2 ? MAT.white : teal, x - 2.1 + i * .6, 2.62, z - 3.7, { cast: false });   // the awning, stripe by stripe
+  ledSign(['SHOP · TEA · SNACKS'], '#ffd27a', x, 2.95, z - 3.95, 3.6, .3, 0, [256, 24], PLAIN);
   box(.3, 3.4, .3, MAT.metal, x + 6.2, 0, z + 5.2); colCirc(x + 6.2, z + 5.2, .25);
   ledSign(['FUEL', 'PETROL 106.3', 'DIESEL 92.8'], '#ffd27a', x + 6.2, 4.1, z + 5.2, 1.6, 1.4, 0, [128, 112]);
   pointLight('pune', 0xfff2dc, 1.3, 11, x, 4.2, z);
@@ -290,7 +327,7 @@ function puneStreet(cx, cz) {
   for (const [x, z] of [[cx + 106.4, nz - .9], [cx - 3.6, sz + 1]]) { streetProp('hydrant', x, 0, z, 0); colCirc(x, z, .25); }   // a fire hydrant by each pair of bins
   const M = cz + PUNE_MZ, J1 = cx + PUNE_RX, J2 = cx + PUNE_RX2, [x0, x1] = PUNE_LANE_X, L = PUNE_LANES;
   trafficLights(J1, M, 4.6, 6.7); trafficLights(J2, M, 4.6, 6.7);
-  const eastStops = [J1 - 6.8, J2 - 6.8], westStops = [J1 + 6.8, J2 + 6.8];
+  const eastStops = [J1 - 7.6, J2 - 7.6], westStops = [J1 + 7.6, J2 + 7.6];   // where a waiting car's front bumper stops: a metre short of the zebra (city.js measures to the front)
   // the cars in traffic take turns from one fixed rotation, so every model shows up as often as the others (two each), spread out instead of bunched
   const ROTA = ['creta', 'm4', 'scorpio', 'eeco', 'omni', 'bmw', 'jesko', 'cybertruck'];
   let rota = 0; const nextCar = () => ROTA[rota++ % ROTA.length];
@@ -299,9 +336,11 @@ function puneStreet(cx, cz) {
   lane('x', cz + L.westInner, -1, cx + x1, cx + x0, westStops, 'ew', [[cx + 120, nextCar()], [cx + 20, 'auto', PAL.gold], [cx + 80, nextCar()], [cx - 20, nextCar()], [cx + 60, 'evel']]);
   lane('x', cz + L.westOuter, -1, cx + x1, cx + x0, westStops, 'ew', [[cx + 95, 'auto', PAL.sage], [cx - 20, nextCar()], [cx + 50, nextCar()], [cx + 130, nextCar()], [cx + 160, 'evel']]);   // Evel Knievel, riding the main road
   for (const [J, cars] of [[J1, [[cz - 40, nextCar()], [cz + 40, 'auto', PAL.gold]]], [J2, [[cz - 20, 'auto', PAL.gold], [cz + 55, nextCar()]]]]) {
-    lane('z', J - 1.5, 1, cz - 70, cz + 80, M - 6.8, 'ns', cars);
-    lane('z', J + 1.5, -1, cz + 80, cz - 70, M + 6.8, 'ns', cars.map(([s, k, c]) => [s + 30, ROTA.includes(k) ? nextCar() : k, c ^ 0x202020]));   // the other way: its own cars from the rotation
+    lane('z', J - 1.5, 1, cz - 70, cz + 80, M - 9.7, 'ns', cars);
+    lane('z', J + 1.5, -1, cz + 80, cz - 70, M + 9.7, 'ns', cars.map(([s, k, c]) => [s + 30, ROTA.includes(k) ? nextCar() : k, c ^ 0x202020]));   // the other way: its own cars from the rotation
   }
+  // Low graphics (setup.js DETAIL 0): half the traffic. Every car is still made (the layout's random numbers stay the same); every other one is parked out of sight
+  if (DETAIL === 0) for (const L of traffic.lanes) L.cars = L.cars.filter((v, i) => { if (i % 2) { v.g.visible = false; return false; } return true; });
   life.push((t, dt) => { if (zone === 'pune') stepTraffic(t, dt); });   // only while you are in Pune: the roads are 300 m from anywhere else, and the cars wait where they were
 }
 
@@ -417,6 +456,7 @@ function laneTraffic(lanes, x, back, front, dir) {
 const RECKLESS = true;
 function bikeTaxi(cx, cz) {
   const g = new THREE.Object3D(), drv = makeChar('Prakrit', 0, 0, { look: 'prakrit', zone: 'pune' }), stands = {}, names = { cb: 'Crescent Bay', abz: 'ABZ' };
+  drv.rigid = true;   // a bike, not a walker: no step squash, breathing, sway, lift or start/stop bounce on the card, and it rides on the road, not on the strips (characters.js syncChar)
   for (const [k, [x, z]] of Object.entries(PUNE_TAXI_STANDS)) {
     stands[k] = [cx + x, cz + z];
     box(.12, 2.2, .12, MAT.metal, cx + x - 1.4, 0, cz + z - .4); colCirc(cx + x - 1.4, cz + z - .4, .15);
@@ -427,17 +467,21 @@ function bikeTaxi(cx, cz) {
   const S = { at: 'cb', mode: 'idle', path: null, s: 0, v: 0, dest: null, model: g };
   // g is the bike's path-follower; a sprite takes its spot and heading. Empty (fetching you, or parked): one of the 8 still poses, or the leaned-in riding frame on the straight.
   // With you aboard: drvP, the bike with you seated behind Prakrit (profile only: upright when still, leaning in as it pulls away), and you are hidden; its zone is not the world's, so it has no second name tag.
+  // which way the card faces: the sheets are side views (left or right) plus eight still poses for standing. On the move it is always the riding
+  // frame, facing the way the bike heads, and it only turns round once the heading is clearly the other way (through a U-turn's ends it used to
+  // flick between the two, and between the riding frame and the still poses). The lean-in plays when he pulls away from a real stop, not after a slow-down
   const face = (moving) => {
     const ry = g.rotation.y, side = Math.sin(ry), riding = S.mode === 'ride';
-    if (riding && !drvP) { drvP = makeChar('Prakrit', 0, 0, { look: 'prakrit_ride_' + CharSelect.getChoice(), zone: 'pune-ride' }); drvP.noLift = true; }
+    if (riding && !drvP) { drvP = makeChar('Prakrit', 0, 0, { look: 'prakrit_ride_' + CharSelect.getChoice(), zone: 'pune-ride' }); drvP.noLift = true; drvP.rigid = true; }
     const d = riding ? drvP : drv;
     drv.g.visible = !riding; if (drvP) drvP.g.visible = riding; if (hero) hero.g.visible = !riding;   // (no hero yet while the world is being built)
     d.x = g.position.x; d.y = g.position.z; d.moving = moving;
-    if (riding) { const anim = moving ? 'ride' : 'idle'; if (d.anim !== anim) d.t = 0; d.anim = anim; d.dir = side >= 0 ? 'right' : 'left'; }   // the lean-in restarts each time it pulls away
-    else if (moving && Math.abs(side) > .9) { d.anim = 'ride'; d.dir = side > 0 ? 'right' : 'left'; }
+    if (Math.abs(side) > .3 || !S.side) S.side = side >= 0 ? 'right' : 'left';
+    if (moving) { if (riding && d.anim !== 'ride' && S.still > .6) d.t = 0; d.anim = 'ride'; d.dir = S.side; }
+    else if (riding) { d.anim = 'idle'; d.dir = S.side; }
     else { d.anim = 'idle'; d.dir = String(Math.round((((ry * 180 / Math.PI) % 360) + 360) % 360 / 45) % 8 * 45); }
   };
-  const park = (k) => { const [x] = stands[k]; g.position.set(x, 0, cz + PUNE_TAXI_BAY); g.rotation.y = k === 'cb' ? Math.PI / 2 : -Math.PI / 2; face(false); };
+  const park = (k) => { const [x] = stands[k]; g.position.set(x, 0, cz + PUNE_TAXI_BAY); g.rotation.y = Math.PI / 2; S.side = null; face(false); };   // both stands face east: every trip arrives heading east (it used to snap round half a turn at ABZ)
   park('cb');
   traffic.blockers.push(() => (S.mode === 'idle' ? null : { x: g.position.x, z: g.position.z }));
   // Prakrit and his bike are solid: nobody walks through him, parked or riding (except you, sitting on the back)
@@ -466,7 +510,7 @@ function bikeTaxi(cx, cz) {
     const i = path.segs.findIndex((q) => s <= q.s0 + q.L), seg = path.segs[i < 0 ? path.segs.length - 1 : i], k = Math.min(1, (s - seg.s0) / seg.L);
     return { x: seg.a[0] + (seg.b[0] - seg.a[0]) * k, z: seg.a[1] + (seg.b[1] - seg.a[1]) * k, ry: Math.atan2(seg.b[0] - seg.a[0], seg.b[1] - seg.a[1]), seg: i < 0 ? path.segs.length - 1 : i };
   };
-  const go = (from, to, rider) => { S.mode = rider ? 'ride' : 'fetch'; S.path = route(from, to); S.s = 0; S.v = 0; S.dest = to; };
+  const go = (from, to, rider) => { S.mode = rider ? 'ride' : 'fetch'; S.path = route(from, to); S.s = 0; S.v = 0; S.dest = to; S.lat = 0; S.weave = 0; S.weaveT = 0; S.moving = false; S.still = 9; };
 
   const book = (here) => {
     if (S.mode !== 'idle') { talk('Bike taxi', ['Prakrit is on the way. Watch the road!']); return; }
@@ -493,6 +537,29 @@ function bikeTaxi(cx, cz) {
       const exitX = P.segs[P.main + 1].a[0];
       if ((exitX - x) * d < 3 && laneTraffic(P.crossed.filter((L) => L !== P.own), exitX, 12, 5, null)) cap = Math.min(cap, Math.max(0, (exitX - x) * d - .2) * 1.5);
     }
+    // he runs a late amber, never a red: the junction is full of cars crossing the other way. And never over someone on a zebra
+    if (p.seg === P.main) {
+      const toStop = Math.min(...[].concat(P.own.stopAt).map((q) => (q - x) * d - .9).filter((q) => q > -.2), Infinity);
+      if (lightState('ew', t) === 'red' && toStop < 16) cap = Math.min(cap, Math.max(0, toStop - .3) * 1.6);
+      // (a cap of sqrt(2 a d) brakes him at 12 m/s², inside his 14: at full tilt with you aboard, 22 m/s, he needs 20 m, more than the 1.4 x d he had)
+      const peds = streetPeople(); if (S.mode !== 'ride') peds.push({ x: hero.x, z: hero.y });
+      const brake = (ahead) => Math.sqrt(24 * Math.max(0, ahead - .6));
+      for (const z of traffic.zebras) {
+        if (g.position.z < z.z0 || g.position.z > z.z1) continue;
+        const ahead = ((d > 0 ? z.x0 : z.x1) - x) * d - .9;
+        if (ahead > -.2 && ahead < 24 && peds.some((q) => q.x > z.x0 - .35 && q.x < z.x1 + .35 && q.z > z.z0 - .35 && q.z < z.z1 + .35)) cap = Math.min(cap, brake(ahead));
+      }
+    }
+    // and never through anyone on foot, zebra or not, on any part of his path (pulling out of the bay, the U-turn, pulling in: the Crescent Bay stand is
+    // right by a zebra): his own path walked ahead half a metre at a time, 24 m or to its end, and anyone within a metre of it holds him short of them.
+    // You are left to the check below, which lets him pull in beside you
+    { const walkers = streetPeople(), end = Math.min(P.total, S.s + 24);
+      if (walkers.length) for (let s = S.s; s <= end; s += .5) {
+        const q = at(P, s), qz = q.z + (S.lat || 0);
+        if (walkers.some((w) => Math.abs(w.x - q.x) < 1 && Math.abs(w.z - qz) < 1)) { cap = Math.min(cap, Math.sqrt(24 * Math.max(0, s - S.s - 1.6))); break; }
+      } }
+    // fetching you, he does not ride through you either: you in the road in front of him and he waits
+    if (S.mode !== 'ride') { const ahead = (hero.x - x) * d; if (Math.abs(hero.y - g.position.z) < 1.4 && ahead > 0 && ahead < 7) cap = Math.min(cap, Math.max(0, ahead - 2.2) * 1.5); }
     // never through a vehicle: he weaves round cars when the next lane is clear (the swerve below), but any car in the strip of road the bike
     // actually occupies right now (its lane, or both while it is changing lanes) holds him back behind its bumper until he can get round it
     if (p.seg === P.main) {
@@ -510,7 +577,22 @@ function bikeTaxi(cx, cz) {
     return cap;
   };
 
-  life.push((t, dt) => {
+  // each frame in Pune, before the people and the camera are placed (loop.js zoneTick): the bike, its card and you riding on it all move on the same
+  // frame as the camera and the cars, so nothing trails a frame behind (it used to run after them, a step late against the traffic). Only in Pune:
+  // elsewhere it used to keep forcing you visible while you were hidden on a ride somewhere else
+  // the ride's card (you behind Prakrit, in your pick) gets ready as you arrive in Pune, under the trip's cover, not on the first ride: its sheet
+  // goes up to the GPU, and it is drawn once far under the road (a character card is drawn wherever it is) so its program is linked then too
+  TF.on('enter', (prev, z) => {
+    if (z !== 'pune' || drvP || typeof hero === 'undefined' || !hero) return;
+    const look = 'prakrit_ride_' + CharSelect.getChoice();
+    drvP = makeChar('Prakrit', 0, 0, { look, zone: 'pune-ride' }); drvP.noLift = true; drvP.rigid = true; drvP.anim = 'idle'; drvP.dir = 'right';   // this sheet is side views only: no 'down'
+    if (sheetTex[look]) { renderer.initTexture(sheetTex[look]); renderer.initTexture(auxTex[look]); }
+    drvP.x = g.position.x; drvP.y = g.position.z; drvP.alt = -60; drvP.g.visible = true;
+    setTimeout(() => { drvP.alt = 0; if (S.mode !== 'ride') drvP.g.visible = false; }, 500);
+  });
+  const prevTick = TF.zoneTick.pune;
+  TF.zoneTick.pune = (ms) => { if (prevTick) prevTick(ms); step(TRAFFIC_T, Math.min(.05, ms / 1000)); };
+  const step = (t, dt) => {
     if (drvP && S.mode === 'ride') drvP.t += dt * 1000;   // nothing else steps this sprite's clock
     { const inside = Math.hypot(hero.x - g.position.x, hero.y - g.position.z) < body.r + .36;   // you are standing where he stops (just dropped off): he goes solid once you step clear, so you are never trapped inside him
       if (S.mode === 'ride' || (inside && body.x > 1e8)) { body.x = body.z = 1e9; } else { body.x = g.position.x; body.z = g.position.z; } }
@@ -520,6 +602,8 @@ function bikeTaxi(cx, cz) {
     if (here.seg === 0 && S.s < .5) S.wait = (S.wait || 0) + dt; else S.wait = 0;
     S.stuck = S.v < .3 && S.s < S.path.total - .5 ? (S.stuck || 0) + dt : 0;   // held up behind something: after a moment he picks any lane that is open and goes round
     S.s = Math.min(S.path.total, S.s + S.v * dt);
+    S.moving = S.moving ? S.v > .15 : S.v > .6;   // moving, with a margin each way: no flicker between the riding frame and standing at a crawl
+    S.still = S.moving ? 0 : (S.still || 0) + dt;
     const p = at(S.path, S.s);
     // the swerve: on the straight, a car close ahead in his lane sends him into the next lane over (the inner one), and back out past it
     let wantLat = 0;
@@ -532,18 +616,23 @@ function bikeTaxi(cx, cz) {
       const wrongL = traffic.lanes.find((L) => L.axis === 'x' && Math.abs(L.fixed - wrong) < .01);
       const coming = (L) => L && L.cars.some((c) => { const gap = (c.s - p.x) * d; return gap > -3 && gap < 40; });   // oncoming: they close fast, so look much further
       const prev = S.weave ?? 0;
-      S.weave = !close(ownL) && prev !== 2 ? 0 : !close(innerL) ? 1 : !coming(wrongL) ? 2 : prev === 2 && coming(wrongL) ? 1 : prev;
-      if (prev === 2 && !close(ownL)) S.weave = 0;   // back to his own side as soon as it clears
+      S.weaveT = (S.weaveT || 0) + dt;
+      if (S.weaveT > .9) {   // a lane, once chosen, is held for a moment: he used to zig-zag between two lanes deciding afresh every frame
+        S.weave = !close(ownL) && prev !== 2 ? 0 : !close(innerL) ? 1 : !coming(wrongL) ? 2 : prev === 2 && coming(wrongL) ? 1 : prev;
+        if (prev === 2 && !close(ownL)) S.weave = 0;   // back to his own side as soon as it clears
+      }
+      if (prev === 2 && coming(wrongL)) S.weave = close(innerL) ? 0 : 1;   // something coming at him on the wrong side: out of its way at once
       if (S.stuck > .8) {   // stopped behind a car: whichever of his lane, the inner lane or the wrong side has nothing right in front of him, he takes it
         const near = (L) => L && L.cars.some((c) => { const gap = (c.s - p.x) * d; return gap > -2.5 && gap < 7; });
         const pick = [[0, ownL], [1, innerL], [2, wrongL]].find(([, L]) => !near(L));
         if (pick) S.weave = pick[0];
       }
+      if (S.weave !== prev) S.weaveT = 0;
       wantLat = S.weave === 2 ? wrong - P.laneZ : S.weave * off;
     }
-    S.lat = (S.lat || 0) + (wantLat - (S.lat || 0)) * Math.min(1, dt * 6);
+    S.lat = (S.lat || 0) + (wantLat - (S.lat || 0)) * Math.min(1, dt * (p.seg === S.path.main ? 6 : 10));   // off the straight (turning out, a U-turn, pulling in) it settles back faster
     g.position.set(p.x, 0, p.z + S.lat); g.rotation.y += Math.atan2(Math.sin(p.ry - g.rotation.y), Math.cos(p.ry - g.rotation.y)) * Math.min(1, dt * 8);
-    face(S.v > .3);
+    face(S.moving);
     TF.ambience?.engine(S.v, zone !== 'pune' ? 0 : S.mode === 'ride' ? 1 : Math.max(0, 1 - Math.hypot(p.x - hero.x, p.z - hero.y) / 45));   // heard in Pune, fading with distance when it is only fetching you
     if (S.mode === 'ride') { hero.x = p.x; hero.y = p.z + S.lat; hero.dir = Math.sin(g.rotation.y) >= 0 ? 'right' : 'left'; }
     if (S.s < S.path.total) return;
@@ -554,7 +643,7 @@ function bikeTaxi(cx, cz) {
       const [x, z] = stands[S.at]; hero.x = x; hero.y = z - .6; hero.dir = 'down'; TF.lockPlayer(false);
       log('', `Bike taxi: dropped at ${names[S.at]}. ₹${S.at === 'abz' ? 32 : 30}, paid by UPI. Rate Prakrit: ★★★★★`, true);
     }
-  });
+  };
   return S;
 }
 
@@ -594,7 +683,52 @@ function buildPune(a) {
     for (const [x, z] of [[20, -8], [108, 2], [79, -12], [-27.5, 4.2], [54, -8]]) { treeGrate(cx + x, cz + z, 2); tree(cx + x, cz + z, rr(1, 1.3), [MAT.leafA, MAT.leafC, M.tabebuia][rnd() * 3 | 0]); }
   });
   NPC_BOUNDS.pune = [cx - 20, cz - 10, cx + 120, cz + 8];
+  // the carriageways, kerb to kerb and .4 m more (a body's width): the main road and the two side streets. The wanderers (ananya.r, kabir_m, sneha.d)
+  // keep to their own block's footpaths and never cross; only the street's walkers (puneWalkers, below) cross, on a zebra, at their red
+  { const rx0 = cx + PUNE_ROAD_X[0], rx1 = cx + PUNE_ROAD_X[1], m0 = cz + PUNE_MZ - 6.1 - .4, m1 = cz + PUNE_MZ + 6.1 + .4;
+    NPC_NOGO.pune = (x, z) => (z > m0 && z < m1 && x > rx0 && x < rx1) || ((Math.abs(x - cx - PUNE_RX) < 3.4 || Math.abs(x - cx - PUNE_RX2) < 3.4) && z > cz - 120 && z < cz + 110); }
   TF.zoneEnv.pune = { near: 60, far: 190 };
+  PUNE_WALKERS = puneWalkers(cx, cz);
+}
+
+// ---------------------------------------------------------------- the street's walkers: they cross only on a zebra, and only when it is safe
+// Round a junction: over the main road on its west zebra, along the far footpath and over the side street's zebra, back over the main road on the east
+// zebra, and over the side street on the near side. At a signal they wait at the kerb for their road's red, with time enough to get across (redLeft,
+// city.js), and every car waits for anyone on a zebra. One more walks in and out of the khau galli over its zebra, which has no signal: they wait for
+// no car to be close, and the ones further off stop for them. Made in main.js (makeCrowd), with routes (characters.js routeThink)
+let PUNE_WALKERS = [];
+function puneWalkers(cx, cz) {
+  const N = cz + 8.5, NK = cz + 9.6, S = cz + 23.5, SK = cz + 22.4, Mz0 = cz + PUNE_MZ;   // the footpaths' middle lines (where the side streets' zebras are), the kerbs, the road's middle
+  // a point's hold: true while it is not yet safe to go to it. At a signal: until their road has been red for the junction's 2 s to clear, with time
+  // enough left to get across (12.8 m of main road at a walk: 7.5 s; 6.8 m of side street: 4.5 s). Anywhere: while a car is still on the zebra
+  const zebraAt = (x, z) => traffic.zebras.find((q) => x > q.x0 - .5 && x < q.x1 + .5 && z > q.z0 - .5 && z < q.z1 + .5);
+  const window = (dir, need) => { const r = redLeft(dir, TRAFFIC_T); return r >= need && r <= 11.5; };
+  const signal = (x, z, dir, need) => { const q = zebraAt(x, z); return () => !window(dir, need) || (q && carOn(q)); };
+  const round = (J) => [
+    { x: J - 5.6, z: NK }, { x: J - 5.6, z: SK, hold: signal(J - 5.4, Mz0, 'ew', 7.8) }, { x: J - 5.6, z: S }, { x: J - 3.4, z: S }, { x: J + 3.4, z: S, hold: signal(J, S, 'ns', 4.5) }, { x: J + 5.6, z: S },
+    { x: J + 5.6, z: SK }, { x: J + 5.6, z: NK, hold: signal(J + 5.4, Mz0, 'ew', 7.8) }, { x: J + 5.6, z: N }, { x: J + 3.4, z: N }, { x: J - 3.4, z: N, hold: signal(J, N, 'ns', 4.5) }, { x: J - 5.6, z: N },
+  ];
+  const gx = cx + (PUNE_GALLI[0] + PUNE_GALLI[2]) / 2, gq = zebraAt(gx, Mz0);
+  // no signal on the galli's crossing: wait for no car to be close (the further ones stop for whoever is on it) and none on it
+  const close = () => traffic.lanes.some((L) => L.axis === 'x' && L.cars.some((c) => { const a = (gx - c.s) * L.d; return a > -5.5 && a < 9; })) || (gq && carOn(gq));
+  // over on the zebra's east half (it is 4 m wide, gx ± 2): the vada pav cart stands on the footpath just west of it (PUNE_CARTS, its counter to x 107.7),
+  // and a walker set at gx - .6 started inside the cart and never moved
+  const ga = gx + .5, gb = gx + 1.5;
+  const galli = [{ x: ga, z: cz + 8, pause: 3000 }, { x: ga, z: NK }, { x: ga, z: SK, hold: close }, { x: ga, z: cz + 26.5, pause: 4000 },
+    { x: gb, z: cz + 26.5 }, { x: gb, z: SK }, { x: gb, z: NK, hold: close }, { x: gb, z: cz + 8, pause: 3000 }];
+  const J1 = cx + PUNE_RX, J2 = cx + PUNE_RX2;
+  Object.assign(NPC_TALK, {
+    'priya.n': ['Always the zebra. The autos here do not believe in brakes.', 'Green man, then go. Not before.'],
+    'vikram.s': ['Off to the bakery across the road. Waiting for the red, like a law-abiding citizen.', 'Fun fact: a model will happily make up a bus timetable. Check the real one.'],
+    'farah_k': ['I cross here twice a day. Never once without looking both ways.', 'Tip: ask an AI where it got a number from. Then go check.'],
+    'nikhil.d': ['The signal is long, but so is a hospital queue. I wait.', 'Heading to ABZ. The lift up is slower than this crossing.'],
+    'leela.m': ['Misal at the khau galli, then back to work.', 'No signal on this crossing, so I wait till the road is clear.'],
+  });
+  return [
+    { name: 'priya.n', look: 'aditya', pts: round(J1), at: 0 }, { name: 'vikram.s', look: 'sudhanshu', pts: round(J1), at: 6 },
+    { name: 'farah_k', look: 'sudhanshu', pts: round(J2), at: 3 }, { name: 'nikhil.d', look: 'aditya', pts: round(J2), at: 9 },
+    { name: 'leela.m', look: 'aditya', pts: galli, at: 0 },
+  ].slice(0, DETAIL === 0 ? 3 : 5);   // Low graphics: three of them
 }
 
 let PUNE_TAXI = null;

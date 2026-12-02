@@ -44,7 +44,8 @@
     const speak = (html, ms) => { if (present()) ui.say(html, ms); };
 
     // ---- first meeting: camera on TOKEN-1, its lines, then the mission card ----
-    const canIntro = () => !joined && !intro && !TF.talking && !TF.traveling && !TF.locked && !ui.cardOpen() && TF.zone === 'lobby';
+    // not while a click-to-walk is under way: running past on a trip the player chose (a card on the lobby map: the train) is not walking up to him
+    const canIntro = () => !joined && !intro && !TF.talking && !TF.traveling && !TF.locked && !TF.walking && !ui.cardOpen() && TF.zone === 'lobby';
     const startIntro = () => {
       if (!canIntro()) return;
       intro = 'pan'; introDone = true; ui.hideSay(); TF.lockPlayer(true);
@@ -72,12 +73,33 @@
     const decline = () => { endIntro(); setTimeout(() => speak('Okay! I will wait right here. Press <b>E</b> when you are ready.', 4500), 700); };
 
     // ---- after joining: help, sending away, the minigames ----
+    // Ask TOKEN-1 (E on him, or his HUD): who he is right now (his face, his repair level), his score (an accuracy ring, right and wrong
+    // answers, the repair pips), each of his five missing parts with its game, where that is and whether you have it back, and his own
+    // (confidently wrong) word on things. The parts' places: E.PARTS; found ones: the Glitch Log's store (encounter.js, tf.token1.modules).
+    const PLACES = { carrom: ['🏢', 'Calfus HQ', 'Pune portal'], kitchen: ['☕', 'Token Brew', 'the lobby'], bridge: ['🏙', 'ABZ, 15th floor', 'Pune portal'],
+      jenga: ['🚆', 'Bengaluru office', 'train or flight'], gallery: ['🌳', 'The lobby lawn', 'by Home'] };
     const guide = () => {
       if (ui.cardOpen()) return;
-      const f = M.finalScore(meter), sg = stage(), where = Object.values(L.GAMES).map((g) => `<div><b>${g.name}</b> <span>· ${g.where}</span></div>`).join('');
-      ui.showCard('Ask TOKEN-1', `<div class="t1-games">${where}</div>
-        <div class="t1-steps"><div class="t1-step">Accuracy<br><b class="t1-gold">${f.accuracy}%</b></div><div class="t1-step">Right / wrong<br><b><span class="t1-good">${f.correct}</span> / <span class="t1-bad">${f.wrong}</span></b></div><div class="t1-step">Repair level<br><b>${M.STAGES[sg].name}</b></div></div>
-        <p><i>TOKEN-1 adds:</i> "${M.STAGES[sg].line}" ${tag(sg)}</p>`);
+      const f = M.finalScore(meter), sg = stage(), E = window.EncounterScript;
+      let got = []; try { got = E ? E.loadModules(read('tf.token1.modules')) : []; } catch (e) { got = []; }
+      const parts = E ? E.MODULE_ORDER.map((id) => Object.entries(E.PARTS).find(([, p]) => p.id === id)).filter(Boolean) : [];
+      const rows = parts.map(([game, p]) => { const have = got.includes(p.id), [pi, place, how] = PLACES[game] || ['•', p.where, ''];
+        return `<div class="t1a-part${have ? ' got' : ''}"><span class="t1a-ic">${p.icon}</span><span class="t1a-pn"><b>${p.name}</b><span>${p.game}</span></span>` +
+          `<span class="t1a-place"><i>${pi}</i><span><b>${place}</b>${how ? `<span>${how}</span>` : ''}</span></span><span class="t1a-st">${have ? '✓ Found' : 'Missing'}</span></div>`; }).join('');
+      const pips = M.STAGES.map((s, i) => `<i class="${i <= sg ? 'on' : ''}" title="${s.name}"></i>`).join('');
+      ui.showCard('Ask TOKEN-1', `<div class="t1a s${sg}">
+        <div class="t1a-top"><div class="t1a-face" id="t1a-face"></div><div class="t1a-who"><span class="t1a-title">Ask TOKEN-1</span><span class="t1a-sub">Your AI helper, ${got.length ? 'getting better' : 'missing his parts'}</span></div><span class="t1a-badge">${M.STAGES[sg].name}</span></div>
+        <div class="t1a-stats">
+          <div class="t1a-tile"><div class="t1a-ring" style="--p:${f.accuracy}"><div>${f.accuracy}%</div></div><span class="t1a-lab">Accuracy</span></div>
+          <div class="t1a-tile"><div class="t1a-rw"><span class="t1a-good">✓ ${f.correct}</span><span class="t1a-bad">✗ ${f.wrong}</span></div><span class="t1a-lab">Right · wrong</span></div>
+          <div class="t1a-tile"><div class="t1a-rep"><b>${sg + 1} / ${M.STAGES.length}</b><div class="t1a-pips">${pips}</div></div><span class="t1a-lab">Repair level</span></div>
+        </div>
+        <div class="t1a-head"><span>His missing parts</span><span class="t1a-count">${got.length} / ${parts.length} found</span></div>
+        <div class="t1a-parts">${rows}</div>
+        <div class="t1a-says"><span class="t1a-quote">TOKEN-1 says</span>"${M.STAGES[sg].line}" ${tag(sg)}</div>
+      </div>`, null, [{ label: 'Got it', key: 'Enter', primary: true, act: () => {} }]);
+      const c = document.querySelector('#t1 .t1-card'); if (c) c.classList.add('t1-ask');
+      const slot = document.getElementById('t1a-face'); if (slot) slot.appendChild(ui.face(56, sg));
     };
 
     const toggleAway = () => {
@@ -171,7 +193,8 @@
       const want = present() ? 1 : 0, wantSize = joined ? F.sizeFor(still) : 1;
       shown += (want - shown) * Math.min(1, dt * 8); size += (wantSize - size) * Math.min(1, dt * 6);
       const { g, body, arms, tip } = parts;
-      g.visible = shown > .02; g.position.set(bot.x, (1 - shown) * 3, bot.z); g.scale.setScalar(Math.max(.02, shown * size * LOBBY_SCALE)); g.rotation.y = bot.heading;
+      const storey = floorAt(bot.x, bot.z);   // an upper floor (the airport's 1st floor stands 8 m up); a low step or deck is left as it was
+      g.visible = shown > .02; g.position.set(bot.x, (1 - shown) * 3 + (storey > 1 ? storey : 0), bot.z); g.scale.setScalar(Math.max(.02, shown * size * LOBBY_SCALE)); g.rotation.y = bot.heading;
       body.position.y = .12 + Math.sin(t * 2.2) * .06;
       const waving = !bot.moving && (!joined || still >= F.FOLLOW.growAfter);
       arms[1].rotation.z = waving ? .6 + Math.sin(t * 8) * .5 : -.12; arms[0].rotation.z = waving ? -.1 : .12;

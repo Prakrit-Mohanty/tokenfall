@@ -143,7 +143,7 @@
         eSun: inside ? b.sun * p.indoor : p.sunI, eHemi: inside ? b.hemi * p.indoor : p.hemiI,
         eHemiCol: inside ? hexOf(tint.copy(b.hemiColor).lerp(tint2.set(p.hemiSky), 0.3)) : p.hemiSky,
         eFog: z === 'kitchen' ? hexOf(tint.copy(b.fog).multiplyScalar(Math.min(1, p.indoor))) : p.fog,
-        eNear: inside ? b.near : z === 'airport' ? Math.max(p.fogNear, 55) : p.fogNear, eFar: inside ? b.far : z === 'airport' ? Math.max(p.fogFar, 210) : p.fogFar,   // the airport looks out over a wide apron
+        eNear: inside ? b.near : /^airport/.test(z) ? Math.max(p.fogNear, 55) : p.fogNear, eFar: inside ? b.far : /^airport/.test(z) ? Math.max(p.fogFar, 210) : p.fogFar,   // the airport (both floors) looks out over a wide apron
         eExp,
         // bloomKnee is in on-screen brightness: divided by the exposure (without the player's brightness slider) it becomes the scene-value knee the bright pass uses
         eKnee: p.bloomKnee.map((v) => v * (1 + 0.3 * S.bright) / eExp),
@@ -163,7 +163,8 @@
       TF.shaftMat.uniforms.amt.value = L.shafts; if (TF.dust) TF.dust.material.opacity = 0.8 * L.dust;
       const u = post; u.exposure.value = L.eExp; u.gradeMul.value.set(...L.mul); u.shadowTint.value.set(...L.shadow); u.hiTint.value.set(...L.hi); u.sat.value = L.sat; u.vig.value = L.vig; u.bloomAmt.value = L.bloom; u.bloomKnee.value.set(L.eKnee[0], L.eKnee[1]);
       u.sketch.value = L.eSketch; u.curveAmt.value = L.curve; u.cloudAmt.value = L.cloudShadow; u.lift.value.set(...L.lift);
-      for (const l of TF.ZONE_LIGHTS[z] || []) if (l.isLight && l.userData.base != null) l.intensity = l.userData.base * L.eLamp;
+      TF.lampK = L.eLamp;   // the hour's lamp factor, for lamps that are set elsewhere too (the airport's two floors: airport-upper.js apLamps)
+      for (const l of TF.ZONE_LIGHTS[z] || []) if (l.isLight && l.userData.base != null) l.intensity = l.userData.base * L.eLamp * (l.userData.k ?? 1);   // k: a lamp's own share (the airport's floors fade theirs by height)
       for (const [m, base] of glowMats) m.emissiveIntensity = base * L.eGlow;
       for (const [m, base] of emitters) m.emissiveIntensity = base * Math.max(0.55, L.eGlow);
       for (const m of POOLS) { m.material.opacity = L.lampPool; m.visible = L.lampPool > 0.01; }

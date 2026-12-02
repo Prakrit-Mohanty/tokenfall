@@ -61,7 +61,7 @@ const CARRIAGE = (() => {
   // wheels on the rails; parent is the train's group (it moves when the train does)
   function platformCoach(parent, rail, nearZ, k = .85) {
     const g = new THREE.Group(); parent.add(g);
-    const ret = { length: k * LEN, doorXs: DOORS.map((y) => k * (y - YC)), click: null };   // doorXs: the doors along the train; click: set by station.js
+    const ret = { length: k * LEN, doorXs: DOORS.map((y) => k * (y - YC)), seatXs: COMP.map((c) => k * ((c.seat[0] + c.seat[1]) / 2 - YC)), click: null };   // doorXs / seatXs: the doors and the compartments along the train; click: set by station.js
     ModelFiles.when(parent).then(model).then((gl) => {
       const m = gl.scene.clone(true); prep(m);
       m.traverse((o) => { if (o.isMesh) o.userData.click = () => ret.click && ret.click(); });   // a click anywhere on it boards (walk-to.js picks userData.click)
@@ -72,11 +72,13 @@ const CARRIAGE = (() => {
     return ret;
   }
 
-  // the three carriages behind the first: the same model, not clickable, merged into one mesh per material for all three (office-kit.js compact),
+  // the three carriages behind the first: the same model, merged into one mesh per material for all three (office-kit.js compact),
   // so they cost about thirty draws rather than a hundred and thirty-five. Their normals are packed int8, and r128's applyMatrix4 (which compact
   // uses) writes those back as zeros, NaN light: each clone gets float normals first. xs: their centres along the train.
+  // A click on any of them boards too (ret.click, set by station.js), so nobody has to find the first coach's doors.
   function platformRake(parent, rail, nearZ, xs, k = .85) {
     const g = new THREE.Group(); parent.add(g);
+    const ret = { click: null };
     ModelFiles.when(parent).then(model).then((gl) => {
       for (const x of xs) {
         const m = gl.scene.clone(true); prep(m);
@@ -90,8 +92,9 @@ const CARRIAGE = (() => {
         g.add(m); unletter(m, g, x);
       }
       compact(g);
-      g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+      g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.userData.click = () => ret.click && ret.click(); } });
     }).catch((e) => console.warn('station: the carriages did not load', e));
+    return ret;
   }
 
   // ---- the walk-in carriage ----
@@ -119,6 +122,7 @@ const CARRIAGE = (() => {
     // sit down in a compartment and the train leaves for Bengaluru; the door takes you back to the platform
     COMP.forEach((c, i) => {
       const [x, z] = W(-1.05, (c.seat[0] + c.seat[1]) / 2);
+      seats[i] = W(-.85, (c.seat[0] + c.seat[1]) / 2);   // boarding from the platform beside the coach puts you here, by the bench, its "Sit" in reach (station.js)
       INTER.push({ x, z, r: 1, label: `Compartment ${'ABC'[i]}`, verb: 'Sit and ride to Bengaluru', act: () => { if (traveling) return; if (window.lobbyStation) lobbyStation.depart(); else travel({ to: 'blr', zone: ZN, label: 'Calfus Bengaluru', kind: 'train' }); } });   // the departure, watched from the platform (station.js)
     });
     // both outside doors: E steps you off onto the platform outside that door; boarding by one puts you in the corridor just inside it
@@ -129,6 +133,6 @@ const CARRIAGE = (() => {
     a.spawn = [inside[1][0] - cx, inside[1][1] - cz]; NPC_BOUNDS[ZN] = [inside[1][0], inside[1][1], inside[1][0], inside[1][1]];
   }
   // where boarding by door i puts you, and which way you face (down the corridor, away from the door)
-  const inside = [];
-  return { platformCoach, platformRake, build, inside: (i) => inside[i], faces: (i) => (i ? 'left' : 'right') };
+  const inside = [], seats = [];
+  return { platformCoach, platformRake, build, inside: (i) => inside[i], faces: (i) => (i ? 'left' : 'right'), seat: (i) => seats[i] };
 })();

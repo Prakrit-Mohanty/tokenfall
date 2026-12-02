@@ -14,7 +14,11 @@ function garlandSwag(x0, x1, z, y, sag, loops) {
 }
 function grp() { const g = new THREE.Group(); g.userData.dyn = true; scene.add(g); return g; }
 function fadeOf(mat) {
-  if (!mat.userData.fade) mat.userData.fade = Object.assign(mat.clone(), { transparent: true, opacity: .22, depthWrite: false });
+  if (!mat.userData.fade) {
+    // a cut-out material (leaves) cuts at alpha * opacity, so its threshold fades with it; and its own shader edits (clone() drops them) come along
+    mat.userData.fade = Object.assign(mat.clone(), { transparent: true, opacity: .22, depthWrite: false, alphaTest: mat.alphaTest * .22 });
+    if (mat.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile) { mat.userData.fade.onBeforeCompile = mat.onBeforeCompile; mat.userData.fade.customProgramCacheKey = () => mat.customProgramCacheKey() + '-fade'; }
+  }
   return mat.userData.fade;
 }
 // meshes turn see-through while test() is true (used for anything that would hide the player)
@@ -288,6 +292,7 @@ function meshTaskChair(o) {
 }
 function deskPlant(x, y, z, p) {
   const pot = add(new THREE.Mesh(new THREE.CylinderGeometry(.09, .07, .16, 8), MAT.pink), p); pot.position.set(x, y + .08, z);
+  if (Greenery.on()) { const into = p ? Greenery.local() : null; Greenery.plantIn(x, y + .16, z, .42, null, into); if (into) Greenery.defer(p, into); return; }
   const l = add(new THREE.Mesh(jitterSphere(.13, 1), MAT.leafA), p); l.position.set(x, y + .24, z);
 }
 // two rows of benching desks facing each other across a fabric screen, centred on (cx, cz);
@@ -392,6 +397,7 @@ function tubChair(x, z) {
 }
 function bigPlant(x, z) {
   const p = add(new THREE.Mesh(new THREE.CylinderGeometry(.3, .24, .55, 12), MAT.white)); p.position.set(x, .275, z);
+  if (Greenery.on()) { for (let i = 0; i < 12; i++) rnd(); Greenery.plantIn(x, .55, z, 1.9); colCirc(x, z, .35); return; }   // High: a leafy plant of the place's own kind; the layout's random draws taken all the same
   for (let i = 0; i < 4; i++) { const l = add(new THREE.Mesh(jitterSphere(rr(.32, .45), 1), MAT.leafA)); l.position.set(x + rr(-.25, .25), .8 + i * .38, z + rr(-.2, .2)); }
   colCirc(x, z, .35);
 }

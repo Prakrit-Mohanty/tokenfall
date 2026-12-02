@@ -60,6 +60,7 @@ function vinePole(x, z) {
 
 function fernPot(x, z) {
   const p = add(new THREE.Mesh(new THREE.CylinderGeometry(.32, .22, .9, 12), MAT.charcoal)); p.position.set(x, .45, z);
+  if (Greenery.on()) { for (let i = 0; i < 20; i++) rnd(); Greenery.plantIn(x, .9, z, 1.6, 'fern'); colCirc(x, z, .35); return; }   // High: a fern of leaf cards; the layout's random draws taken all the same
   for (let i = 0; i < 5; i++) { const l = add(new THREE.Mesh(jitterSphere(rr(.28, .38), 1), MAT.leafB)); l.position.set(x + rr(-.25, .25), 1 + rr(0, .35), z + rr(-.25, .25)); }
   colCirc(x, z, .35);
 }

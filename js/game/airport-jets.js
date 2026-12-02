@@ -59,7 +59,7 @@ function apJets(X, Z, dynRoot) {
       J.ready = !!(J.jets.su34 && J.jets.mig35 && J.jets.concept);
     }).catch((e) => console.warn('airport jets did not load', e)));
   }
-  TF.on('enter', (prev, z) => { if (z === 'airport') load(); });
+  TF.on('enter', (prev, z) => { if (apZone(z)) load(); });
 
   // ---- smoke: a real trail. Each puff leaves the nozzle with some of the jet's speed and is slowed by drag until it drifts with the
   // breeze (east, like the clouds); the jet's wake pushes it down for a moment, then it rises a little as it cools; eddies (a smooth
@@ -108,18 +108,19 @@ function apJets(X, Z, dynRoot) {
   }
 
   // ---- the shows. A path gives each jet's place along the pass; the jet faces along its own motion, rolls by the path's roll ----
-  // the lounge looks north (-z) over the apron: passes run east-west across the view, 75 to 110 m out, low enough to clear the concourse roof
+  // the lounge looks north (-z) over the apron: passes run east-west across the view, out beyond the second runway (160 to 175 m), high
+  // enough there to sit where they did in the window when they flew at 80 to 100 m
   const SHOWS = {
     // the team stacked one above another, the Su-34 in the middle and a MiG-35 above and below it, a little back: their saffron, white and
     // green smoke swells into the bands of the Indian flag across the sky. A pull-up and climb together as they leave
-    team: (dir) => ({ dur: 12, jets: [['mig35', 'saffron', -7, 4.2, -1.5], ['su34', 'white', 0, 0, 0], ['mig35b', 'green', -7, -4.2, 1.5]].map(([n, smk, back, dy, dz]) => ({ n, smk, path: (t) => {
+    team: (dir) => ({ dur: 12, jets: [['mig35', 'saffron', -8, 5, -1.5], ['su34', 'white', 0, 0, 0], ['mig35b', 'green', -8, -5, 1.5]].map(([n, smk, back, dy, dz]) => ({ n, smk, path: (t) => {
       const x = dir * (-280 + 48 * t + back), xr = x * dir;   // xr: along the direction of travel, 0 in front of the windows
-      return [x, 13.5 + dy + Math.max(0, xr - 40) ** 2 * .0016, -96 + dz, 0];   // low enough that the top band shows under the concourse roof
+      return [x, 23 + dy + Math.max(0, xr - 40) ** 2 * .0016, -175 + dz, 0];   // the same angle up from the lounge as at 96 m: the bands still show in the glass
     } })) }),
-    // the concept jet alone: lower and closer, a slow roll right in front of the glass, white smoke
+    // the concept jet alone: a little lower and nearer than the team (still past the second runway), a slow roll in front of the glass, white smoke
     solo: (dir) => ({ dur: 11, jets: [{ n: 'concept', smk: 'white', path: (t) => {
       const x = dir * (-260 + 50 * t), xr = x * dir, k = Math.min(1, Math.max(0, (xr + 45) / 90));
-      return [x, 12.5 + Math.max(0, xr - 70) ** 2 * .0012, -82, dir * Math.PI * 2 * k * k * (3 - 2 * k)];
+      return [x, 20.5 + Math.max(0, xr - 70) ** 2 * .0012, -160, dir * Math.PI * 2 * k * k * (3 - 2 * k)];
     } }] }),
   };
   let order = 0;
@@ -131,7 +132,7 @@ function apJets(X, Z, dynRoot) {
   let last = null;
   anim.push((T) => {
     const dt = last == null ? 0 : Math.min(.1, Math.max(0, T - last)); last = T;
-    if (typeof zone !== 'undefined' && zone !== 'airport') return;
+    if (typeof zone !== 'undefined' && !apZone(zone)) return;
     smokeStep(dt);
     if (!J.ready) return;
     if (!J.show) { if ((J.wait -= dt) <= 0) startShow(); else return; }

@@ -10,8 +10,11 @@ THREE.SphereGeometry = smoother(THREE.SphereGeometry, [[1, 28], [2, 18]]);
 THREE.TorusGeometry = smoother(THREE.TorusGeometry, [[2, 14], [3, 40]]);
 const canvas = document.getElementById('c');
 // ================= quality tier =================
-// 2 high (desktop, today's look), 1 mid (fewer blur taps), 0 low (phones and weak machines: 1024 shadows, light bloom, fewer lamps, no tiny shadow casters).
-// Picked once here from the device, the GPU's texture limit, the core count and a ~5 ms CPU benchmark; loop.js steps it down if frames stay slow. ?q=0|1|2 forces it.
+// 3 ultra (the High setting: today's look and more: textured grass, leafy bushes and trees, finer props, sharper shadows, up to a pixel ratio of 2),
+// 2 high (desktop, today's look: the Medium setting), 1 mid (fewer blur taps), 0 low (phones and weak machines: 1024 shadows, light bloom, fewer lamps,
+// no tiny shadow casters; the Low setting also thins the traffic and the clutter). The player's Graphics setting (Settings: Low / Medium / High, saved
+// as tokenfall.quality; changing it reloads the page where you stand, settings.js) picks it; without one it is picked here from the device, the GPU's
+// texture limit, the core count and a ~5 ms CPU benchmark. loop.js steps it down if frames stay slow. ?q=0|1|2|3 forces it.
 const MOBILE = /Android|iPhone|iPad|iPod|Mobi/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform));   // iPadOS reports a Mac
 const glAttrs = { alpha: false, depth: true, stencil: true, antialias: false, premultipliedAlpha: true, preserveDrawingBuffer: false, powerPreference: 'high-performance' };   // three's defaults
 const gl = canvas.getContext('webgl2', glAttrs) || canvas.getContext('webgl', glAttrs);
@@ -22,18 +25,24 @@ const QUALITY = [
   { name: 'low', shadow: 1024, dofTaps: 12, aoTaps: 5, bloomWide: false, lamps: 4, smallCast: .35 },
   { name: 'mid', shadow: 2048, dofTaps: 24, aoTaps: 8, bloomWide: true, lamps: 99, smallCast: .1 },   // smallCast: below this radius (m) a thing casts no shadow (a 20 cm cup's shadow is a few blurred texels; each caster is a draw in the shadow pass)
   { name: 'high', shadow: 2048, dofTaps: 36, aoTaps: 10, bloomWide: true, lamps: 99, smallCast: .1 },
+  { name: 'ultra', shadow: 4096, dofTaps: 36, aoTaps: 12, bloomWide: true, lamps: 99, smallCast: .05 },
 ];
+const GFX_KEY = 'tokenfall.quality', GFX_TIER = { low: 0, medium: 2, high: 3 };
+const GFX = (() => { try { const v = localStorage.getItem(GFX_KEY); return GFX_TIER[v] != null ? v : null; } catch (e) { return null; } })();   // the player's choice, or null: picked for the device
 const cores = navigator.hardwareConcurrency || 4;
-let tier = MOBILE ? (cores >= 8 && GPU_MAX_TEX >= 8192 && BENCH_MS < 25 ? 1 : 0) : (cores >= 4 && GPU_MAX_TEX >= 8192 && BENCH_MS < 30 ? 2 : 1);
+let tier = GFX ? GFX_TIER[GFX] : MOBILE ? (cores >= 8 && GPU_MAX_TEX >= 8192 && BENCH_MS < 25 ? 1 : 0) : (cores >= 4 && GPU_MAX_TEX >= 8192 && BENCH_MS < 30 ? 2 : 1);
 { const f = new URLSearchParams(location.search).get('q'); if (f !== null && QUALITY[+f]) tier = +f; }
 let Q = QUALITY[tier];
+// how much of the world is built, fixed for the visit (it is made once; Q can still step down at run time): 0 Low (thinner traffic, fewer small
+// things), 1 Medium (today's world, also what a device gets with no setting), 2 High (the textured greenery and finer props, js/game/greenery.js)
+const DETAIL = GFX === 'low' || (tier === 0 && new URLSearchParams(location.search).get('q') === '0') ? 0 : tier === 3 ? 2 : 1;
 const renderer = new THREE.WebGLRenderer({ canvas, context: gl, antialias: false, powerPreference: 'high-performance' });
 renderer.info.autoReset = false;   // the post passes render many times a frame: loop.js resets once per frame so the counts cover the whole frame
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;   // PCF honours shadow.radius (PCFSoft ignores it): soft-edged shadows like the characters' render
-const PR = Math.min(window.devicePixelRatio || 1, 1.5);
+const PR = Math.min(window.devicePixelRatio || 1, tier === 3 ? 2 : 1.5);   // High draws at the screen's own sharpness (up to 2)
 // drops render resolution if the machine can't keep up, and on a high-dpi desktop at the high tier raises it toward a pixel ratio of 2 (RES_MAX) while frames stay fast
-let RES_MAX = tier === 2 ? Math.min(window.devicePixelRatio || 1, 2) / PR : 1;
+let RES_MAX = tier >= 2 ? Math.min(window.devicePixelRatio || 1, 2) / PR : 1;
 let resScale = 1, ftAcc = 0, ftN = 0;
 
 const scene = new THREE.Scene();

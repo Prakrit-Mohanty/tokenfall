@@ -347,7 +347,9 @@ function buildBLR(a) {
       plane(lx1 - lx0, lz1 - lz0, MAT.concrete, X(718), .012, (lz0 + lz1) / 2, 1.5);
       box(lx1 - lx0, 4.55, lz1 - lz0, MAT.plaster, X(718), -4.6, (lz0 + lz1) / 2);
       WALK.push([lx0 + .2, lz0 - .1, lx1 - .2, lz1 - .2]);
-      portal(X(718), lz0 + 1.9, 0xb48ce6, 'blr', 'lobby', 'Train to TokenFall', { kind: 'train' });
+      // the way out asks where you are heading (blr-leave.js): the flight to Pune Airport (Gate 7 goes on to the US) or the train to the lobby
+      portal(X(718), lz0 + 1.9, 0xb48ce6, 'blr', 'lobby', 'Leaving Bengaluru', { kind: 'train', pick: (p) => BlrLeave.open(p) });
+      { const p = PORTALS[PORTALS.length - 1]; INTER.push({ x: p.x, z: p.z, r: 1.3, label: 'Leaving Bengaluru', verb: 'Where to?', act: () => BlrLeave.open(p) }); }
       NPC_BOUNDS.blr = [X(720), Z(290), X(1330), Z(700)];
     } finally { chair = kitChair; MAT.charcoal = charcoal; KIT_ZONE = prevKit; }
   });

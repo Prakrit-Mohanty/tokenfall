@@ -8,17 +8,17 @@
       predict: 'Easy! If it has a logo and says URGENT, it is real. Shoot nothing.',
     },
     jenga: {
-      name: 'Token Tower', where: 'the lobby lawn',
+      name: 'Token Tower', where: 'the Bengaluru office',
       howto: ['Pick the block that carries the right answer.', 'Hold Space to pull it, then set it on top, steady.', 'Three wrong tries and the tower falls.'],
       predict: 'Blocks never fall if you are polite to them.',
     },
     carrom: {
-      name: 'House Rules Carrom', where: 'Calfus HQ, through the Pune gate',
+      name: 'House Rules Carrom', where: 'Calfus HQ, through the Pune portal',
       howto: ['The four pockets are the answers.', 'Pull back from the striker and let go: sink the coin in the right pocket.', 'Wrong pocket is a strike. Tab moves you to another side.'],
       predict: 'Every pocket is the right pocket if you believe in it.',
     },
     bridge: {
-      name: 'The Glass Bridge', where: 'the south gate',
+      name: 'The Glass Bridge', where: 'ABZ, 15th floor, through the Pune portal',
       howto: ['Each row asks a question. The glass tiles carry the answers.', 'Space jumps onto a tile. Wrong glass shatters under you.', 'Not sure? F scans a row and cracks one wrong tile. Twice per run.'],
       predict: 'All glass is the same glass. Just run.',
     },

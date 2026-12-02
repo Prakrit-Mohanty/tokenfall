@@ -31,6 +31,18 @@ const Transit = (() => {
   // a promise for one anime.js WAAPI animation, with a timeout so a tab that stops animating can never hold a trip
   const play = (el, props, d) => new Promise((done) => { setTimeout(done, d + 400); anime.waapi.animate(el, Object.assign({ duration: d, onComplete: done }, props)); });
   const radius = ([x, y]) => Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)) + 24;   // far enough to clear the farthest corner
+  // the iris's centre: a point, or a function that gives it, followed every frame while the iris closes or opens. A trip pushes the camera in on
+  // the hero as the iris closes and eases it back out as it opens, so the hero's face moves on screen; the circle stays on the face all the way
+  let follow = 0;
+  const centre = (at) => {
+    cancelAnimationFrame(follow);
+    const get = typeof at === 'function' ? at : () => at || [innerWidth / 2, innerHeight / 2];
+    const put = () => { const [x, y] = get(); iris.style.setProperty('--tr-x', x + 'px'); iris.style.setProperty('--tr-y', y + 'px'); };
+    put();
+    if (typeof at === 'function') { const step = () => { put(); follow = requestAnimationFrame(step); }; follow = requestAnimationFrame(step); }
+    return get();
+  };
+  const unfollow = () => cancelAnimationFrame(follow);
   const irisTo = (from, to, d, easing) => {
     if (!IRIS) return play(iris, { opacity: to ? [1, 0] : [0, 1], ease: 'inOut(2)' }, d);
     if (irisAnim) irisAnim.cancel();
@@ -38,7 +50,7 @@ const Transit = (() => {
     return Promise.race([irisAnim.finished.catch(() => {}), new Promise((r) => setTimeout(r, d + 400))]);
   };
 
-  // cover({ kind, color, name, at: [x, y] on screen }) -> Promise, resolved once the screen is fully covered
+  // cover({ kind, color, name, at: [x, y] on screen, or a function giving it each frame }) -> Promise, resolved once the screen is fully covered
   function cover(o = {}) {
     cur = look(o.kind); root.className = 'on ' + cur;
     for (const l of loops) l.cancel(); loops = [];
@@ -57,9 +69,8 @@ const Transit = (() => {
       loops.push(anime.waapi.animate(streaks, { transform: ['translateX(0%)', 'translateX(-50%)'], duration: 380, ease: 'linear', loop: true }));
       shut = play(rush, { transform: ['translateX(100%)', 'translateX(0%)'], ease: 'in(2)' }, d);
     } else {
-      const at = o.at || [innerWidth / 2, innerHeight / 2];
-      iris.style.setProperty('--tr-x', at[0] + 'px'); iris.style.setProperty('--tr-y', at[1] + 'px');
-      shut = irisTo(radius(at), 0, d, 'cubic-bezier(.55,0,.75,.2)');
+      const at = centre(o.at);
+      shut = irisTo(radius(at), 0, d, 'cubic-bezier(.55,0,.75,.2)').then(unfollow);
     }
     if (o.name) setTimeout(() => {   // the card comes up as the cover closes, and its dots keep moving for as long as the loading takes
       play(card, { opacity: [0, 1], transform: ['translateY(10px)', 'translateY(0px)'], ease: 'out(3)' }, ms(320));
@@ -78,17 +89,17 @@ const Transit = (() => {
     else if (cur === 'doors') open = Promise.all([play(doorL, { transform: ['translateX(0%)', 'translateX(-101%)'], ease: 'inOut(3)' }, d), play(doorR, { transform: ['translateX(0%)', 'translateX(101%)'], ease: 'inOut(3)' }, d)]);
     else if (cur === 'rush') open = play(rush, { transform: ['translateX(0%)', 'translateX(-100%)'], ease: 'out(2)' }, d);
     else {
-      const at = o.at || [innerWidth / 2, innerHeight / 2];
-      iris.style.setProperty('--tr-x', at[0] + 'px'); iris.style.setProperty('--tr-y', at[1] + 'px');
-      open = irisTo(0, radius(at), d, 'cubic-bezier(.25,.8,.35,1)');
+      const at = centre(o.at);
+      open = irisTo(0, radius(at) + 160, d, 'cubic-bezier(.25,.8,.35,1)').then(unfollow);   // a little extra: the face drifts while it opens
     }
     return open.then(() => { for (const l of loops) l.cancel(); loops = []; root.className = ''; });
   }
   return { cover, reveal, ms: (kind) => ms(MS[look(kind)]) };
 })();
-// where the hero is on screen (chest height): the iris closes onto them and opens out from them
+// where the hero's face is on screen: the iris closes onto it and opens out from it. Passed as the function itself (at: heroOnScreen), so the
+// circle follows the face as the camera moves during the trip. charHead is the top of the head (where the name tag sits); the face is just below
 function heroOnScreen() {
   if (typeof hero === 'undefined' || !hero) return [innerWidth / 2, innerHeight / 2];
-  const hd = charHead(hero), s = toScreen(hero.x, hd.y - .55, hd.z);
+  const hd = charHead(hero), s = toScreen(hero.x, hd.y - .22, hd.z);
   return [s[0], s[1]];
 }

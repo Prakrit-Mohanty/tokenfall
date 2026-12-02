@@ -71,7 +71,7 @@
       if (e.repeat) return;
       if (!cardActions) { closeCard(); return; }
       const hit = cardActions.find((a) => a.key === e.key);
-      if (hit) closeCard(hit.act);
+      if (hit) closeCard(hit.act); else if (e.key === 'Escape') closeCard();   // Esc always closes (a card whose Esc means something, the mission's "Not now", has it as its own action)
     };
     // a card without buttons also closes on a left click anywhere (any key closes it too); one with buttons waits for a choice (Esc or Enter)
     const onCardClick = (e) => { if (e.button !== 0 || cardActions) return; e.preventDefault(); e.stopPropagation(); closeCard(); };

@@ -5,6 +5,7 @@
   #ui { position: fixed; inset: 0; pointer-events: none; }
   #ui.big > .panel, #ui.big > #help { zoom: 1.2; }   /* L: large text; only the fixed panels, never the overlays whose children are placed in screen pixels */
   #launcher { position: fixed; inset: 0; z-index: 100; }
+  html.tf-menu #launcher { background: #F6E2C2; }   /* the start menus open on the launcher's own backdrop from the first paint, never on the loading screen (index.html) */
   #launcher, #launcher * { box-sizing: content-box; }
   .panel { background: var(--panel); border: 1px solid rgba(217, 180, 106, .55); box-shadow: 0 0 0 1px rgba(0,0,0,.6), inset 0 0 0 1px rgba(255,255,255,.04); }
 

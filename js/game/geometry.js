@@ -46,12 +46,16 @@ const GRASS_U = {
   uEdge: { value: new THREE.DataTexture(new Uint8Array(4), 1, 1) }, uBox: { value: new THREE.Vector3(0, 0, 1) },   // uBox: the edge map's west, north and width in metres
 };
 GRASS_U.uEdge.value.needsUpdate = true;
+// High: the lawn's close detail is grass.glb's blades seen from above (tools/grass-pack.mjs), sampled at two scales and turns so it never shows a repeat
+let grassDetail = null;
+const grassDetailTex = () => grassDetail || (grassDetail = (() => { const t = new THREE.TextureLoader().load(window.GRASS_TEX.ground); t.wrapS = t.wrapT = THREE.MirroredRepeatWrapping; t.anisotropy = 8; return { value: t }; })());
 function grassSurface(m, edge) {
-  m.customProgramCacheKey = () => 'grass' + edge;   // the two lawns differ only in the closure's `edge`, not in its source text, which is what three keys the program on
+  const detail = typeof DETAIL !== 'undefined' && DETAIL === 2 && !!window.GRASS_TEX;
+  m.customProgramCacheKey = () => 'grass' + edge + (detail ? 'd' : '');   // the two lawns differ only in the closure's `edge`, not in its source text, which is what three keys the program on
   m.onBeforeCompile = sh => {
-    Object.assign(sh.uniforms, GRASS_U);
+    Object.assign(sh.uniforms, GRASS_U); if (detail) sh.uniforms.uDetail = grassDetailTex();
     sh.vertexShader = 'varying vec3 vGW;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vGW = (modelMatrix * vec4(transformed, 1.)).xyz;');
-    sh.fragmentShader = `varying vec3 vGW; uniform vec3 uA, uB, uShade, uBox; uniform sampler2D uEdge;
+    sh.fragmentShader = `varying vec3 vGW; uniform vec3 uA, uB, uShade, uBox; uniform sampler2D uEdge;${detail ? ' uniform sampler2D uDetail;' : ''}
       float gh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float gv(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(gh(i), gh(i + vec2(1., 0.)), f.x), mix(gh(i + vec2(0., 1.)), gh(i + vec2(1., 1.)), f.x), f.y); }
     ` + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
@@ -62,7 +66,9 @@ function grassSurface(m, edge) {
       val *= 1. + .022 * sin(gp.x * 1.1 + gv(gp * .05) * 3.);                               // a barely visible mown stripe
       vec3 gc = mix(mix(uA, uB, tone), uShade, e * .62) * val;
       float grain = diffuseColor.g / .95;   // the neutral blade texture, mean about .95
-      diffuseColor.rgb = gc * (1. + (grain - 1.) * mix(.7, 2., e));`);
+      diffuseColor.rgb = gc * (1. + (grain - 1.) * mix(.7, 2., e));${detail ? `
+      float gd = texture2D(uDetail, gp * 2.1).r * .55 + texture2D(uDetail, mat2(.8, .6, -.6, .8) * gp * 1.27 + .37).r * .45;
+      diffuseColor.rgb *= mix(.5, .92, smoothstep(.12, .85, gd)) * vec3(.86, .96, .78);   // a shade under the blades' own green: the floor of a thick lawn` : ''}`);
   };
   return m;
 }
@@ -158,7 +164,7 @@ const WALK = [];       // walkable rects [x0,z0,x1,z1]
 const FLOORS = [];     // raised floors [x0,z0,x1,z1,top], registered by box() (low slabs); where one is walkable, characters stand on it
 const INTER = [];      // interactables {x,z,r,label,verb,act}
 const PORTALS = [];
-const ZONE_LIGHTS = { lobby: [], lab: [], lab4: [], airport: [], us: [], pune: [], abz: [], bridge: [], blr: [], cb3: [], stairs: [], carriage: [] };
+const ZONE_LIGHTS = { lobby: [], lab: [], lab4: [], airport: [], airport1: [], us: [], pune: [], abz: [], bridge: [], blr: [], cb3: [], stairs: [], carriage: [] };
 const anim = [];       // per-frame callbacks
 anim.push(() => { const d = window.TokenFall && TokenFall.daylight, w = d ? d.state.warm : 0; PAVE_U.uWarm.value.set(Math.pow(1 + .07 * w, -.7), 1, Math.pow(1 - .12 * w, -.7)); });
 const FADERS = [];     // things that turn see-through when they would hide the player

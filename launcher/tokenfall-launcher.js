@@ -586,7 +586,7 @@ function screenHTML(v) {
       [['↑ ↓ ← → / WASD', 'Walk'], ['Shift', 'Run'], ['Space', 'Jump'], ['E', 'Interact'], ['V', 'Switch view'], ['G', 'Glitch Log']].map(function (r) { return '<span class="tf-key">' + r[0] + '</span><span>' + r[1] + '</span>'; }).join('') +
       '</div></div></div>';
   }
-  if (v.isZoom) h += '<div class="tf-pane">' + logoHTML(0.75) + '<p class="tf-loading">Loading<span>.</span><span>.</span><span>.</span></p></div>';
+  if (v.isZoom) h += '<div class="tf-pane">' + logoHTML(0.75) + '</div>';   // the zoom into the screen after START: just the logo, then the pick fades in over it (launcher/start.js). Nothing is loading then
   return h;
 }
 function chromeHTML(v) {

@@ -7,15 +7,7 @@ const locName = document.getElementById('locName'), locSub = document.getElement
 function setZone(z) {
   const prevZone = zone; zone = z;
   ModelFiles.enter(z);   // the cars, bikes and robot dog standing in this zone start loading (js/model-files.js)
-  for (const k in ZONE_LIGHTS) for (const l of ZONE_LIGHTS[k]) { l.intensity = k === z ? l.userData.base : 0; l.visible = k === z; }
-  capLamps();   // low tier: trims to the nearest lamps straight away
-  const indoor = z === 'lab' || z === 'lab4' || z === 'abz' || z === 'us' || z === 'airport' || z === 'blr' || z === 'cb3' || z === 'stairs' || z === 'carriage';
-  scene.fog.near = z === 'abz' ? 50 : 34; scene.fog.far = z === 'abz' ? 190 : 95;   // up on the 15th floor you can see the city below
-  sun.intensity = indoor ? .42 : 1.1; hemi.intensity = indoor ? .6 : .6;
-  hemi.color.set(indoor ? 0xf0dcc4 : 0xf2dfc6);
-  if (z === 'lab4') { sun.intensity = .3; hemi.intensity = .44; hemi.color.set(0xd9d6d0); }   // the HQ's fourth floor: open grey ceiling, a dimmer, cooler room than downstairs
-  const dof = (z === 'lobby' && LOBBY.dof) || (z === 'pune' && PUNE_DOF) || DOF_DEFAULT;
-  final.u.farStart.value = dof.farStart; final.u.farRange.value = dof.farRange; final.u.edgeBlur.value = dof.edgeBlur;
+  zoneLook(z);
   TF.enter(prevZone, z);
   const a = AREAS[z];
   locName.textContent = a ? a.name : 'TokenFall Lobby'; locSub.textContent = a ? a.sub : 'Main Plaza';
@@ -23,6 +15,19 @@ function setZone(z) {
   document.querySelector('#party h4 span').textContent = a ? a.name.toUpperCase() : 'LOBBY';
   document.getElementById('count').textContent = `${here.length} / 20`;
   document.getElementById('plist').innerHTML = here.map((n, i) => `<div class="${i ? 'pl-go' : 'me'}"${i ? ` data-who="${esc(n)}" tabindex="0" role="button"` : ''}><i></i>${esc(n)}${i ? '' : ' (you)'}</div>`).join('');
+}
+// how zone z looks: its own lamps lit and every other zone's off, fog, sun and sky light, depth of field. setZone does this and then tells everyone;
+// main.js also does it on its own before the hero exists, to link the start zone's shader programs behind the start menus (the light count is in them)
+function zoneLook(z) {
+  for (const k in ZONE_LIGHTS) for (const l of ZONE_LIGHTS[k]) { l.intensity = k === z ? l.userData.base : 0; l.visible = k === z; }
+  capLamps();   // low tier: trims to the nearest lamps straight away
+  const indoor = z === 'lab' || z === 'lab4' || z === 'abz' || z === 'us' || z === 'airport' || z === 'airport1' || z === 'blr' || z === 'cb3' || z === 'stairs' || z === 'carriage';
+  scene.fog.near = z === 'abz' ? 50 : 34; scene.fog.far = z === 'abz' ? 190 : 95;   // up on the 15th floor you can see the city below
+  sun.intensity = indoor ? .42 : 1.1; hemi.intensity = indoor ? .6 : .6;
+  hemi.color.set(indoor ? 0xf0dcc4 : 0xf2dfc6);
+  if (z === 'lab4') { sun.intensity = .3; hemi.intensity = .44; hemi.color.set(0xd9d6d0); }   // the HQ's fourth floor: open grey ceiling, a dimmer, cooler room than downstairs
+  const dof = (z === 'lobby' && LOBBY.dof) || (z === 'pune' && PUNE_DOF) || DOF_DEFAULT;
+  final.u.farStart.value = dof.farStart; final.u.farRange.value = dof.farRange; final.u.edgeBlur.value = dof.edgeBlur;
 }
 // The trip's cover (transit.js: an iris, lift doors or a train's rush) closes while the camera pushes in on the hero; the destination is made ready
 // behind it: its people's sprite sheets go up one per frame, its models arrive, then the zone is switched and the loop runs a few frames before the
@@ -32,13 +37,14 @@ const PUSH_IN = .62;   // how close the camera gets while the cover closes (a sh
 function travel(p) {
   traveling = true;
   const dest = AREAS[p.to];
-  const covered = Transit.cover({ kind: p.kind, color: dest ? dest.color : null, name: ((p.kind === 'lift' || p.kind === 'door' || p.kind === 'carriage') && p.label) || (dest ? dest.name : 'TokenFall Lobby'), kicker: p.kicker, at: heroOnScreen() });
+  const covered = Transit.cover({ kind: p.kind, color: dest ? dest.color : null, name: p.card || ((p.kind === 'lift' || p.kind === 'door' || p.kind === 'carriage') && p.label) || (dest ? dest.name : 'TokenFall Lobby'), kicker: p.kicker, at: heroOnScreen });   // p.card: the name on the cover's card, for any kind of trip (the airport's escalators)
   const off = CAM_VIEWS[camView].off;
   tween(CAM_OFF, { x: off.x * PUSH_IN, y: off.y * PUSH_IN, z: off.z * PUSH_IN }, Transit.ms(p.kind), { ease: 'in(2)' });
   ModelFiles.enter(p.to);   // start fetching the destination's models during the cover, not after it
-  if (p.to === 'airport') apLoadAssets();   // the airport's 21 MB of real models: loaded and swapped in under the cover, not a second after the reveal
+  const toAirport = apZone(p.to);   // either floor of the airport
+  if (toAirport) apLoadAssets();   // the airport's 21 MB of real models: loaded and swapped in under the cover, not a second after the reveal
   // the heavy part (the destination's character atlases going to the GPU, 100-350 ms each the first time, and its model files arriving) waits until the screen is covered: run alongside the closing it froze the picture mid-way
-  covered.then(() => uploadSheets(p.to)).catch(() => {}).then(() => ModelFiles.settled(4000)).then(() => p.to === 'airport' && Promise.race([new Promise((r) => apWhenAssets(r)), new Promise((r) => setTimeout(r, 8000))])).then(async () => {
+  covered.then(() => uploadSheets(p.to)).catch(() => {}).then(() => ModelFiles.settled(4000)).then(() => toAirport && Promise.race([new Promise((r) => apWhenAssets(r)), new Promise((r) => setTimeout(r, 8000))])).then(async () => {
     const to = p.to;
     if (p.at) { hero.x = p.at[0]; hero.y = p.at[1]; hero.dir = p.dir || 'down'; }
     else if (to === 'lobby') { const r = AREAS[p.zone].ret; hero.x = r[0]; hero.y = r[1]; hero.dir = AREAS[p.zone].retDir || (p.zone === 'lab' ? 'down' : p.zone === 'airport' ? 'right' : 'left'); }
@@ -56,7 +62,7 @@ function travel(p) {
 function revealTrip() {
   const off = CAM_VIEWS[camView].off;
   traveling = false;
-  Transit.reveal({ at: heroOnScreen() });
+  Transit.reveal({ at: heroOnScreen });   // the function: the circle follows the face as the camera eases back out
   tween(CAM_OFF, { x: off.x, y: off.y, z: off.z }, 900, { ease: 'out(3)' });
 }
 
@@ -74,7 +80,7 @@ function setCamView(i) {
 // ================= quality: lamp cap, tier step-down, F3 overlay =================
 // low tier keeps only the zone's Q.lamps nearest lamps lit; the count stays fixed, so swapping which ones are lit never recompiles a shader
 function capLamps() {
-  const ls = ZONE_LIGHTS[zone]; if (!ls || ls.length <= Q.lamps) return;
+  const ls = ZONE_LIGHTS[zone]; if (!ls || ls.length <= Q.lamps || apZone(zone)) return;   // the airport keeps all its lamps (both floors', a fixed count): a lamp trimmed here switches off with a visible pop as you walk
   const d = l => (l.position.x - camTarget.x) ** 2 + (l.position.z - camTarget.z) ** 2;
   const keep = new Set(ls.slice().sort((a, b) => d(a) - d(b)).slice(0, Q.lamps));
   for (const l of ls) l.visible = keep.has(l);
@@ -155,7 +161,7 @@ function frame(now) {
     const d = Math.hypot(hero.x - p.x, hero.y - p.z);
     if (d < 2.4) nearPortal = true;
     if (p.zone === zone && d < bestP) { bestP = d; nearP = p; }
-    if (armed && !traveling && d < 1.1) travel(p);
+    if (armed && !traveling && d < 1.1) { if (p.pick && !playerLocked) { armed = false; p.pick(p); } else if (!p.pick) travel(p); }   // pick: a pad that asks where to first (the Bengaluru office's exit, blr-leave.js)
   }
   if (!nearPortal) armed = true;
   // nearest interactable (NPCs too)
@@ -228,7 +234,7 @@ function drawUI(dt) {
     const h = `<kbd>E</kbd>${esc(nearest.verb)} · ${esc(nearest.label)}`; if (h !== promptHtml) promptEl.innerHTML = promptHtml = h;
     put(promptEl, sx, sy, true);
   } else if (nearP && !dialog && !traveling) {   // portals say where they go when you walk up to them
-    const [sx, sy] = toScreen(nearP.x, PORTAL_Y, nearP.z);
+    const [sx, sy] = toScreen(nearP.x, nearP.y ?? PORTAL_Y, nearP.z);   // y: a portal on an upper floor (the airport's 1st floor) says so
     const h = `Step in · ${esc(nearP.label)}`; if (h !== promptHtml) promptEl.innerHTML = promptHtml = h;
     put(promptEl, sx, sy, true);
   } else put(promptEl, 0, 0, false);
@@ -269,7 +275,7 @@ function occScan() {
 function occlusionStep(dt) {
   OCC.t -= dt; OCC.scanT -= dt; if (OCC.t > 0) return; OCC.t = 100;
   const hit = new Set();
-  if (hero && hero.g.visible && !playerLocked && !traveling) {
+  if (hero && hero.g.visible && (!playerLocked || TF.riding) && !traveling) {   // TF.riding: held on a ride (the airport's escalators, its lift), the camera still following
     if (OCC.scanT <= 0 || OCC.zone !== zone) { occScan(); OCC.scanT = 1500; OCC.zone = zone; }
     const base = TF.heroFloor[zone] ? hero.fy || 0 : 0;
     OCC.ray.camera = camera;

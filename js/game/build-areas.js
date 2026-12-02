@@ -16,4 +16,6 @@ function buildAreas() {
   buildCB3(AREAS.cb3);
   withSideRandom(() => CARRIAGE.build(AREAS.carriage));   // the walk-in carriage at the station (carriage.js)
   withSideRandom(() => STAIRS.build(AREAS.stairs));   // the fire stairs (stairwell.js), on its own random stream   // Crescent Bay's third floor, up the lift (office-cb3.js); last of all, so nothing above it moves
+  // the airport's 1st floor (and the ground floor's escalators and lift up to it): last, on a side stream, so nothing built before it moves
+  withSideRandom(() => buildAirportUpper(AREAS.airport1));   // airport-upper.js
 }

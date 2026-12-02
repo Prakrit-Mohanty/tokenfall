@@ -378,13 +378,20 @@ function vLamp(x, z, lit) {
   colCirc(x, z, .2); contact(x, z, .75); lampPool(x + .75, z + .1, 3.6, lit ? 1 : .5);
   if (lit) pointLight('lobby', 0xffe2b8, 1.6, 9, x + .75, 3.9, z + .1);
 }
+// the path lights along the roads: short posts with a warm lantern band under a dark cap, each throwing a faint pool of warm light onto the road
+// beside it (lampPool: no light of its own, a glow on the ground that daylight.js brings up at dusk and lets fade to a hint by day), so after dark
+// the paths are lit in a soft aesthetic yellow, light to light
 function vPathLights() {
   for (const [x0, z0, x1, z1] of V_ROADS) {
     const alongX = x1 - x0 > z1 - z0, a = alongX ? x0 : z0, b = alongX ? x1 : z1;
     for (let t = a + 3; t < b - 1; t += 7) for (const edge of alongX ? [z0 - .45, z1 + .45] : [x0 - .45, x1 + .45]) {
       const x = alongX ? t : edge, z = alongX ? edge : t;
       if (V_PATHS.some(([px, pz, w, d]) => vInRect([px - w / 2, pz - d / 2, px + w / 2, pz + d / 2], x, z, .6)) || vInRect(V_GAMES_LAWN, x, z, .2) || blocked(x, z, .1)) continue;
-      box(.16, .55, .16, MAT.metal, x, 0, z); box(.18, .08, .18, vGlow(V_LED_COOL), x, .45, z, { cast: false }); colCirc(x, z, .12);
+      box(.16, .44, .16, MAT.metal, x, 0, z); box(.2, .05, .2, MAT.metal, x, .55, z);                 // the post and its cap
+      box(.18, .11, .18, MAT.warmGlow, x, .44, z, { cast: false });                                  // the lantern band between them: the street lamps' warm bulb glow
+      const into = alongX ? (edge < z0 ? .7 : -.7) : (edge < x0 ? .7 : -.7);                          // the pool leans onto the road
+      lampPool(alongX ? x : x + into, alongX ? z + into : z, 2.1, [1.55, 1.3, .62]);                 // a yellow-leaning tint over the pools' warm white
+      colCirc(x, z, .12);
     }
   }
 }
@@ -571,7 +578,9 @@ function simpleMap(g, x, y, w, h) {
   // you are here
   const px = cx - 30, py = cy + 40; g.fillStyle = '#e8322a'; g.beginPath(); g.arc(px, py - 14, 10, 0, Math.PI * 2); g.moveTo(px - 9, py - 10); g.lineTo(px, py + 2); g.lineTo(px + 9, py - 10); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(px, py - 14, 4, 0, Math.PI * 2); g.fill();
 }
-function drawBoardArt(g, W, H) {
+// art: once the lobby is built, the illustrated island of the full map (world-map.js boardArt: an image of it, its ways out and this board's own spot),
+// drawn into the mat with the ways out and "You are here" lettered over it; until then (and if it never comes) the simple drawn map
+function drawBoardArt(g, W, H, art) {
   const F = (w, px) => `${w} ${px}px "Fredoka", ${SIGN_FONT}`;
   const rr = (x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
   const wood = g.createLinearGradient(0, 0, 0, H); wood.addColorStop(0, '#8a5a34'); wood.addColorStop(1, '#5e3a20'); g.fillStyle = wood; g.fillRect(0, 0, W, H);
@@ -584,7 +593,23 @@ function drawBoardArt(g, W, H) {
   // the map, cropped from the illustration's middle, on a cream mat
   const mx = 26, my = 88, mw = W - 52, mh = H - 114; rr(mx, my, mw, mh, 16); g.fillStyle = '#fff8ec'; g.fill();
   g.save(); rr(mx + 6, my + 6, mw - 12, mh - 12, 12); g.clip();
-  simpleMap(g, mx + 6, my + 6, mw - 12, mh - 12);
+  if (!art) simpleMap(g, mx + 6, my + 6, mw - 12, mh - 12);
+  else {   // the sea, then the island (the illustration's 1280 x 800, its top and bottom 20 px trimmed) fitted to the mat's height and centred
+    const x = mx + 6, y = my + 6, w = mw - 12, h = mh - 12, sea = g.createLinearGradient(0, y, 0, y + h);
+    sea.addColorStop(0, '#bfe8f7'); sea.addColorStop(1, '#7cc8ea'); g.fillStyle = sea; g.fillRect(x, y, w, h);
+    const sy = 20, sh = 760, k = h / sh, dw = 1280 * k, dx = x + (w - dw) / 2, P = ([px, py]) => [dx + px * k, y + (py - sy) * k];
+    g.drawImage(art.img, 0, sy, 1280, sh, dx, y, dw, h);
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = F(700, 14);
+    for (const [name, at, col] of art.marks) {   // the ways out, each a pill in its own colour
+      const [px, py] = P(at), tw = g.measureText(name).width + 20;
+      rr(px - tw / 2, py - 11, tw, 22, 11); g.fillStyle = col; g.fill(); g.lineWidth = 2.5; g.strokeStyle = '#fff'; g.stroke();
+      g.fillStyle = '#fff'; g.fillText(name, px, py + 1);
+    }
+    const [hx, hy] = P(art.here);   // you are here: the map's red pin, and its dark label
+    g.beginPath(); g.moveTo(hx, hy); g.bezierCurveTo(hx - 3, hy - 6, hx - 11, hy - 12, hx - 11, hy - 20); g.arc(hx, hy - 20, 11, Math.PI, 0); g.bezierCurveTo(hx + 11, hy - 12, hx + 3, hy - 6, hx, hy); g.closePath();
+    g.fillStyle = '#e8322a'; g.fill(); g.lineWidth = 2.5; g.strokeStyle = '#fff'; g.stroke(); g.beginPath(); g.arc(hx, hy - 20, 4.2, 0, Math.PI * 2); g.fillStyle = '#fff'; g.fill();
+    g.font = F(700, 13); const lw = g.measureText('You are here').width + 20; rr(hx + 14, hy - 33, lw, 22, 11); g.fillStyle = '#2b2b33'; g.fill(); g.fillStyle = '#fff'; g.fillText('You are here', hx + 14 + lw / 2, hy - 21);
+  }
   g.restore();
   // press E
   g.font = F(700, 18); const tw = g.measureText('Press E for the full map').width + 30; rr(W - 36 - tw, H - 50, tw, 32, 16); g.fillStyle = 'rgba(40,24,16,.85)'; g.fill();
@@ -598,6 +623,15 @@ function vLobbyMap(x, z, ry) {
   if (document.fonts && document.fonts.load) document.fonts.load('700 30px "Fredoka"').then(() => {
     g.clearRect(0, 0, 768, 480); drawBoardArt(g, 768, 480, null); t.needsUpdate = true;
   }).catch(() => {});
+  // once everything is built (after the boot hooks, which put the stalls and the stand in place), the illustrated island of the full map
+  if (window.TokenFall && TokenFall.on) TokenFall.on('boot', () => setTimeout(() => {
+    if (!window.WorldMap || !WorldMap.boardArt) return;
+    const art = WorldMap.boardArt(), img = new Image();
+    img.onload = () => (document.fonts ? document.fonts.load('700 30px "Fredoka"').catch(() => {}) : Promise.resolve()).then(() => {
+      g.clearRect(0, 0, 768, 480); drawBoardArt(g, 768, 480, { img, here: art.here, marks: art.marks }); t.needsUpdate = true;
+    });
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(art.svg);
+  }, 0));
   const grp = vGroup(x, z, ry), W = 2.2, H = 1.375;
   for (const dx of [-W / 2 + .2, W / 2 - .2]) gbox(grp, .08, 1.05, .08, MAT.metal, dx, 0, 0);                  // the two legs
   const board = new THREE.Mesh(new THREE.BoxGeometry(W + .06, H + .06, .06), [MAT.darkWood, MAT.darkWood, MAT.darkWood, MAT.darkWood, new THREE.MeshStandardMaterial({ map: t, roughness: .75, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: .15 }), MAT.darkWood]);
@@ -663,8 +697,12 @@ function vSmartBench(x, z, ry) {
   const g = vGroup(x, z, ry);
   for (const dx of [-.85, .85]) gbox(g, .08, 2.2, .08, MAT.metal, dx, 0, -.42);
   const p = gbox(g, 2.1, .06, 1, MAT.solar, 0, 0, 0); p.position.set(0, 2.25, -.1); p.rotation.x = .18;
-  gbox(g, .3, .04, .04, vGlow(V_LED), 0, .62, -.27, { cast: false });
+  gbox(g, .9, .03, .03, vGlow(V_LED), 0, .87, -.31, { cast: false });   // a light bar along the top of the backrest
 }
+// Token Brew's two umbrella tables stand as 1.1 m circles while the lobby is laid out (the scatter and the grass shade read the colliders, so the
+// layout stays as it was). As circles they met each other, the pot and the cafe's sign post, and shut gaps you can see: walking in along the cafe
+// front was a funnel that stopped you dead. Then each is fitted to what stands there: the stools and chair backs east and west, the top north and south
+function vFitTables(cols) { for (const c of cols) { const { x, z } = c; delete c.x; delete c.z; delete c.r; Object.assign(c, { ex: x, ez: z, rx: 1.25, rz: .65 }); } }
 
 function vPromptLab() {
   const x = 10, z = 26, g = vGroup(x, z, -Math.PI / 2), w = 6, d = 4.6, H = 3, glass = vGlass();
@@ -750,6 +788,21 @@ function vGrass(edgeAt) {
   const fl = every(3, 0); TX.flowers.forEach((ft, c) => { const pts = fl.filter((_, i) => i % 4 === c); scatter(ft, pts.length * 4, .5, around(pts, 4, .5)); });
 }
 
+// High (greenery.js): the whole lawn grows grass, tufts of blades coloured by the lawn itself at each spot (its patches, its mood, its darker edges),
+// shorter where it meets a path or a wall and lush in the open; never on paving, water, the station or inside anything. A jittered grid, ~9 a square
+// metre, drawn from the spot itself (no layout random taken, so nothing else moves)
+function vLawnGrass(edgeAt) {
+  const PLATFORM = [V_STATION[0], V_STATION[1], V_STATION[2], (typeof STATION !== 'undefined' ? STATION.plat[3] : -45.4)];
+  // the minigame lawn grows grass too, all but the Spot Shot stall's deck (gallery-world.js builds it later, at boot: x +-3.5, z -3.3..+.4 of its spot)
+  const STALLS = (V_GAME_SPOTS.stall || []).map(([x, z]) => [x - 3.5, z - 3.3, x + 3.5, z + .45]);
+  const step = .34, h = (x, z) => { const v = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return v - Math.floor(v); };
+  for (let z = -V_ISLAND + .4; z < V_ISLAND - .4; z += step) for (let x = -V_ISLAND + .4; x < V_ISLAND - .4; x += step) {
+    const jx = x + (h(x, z) - .5) * step, jz = z + (h(z, x) - .5) * step, e = edgeAt(jx, jz);
+    if (e > .78 || vPaved(jx, jz, .12) || vWater(jx, jz, .25) || vInRect(PLATFORM, jx, jz, .3) || STALLS.some((r) => vInRect(r, jx, jz, .1))) continue;   // the station's lawn grows too, not its raised platform
+    Greenery.tuft(jx, 0, jz, null, (.75 + h(jx * 3, jz) * .55) * (1 - e * .45));
+  }
+}
+
 // Soft shade where the lawn meets something: paths and the plaza, walls, trunks and posts (every collider), the river and pond. Baked once, after the lobby is dressed, into the map the grass shader reads
 // (GRASS_U.uEdge, geometry.js): 1 at the edge, easing to 0 a metre or two out, so detail and shade gather there and the open middle stays calm.
 function vGrassShade() {
@@ -786,7 +839,7 @@ function buildVillageLobby() {
   vPond();
   vStation();   // the railway station, where HQ's locked doors were (station.js)
   for (const c of V_HOMES) vHome(c);
-  umbrellaTable(14.4, -6.6, MAT.umbrellaA); umbrellaTable(14.2, -4.2, MAT.umbrellaB);
+  const tables = [umbrellaTable(14.4, -6.6, MAT.umbrellaA), umbrellaTable(14.2, -4.2, MAT.umbrellaB)];
   vFountain();
   V_STALLS.forEach(([name, colour, lines], i) => vStall(-17 - i * 4.4, 5.6, Math.PI, name, colour, lines));
   vStage();
@@ -810,8 +863,9 @@ function buildVillageLobby() {
   vRobots();
   vFoliage();
   vSmokePoints();
-  vGrass(vGrassShade());
+  { const edgeAt = vGrassShade(); vGrass(edgeAt); if (Greenery.on()) vLawnGrass(edgeAt); }
   flushContacts();
+  vFitTables(tables);   // after the scatter and the grass shade have read them
   if (new URLSearchParams(location.search).get('board') === 'sample') useSampleBoard();
   // everything built after the lobby continues from a fixed seed, so redesigning the lobby never reshuffles the other zones
   seed = SEED_AFTER_LOBBY;

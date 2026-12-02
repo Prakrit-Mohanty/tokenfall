@@ -1,0 +1,129 @@
+/* The username screen after the character pick (launcher/username-screen.js), in the launcher and picker's storybook look (css/char-select.css):
+   the same sunny sky, drifting clouds and green hills; a framed sign after the team's reference (a thick honey frame, a wooden ribbon over its
+   top edge, a cream panel inside, a peach pill field, chunky green and cream buttons, twinkles at the corners). The field's colour, its icon and
+   the line under it follow the state the screen is in (data-state on the card). */
+#uname {
+  --cream: #FFF8EC; --paper: #FFFBF0; --wood: #8A5A34; --ink: #6B4A2E; --honey: #F6B85A; --amber: #E98A3A; --peach: #FFE2C2;
+  --ok: #3FA84A; --bad: #D9534F; --warn: #E0892A;
+  position: fixed; inset: 0; z-index: 200; outline: none; overflow: hidden; box-sizing: border-box; display: grid; place-items: center; padding: 16px;
+  font-family: var(--font-primary, 'Nunito', sans-serif); color: var(--ink); opacity: 0; transition: opacity .45s ease;
+}
+#uname *, #uname *::before, #uname *::after { box-sizing: border-box; }
+#uname.on { opacity: 1; }
+
+/* sky, clouds, hills: the picker's */
+#uname .un-backdrop { position: absolute; inset: 0; z-index: -1; overflow: hidden; background: linear-gradient(180deg, #A9DDF2 0%, #D6EEF2 50%, #FFF1D6 100%); }
+#uname .un-backdrop i { position: absolute; height: 34px; border-radius: 999px; background: #fff; opacity: .9; box-shadow: 34px -18px 0 6px #fff, 74px 0 0 -2px #fff; animation: un-drift 60s linear infinite alternate; }
+#uname .un-backdrop .c1 { left: 8%; top: 10%; width: 110px; }
+#uname .un-backdrop .c2 { left: 72%; top: 16%; width: 90px; animation-duration: 80s; }
+#uname .un-backdrop .c3 { left: 42%; top: 5%; width: 70px; opacity: .7; animation-duration: 95s; }
+@keyframes un-drift { to { translate: 80px 0; } }
+#uname .un-backdrop b { position: absolute; border-radius: 50%; background: radial-gradient(ellipse at 50% 20%, #B8E08E, #8CC46A); box-shadow: inset 0 8px 0 rgba(255, 255, 255, .35); }
+#uname .un-backdrop .h1 { left: -20%; right: 25%; bottom: -38vh; height: 60vh; }
+#uname .un-backdrop .h2 { left: 35%; right: -25%; bottom: -42vh; height: 62vh; background: #9DD17A; }
+
+/* the sign: a thick honey frame round a cream panel, a wooden ribbon over the top edge */
+#uname .un-card {
+  position: relative; width: min(760px, 100%); margin-top: 26px; padding: 46px clamp(14px, 3vw, 30px) 24px; border-radius: 40px;
+  background: linear-gradient(180deg, #FFCB7A, var(--honey)); border: 4px solid #9A5418;
+  box-shadow: 0 10px 0 #9A5418, 0 26px 50px rgba(110, 64, 32, .35), inset 0 4px 0 rgba(255, 255, 255, .45);
+  animation: un-in .45s cubic-bezier(.2, 1.4, .4, 1);
+}
+@keyframes un-in { from { transform: translateY(24px) scale(.94); opacity: 0; } }
+#uname .un-ribbon { position: absolute; left: 50%; top: 0; translate: -50% -55%; white-space: nowrap; }
+#uname .un-ribbon span {
+  display: inline-block; padding: .18em 1em .22em; border-radius: 22px; border: 4px solid var(--wood);
+  background: repeating-linear-gradient(180deg, rgba(150, 90, 40, .12) 0 2px, transparent 2px 12px), linear-gradient(180deg, #F2C98F, #D99E5E);
+  box-shadow: 0 5px 0 var(--wood), inset 0 3px 0 rgba(255, 255, 255, .4);
+  font-family: var(--font-secondary, 'Alfa Slab One', sans-serif); font-weight: 600; font-size: clamp(19px, 3.4vmin, 32px); line-height: 1.2;
+  color: #FFD27A; -webkit-text-stroke: 5px #6E4020; paint-order: stroke fill; text-shadow: 0 3px 0 #6E4020;
+}
+#uname .un-inner {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); gap: clamp(14px, 3vw, 30px); align-items: center;
+  padding: clamp(16px, 3vh, 26px) clamp(14px, 3vw, 28px); border-radius: 28px; background: var(--cream);
+  box-shadow: inset 0 4px 0 rgba(154, 84, 24, .18), 0 0 0 3px rgba(154, 84, 24, .35);
+}
+@media (max-width: 600px) { #uname .un-inner { grid-template-columns: 1fr; justify-items: center; text-align: center; } }
+
+/* who you are: the picked character's face in a round frame, their name and specialty (on one line: the column is as wide as the longest) */
+#uname .un-who { display: grid; justify-items: center; gap: 6px; min-width: 170px; }
+#uname .un-face { width: 150px; aspect-ratio: 1; overflow: hidden; border-radius: 50%; border: 4px solid #C79A6A; background: radial-gradient(circle at 50% 30%, #FFF6D8, #FFD98E);
+  box-shadow: 0 0 0 5px var(--honey), 0 6px 0 5px #9A5418; animation: un-hop 2.4s ease-in-out infinite; }
+#uname .un-face canvas, #uname .un-face img { display: block; width: 100%; height: 100%; object-fit: cover; }
+@keyframes un-hop { 50% { transform: translateY(-5px); } }
+#uname .un-char { margin-top: 12px; font: 600 20px/1.1 var(--font-secondary, 'Alfa Slab One', sans-serif); color: var(--ink); }
+#uname .un-spec { padding: 1px 12px; border-radius: 999px; background: #E6F4F1; border: 2px solid #4FB3A9; color: #2E7A72; font-weight: 700; font-size: 13px; white-space: nowrap; }
+
+/* the field */
+#uname .un-form { display: grid; gap: 8px; min-width: 0; }
+#uname .un-label { font: 600 20px/1.2 var(--font-secondary, 'Alfa Slab One', sans-serif); color: #9A5418; }
+#uname .un-field { position: relative; }
+#uname .un-field input {
+  width: 100%; height: 56px; padding: 0 54px 0 22px; border-radius: 999px; border: 3px solid #E9B884; background: var(--peach); outline: none;
+  font: 700 22px/1 var(--font-secondary, 'Baloo 2', sans-serif); color: #6E4020; box-shadow: inset 0 4px 0 rgba(154, 84, 24, .14);
+  transition: border-color .15s ease, box-shadow .15s ease, background .15s ease;
+}
+#uname .un-field input::placeholder { color: #C9A27E; font-weight: 600; }
+#uname .un-field input:focus { border-color: var(--amber); box-shadow: inset 0 4px 0 rgba(154, 84, 24, .14), 0 0 0 4px rgba(246, 184, 90, .5); }
+#uname .un-field input:disabled { opacity: .75; }
+#uname .un-ic { position: absolute; right: 12px; top: 50%; translate: 0 -50%; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center;
+  font: 700 19px/1 var(--font-primary, sans-serif); color: #fff; transform: scale(0); transition: transform .2s cubic-bezier(.2, 1.6, .4, 1); }
+#uname .un-msg { min-height: 1.5em; margin: 2px 4px 0; font-size: 15px; font-weight: 600; line-height: 1.4; color: #8A6A4A; }
+#uname .un-msg b { color: #6E4020; }
+#uname .un-note { margin: 4px 4px 0; font-size: 13px; color: #A88A68; }
+#uname .un-sugg { display: flex; flex-wrap: wrap; gap: 8px; min-height: 0; }
+#uname .un-chip { padding: 5px 14px; border-radius: 999px; border: 2px solid #4FB3A9; background: #E6F4F1; color: #2E7A72; font: 700 15px/1.2 var(--font-secondary, 'Baloo 2', sans-serif); cursor: pointer;
+  box-shadow: 0 3px 0 #4FB3A9; transition: transform .12s ease; animation: un-pop .3s ease-out backwards; }
+#uname .un-chip:nth-child(2) { animation-delay: .06s; } #uname .un-chip:nth-child(3) { animation-delay: .12s; }
+#uname .un-chip:hover { transform: translateY(-2px); }
+@keyframes un-pop { from { transform: scale(.6); opacity: 0; } }
+#uname .un-retry { margin-left: 6px; padding: 2px 12px; border-radius: 999px; border: 2px solid var(--wood); background: var(--cream); color: var(--ink); font: 700 14px/1.3 var(--font-secondary, sans-serif); cursor: pointer; box-shadow: 0 2px 0 var(--wood); }
+
+/* the states: the field's border, its icon, the line's colour */
+#uname .un-card[data-state="invalid"] .un-field input { border-color: var(--warn); }
+#uname [data-state="invalid"] .un-msg { color: #B5651D; }
+#uname [data-state="invalid"] .un-ic { transform: scale(1); background: var(--warn); }
+#uname [data-state="invalid"] .un-ic::before { content: "!"; }
+#uname [data-state="checking"] .un-ic, #uname [data-state="typing"] .un-ic { transform: scale(1); background: none; border: 4px solid rgba(154, 84, 24, .2); border-top-color: var(--amber); animation: un-spin .8s linear infinite; }
+#uname [data-state="typing"] .un-msg { color: #B09474; }
+#uname .un-card[data-state="free"] .un-field input, #uname .un-card[data-state="claiming"] .un-field input, #uname .un-card[data-state="done"] .un-field input { border-color: var(--ok); background: #E9F7E4; }
+#uname [data-state="free"] .un-ic, #uname [data-state="claiming"] .un-ic, #uname [data-state="done"] .un-ic { transform: scale(1); background: var(--ok); }
+#uname [data-state="free"] .un-ic::before, #uname [data-state="claiming"] .un-ic::before, #uname [data-state="done"] .un-ic::before { content: "\2713"; }
+#uname [data-state="free"] .un-msg, #uname [data-state="done"] .un-msg { color: #2F7A36; }
+#uname .un-card[data-state="taken"] .un-field input { border-color: var(--bad); background: #FDECEA; }
+#uname [data-state="taken"] .un-ic { transform: scale(1); background: var(--bad); }
+#uname [data-state="taken"] .un-ic::before { content: "\2715"; }
+#uname [data-state="taken"] .un-msg { color: #B03A36; }
+#uname [data-state="taken"] .un-field { animation: un-shake .35s ease; }
+@keyframes un-shake { 25% { translate: -6px 0; } 50% { translate: 5px 0; } 75% { translate: -3px 0; } }
+#uname .un-card[data-state="error"] .un-field input { border-color: #B9A089; }
+#uname [data-state="error"] .un-ic { transform: scale(1); background: #A08A74; }
+#uname [data-state="error"] .un-ic::before { content: "?"; }
+#uname [data-state="error"] .un-msg { color: #7A5A3A; }
+@keyframes un-spin { to { rotate: 360deg; } }
+
+/* the buttons: chunky, a hard shadow under each, as in the reference */
+#uname .un-buttons { display: flex; justify-content: space-between; gap: 14px; margin-top: 20px; }
+#uname .un-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px; height: 56px; padding: 0 28px; cursor: pointer; border-radius: 999px;
+  font: 600 22px/1 var(--font-secondary, 'Alfa Slab One', sans-serif); user-select: none; transition: transform .12s ease, filter .12s ease, opacity .2s ease;
+}
+#uname .un-back { border: 3px solid var(--wood); background: var(--cream); color: var(--ink); box-shadow: 0 5px 0 var(--wood); }
+#uname .un-go { min-width: 12em; border: 3px solid #2F7A2A; background: linear-gradient(180deg, #8FDB5C, #58B33A); color: #fff; text-shadow: 0 2px 0 #2F7A2A;
+  box-shadow: 0 6px 0 #2F7A2A, 0 12px 24px rgba(60, 140, 40, .35), inset 0 3px 0 rgba(255, 255, 255, .45); }
+#uname .un-btn:hover:not(:disabled) { transform: translateY(-2px); filter: brightness(1.05); }
+#uname .un-btn:active:not(:disabled) { transform: translateY(3px); }
+#uname .un-go:disabled { cursor: default; border-color: #C9B79E; background: #EFE4D2; color: #B3A08A; text-shadow: none; box-shadow: 0 6px 0 #C9B79E; }
+#uname [data-state="free"] .un-go { animation: un-ready .5s ease-out; }
+@keyframes un-ready { 40% { transform: scale(1.06); } }
+#uname [data-state="claiming"] .un-go:disabled, #uname [data-state="done"] .un-go:disabled { border-color: #2F7A2A; background: linear-gradient(180deg, #8FDB5C, #58B33A); color: #fff; text-shadow: 0 2px 0 #2F7A2A; box-shadow: 0 6px 0 #2F7A2A; }
+#uname .un-arrow { font-size: .8em; }
+#uname .un-spin { width: 20px; height: 20px; border-radius: 50%; border: 3px solid rgba(255, 255, 255, .45); border-top-color: #fff; animation: un-spin .8s linear infinite; }
+@media (max-width: 600px) { #uname .un-buttons { flex-direction: column-reverse; } #uname .un-btn { width: 100%; } }
+
+/* twinkles at the corners */
+#uname .un-spark { position: absolute; width: 22px; height: 22px; background: #FFF3C4; clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); animation: un-tw 2.2s ease-in-out infinite; }
+#uname .un-spark.s1 { left: -10px; bottom: 36px; } #uname .un-spark.s2 { left: 18px; bottom: 10px; width: 14px; height: 14px; animation-delay: .7s; }
+#uname .un-spark.s3 { right: -10px; bottom: 40px; animation-delay: 1.1s; } #uname .un-spark.s4 { right: 20px; bottom: 12px; width: 14px; height: 14px; animation-delay: .3s; }
+@keyframes un-tw { 50% { transform: scale(.55) rotate(45deg); opacity: .6; } }
+@media (prefers-reduced-motion: reduce) { #uname *, #uname .un-card { animation: none !important; } }

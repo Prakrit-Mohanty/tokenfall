@@ -11,7 +11,7 @@ const TF = window.TokenFall = {
   INTER, PORTALS, WALK, COL, ZONE_LIGHTS, FADERS, AREAS, anim, life, mergeStatic, leaderboard: LEADERBOARD_API, get lobbySpots() { return LOBBY.minigameSpots || {}; },
   canvasTex, std, box, boxGeo, faceBox, plane, add, pointLight, ledSign, ledTex, signBoard, textTex, glowStrip, glowDisc,
   gate, portal, scatter, streetLamp, officeBlock, tree, colBox, colCirc, makeFader, talk, snapCamera, travel, blocked,
-  get hero() { return hero; }, get zone() { return zone; }, get talking() { return !!dialog; }, get traveling() { return traveling; },
+  get hero() { return hero; }, get zone() { return zone; }, get talking() { return !!dialog; }, get traveling() { return traveling; }, get walking() { return !!walkTo; },   // walking: a click-to-walk under way (walk-to.js: the map, a name, a chair)
   // the last Normal / Easy choice on the Glass Bridge or the carrom table: the default (Enter) the next time either asks
   get easy() { try { return localStorage.getItem('tokenfall.easy') === '1'; } catch (e) { return false; } },
   set easy(on) { try { localStorage.setItem('tokenfall.easy', on ? '1' : '0'); } catch (e) {} },
@@ -36,9 +36,9 @@ const TF = window.TokenFall = {
   // before it opens (as travel() does): whatever cb switched on compiles or uploads on those, not on a frame the player sees. try/finally: it always opens.
   fade(cb) {
     traveling = true;
-    Transit.cover({ at: heroOnScreen() }).then(async () => {
+    Transit.cover({ at: heroOnScreen }).then(async () => {
       try { cb(); for (let n = frames, i = 0; frames < n + 3 && i < 40; i++) await yieldFrame(); }
-      finally { traveling = false; Transit.reveal({ at: heroOnScreen() }); }
+      finally { traveling = false; Transit.reveal({ at: heroOnScreen }); }
     });
   },
   registerZone(key, o) {
@@ -103,9 +103,10 @@ window.TokenFallReady = { push(f) { f(TF); } };
 _ready.forEach(f => f(TF));
 
 // ================= boot =================
-// Everything the first visible frame used to do, done behind the loading screen: the start zone's sprite sheets go up to the GPU one per frame
-// (the loading screen keeps moving between them), then one hidden render links its shader programs and fills the shadow map. Only the people in the
-// start zone are shown, the rule frame() applies, so the other zones' sheets stay un-uploaded (they go up under the travel fade, see loop.js).
+// The boot splits at the player's choices. Before them, while the start menus are up (launcher/start.js): the world, everyone who does not depend
+// on the pick, the boot hooks, and (behind the menus, where nobody is looking) the start zone's shader programs and sprite sheets. After them (the
+// username is claimed): the hero and the three characters you did not pick, the zone, one hidden frame, then the hand-over: the username card
+// fades straight onto the running game, with no loading screen between. A deep link or a reload skips the menus and keeps the loading screen.
 const yieldFrame = () => new Promise((r) => { requestAnimationFrame(r); setTimeout(r, 100); });   // the timeout keeps a hidden tab from stalling the load
 // puts the sprite sheets of the people in zone z that are not on the GPU yet there, one per frame (travel() uses it under its fade too)
 async function uploadSheets(z) {
@@ -116,6 +117,9 @@ async function uploadSheets(z) {
     await yieldFrame();
   }
 }
+// Everything the first visible frame used to do, done before it: the start zone's sprite sheets go up to the GPU one per frame, then one hidden
+// render links its shader programs and fills the shadow map. Only the people in the start zone are shown, the rule frame() applies, so the other
+// zones' sheets stay un-uploaded (they go up under the travel fade, see loop.js).
 async function warmUp() {
   for (const c of npcs) c.g.visible = c.zone === zone;
   await uploadSheets(zone);
@@ -133,28 +137,24 @@ function hideLoading() {
     anime.waapi.animate(el, { opacity: 0, scale: 1.04, duration: REDUCED_MOTION ? 1 : 320, ease: 'out(3)', onComplete: done });
   }).then(() => el.remove());
 }
-const fontsReady = document.fonts ? Promise.race([Promise.all([document.fonts.load('600 24px "Baloo 2"'), document.fonts.load('400 18px Poppins'), document.fonts.load('700 18px Poppins')]), new Promise(r => setTimeout(r, 2000))]) : Promise.resolve();
-const sheetImgs = {}, auxImgs = {}, sheetReady = Promise.all([[window.CHAR_SHEETS, sheetImgs], [window.CHAR_AUX, auxImgs]].flatMap(([srcs, into]) => Object.entries(srcs).map(([id, src]) => new Promise(r => { const im = into[id] = new Image(); im.onload = r; im.src = src; }))));
-Promise.all([fontsReady, sheetReady]).then(() => {
-  buildTextures(); buildMaterials();
-  // premultiplied alpha + mipmaps + anisotropy: no dark or light fringe at the edge, no shimmer when a figure is far or turns
-  for (const [id, im] of Object.entries(sheetImgs)) {
-    const t = sheetTex[id] = new THREE.Texture(im); t.premultiplyAlpha = true; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter;
-    t.anisotropy = Math.min(16, renderer.capabilities.getMaxAnisotropy()); t.needsUpdate = true;
-    const a = auxTex[id] = new THREE.Texture(auxImgs[id]); a.magFilter = a.minFilter = THREE.LinearFilter; a.generateMipmaps = false; a.needsUpdate = true;   // data, not colour: never premultiplied, never mipmapped
-  }
-  LOBBY.build(); buildAreas();
-  groundContacts(scene, (x, z) => Math.abs(x) < 70 && Math.abs(z) < 70);   // contact shadows under everything that stands on a floor (grounding.js); the lobby has its own
-  trimCasters(); mergeStatic(); collapseMaterialGroups(); buildDust(); buildLife();
-  applyTextureRefines(); softenTextures();
-  // the world is built behind the launcher; the hero and the NPCs wait for the player's pick (the picker saves it, see launcher/char-select-screen.js)
-  return window.TokenFallStart || Promise.resolve();
-}).then(() => {
-  const look = CharSelect.getChoice();
-  hero = makeChar(look, LOBBY.spawn[0], LOBBY.spawn[1], { me: true, look });
-  hero.dir = LOBBY.spawnDir; hero.zone = 'lobby';
-  npcs = CharSelect.npcNames(NPC_NAMES.filter((n) => n !== 'gaurav'), look)   // Gaurav works in the US office now (below)
+// The hand-over: after the start menus their last card (the username's welcome) is still up, over the loading screen. The loading screen goes at once,
+// unseen, the running game draws a couple of frames under the card, and the card fades straight onto it (window.TokenFallHandover, launcher/start.js).
+// Without the menus the loading screen fades as it always has.
+function handOver() {
+  if (!window.TokenFallHandover) return hideLoading();
+  document.getElementById('loading').remove();
+  return yieldFrame().then(yieldFrame).then(() => window.TokenFallHandover());
+}
+
+// The four you can pick (launcher/char-select-screen.js) are lobby regulars too: three of them walk the lobby, the fourth is you. Everyone else is made
+// before the pick, in the order they always were: the regulars without a model of their own take turns between two looks in the order they are made
+// (characters.js npcLooks), and the boot hooks make more of them (encounter.js), so the order is what keeps each one's look.
+const PICKS = CharSelect.ROSTER.map((r) => r.id);
+let picksAt = 0;   // where in npcs the three picks you did not choose go: straight after the lobby's other regulars, as before
+function makeCrowd() {
+  npcs = NPC_NAMES.filter((n) => n !== 'gaurav' && !PICKS.includes(n))   // Gaurav works in the US office now (below)
     .map(n => { const s = randomSpot(), c = makeChar(n, s.x, s.z, { speed: 2.2, look: CHARS[n] ? n : undefined }); c.wait = Math.random() * 3000; return c; });
+  picksAt = npcs.length;
   for (const [n, x, z] of [['rahul.k', -4, -8.4], ['meera_s', 3.4, -9], ['devansh', -4, 5.6]]) { const c = makeChar(n, x, -300 + z, { speed: 2.1, zone: 'lab' }); c.wait = Math.random() * 3000; npcs.push(c); }
   for (const [n, x, z] of [['tanvi.p', -3.4, -6], ['omkar_s', 2, -4.4], ['neha.j', -.2, 10.9]]) { const c = makeChar(n, x, -600 + z, { speed: 2.1, zone: 'lab4' }); c.wait = Math.random() * 3000; npcs.push(c); }   // the fourth floor (office-hq4.js)
   for (const [n, x, z] of [['ananya.r', 288, 9.2], ['kabir_m', 296, 6.4], ['sneha.d', 318, 2]]) { const c = makeChar(n, x, z, { speed: 1.9, zone: 'pune' }); c.wait = Math.random() * 3000; npcs.push(c); }
@@ -166,20 +166,83 @@ Promise.all([fontsReady, sheetReady]).then(() => {
   for (const [n, x, z] of [['sana.k', 7.4, 298.6], ['arjun_p', -.3, 291.6]]) { const c = makeChar(n, x, z, { speed: 2.1, zone: 'abz' }); c.wait = Math.random() * 3000; npcs.push(c); }
   for (const [n, x, z] of BLR_TEAM) { const c = makeChar(n, AREAS.blr.cx + x, AREAS.blr.cz + z, { speed: 2, zone: 'blr' }); c.wait = Math.random() * 3000; npcs.push(c); }   // the Bengaluru team (office-blr.js)
   for (const [n, x, z] of CB3_TEAM) { const c = makeChar(n, AREAS.cb3.cx + x, AREAS.cb3.cz + z, { speed: 2, zone: 'cb3' }); c.wait = Math.random() * 3000; npcs.push(c); }   // the third-floor team (office-cb3.js)
-  TF.boot(); trimCasters();   // again for what the minigames add at boot
+  // Pune's street walkers (pune.js puneWalkers): round a junction or over the khau galli, always on a zebra. Last, and each in a look of its own, so
+  // nobody made before them changes
+  for (const w of PUNE_WALKERS) { const p = w.pts[w.at], c = makeChar(w.name, p.x, p.z, { speed: 1.7, zone: 'pune', look: w.look }); c.route = { pts: w.pts, i: w.at }; c.wait = 600 * w.at; npcs.push(c); traffic.walkers.push(c); }
+}
+// the picks you did not choose, into the lobby (each wears its own model, so making them now changes nobody's look)
+function makePicks(look) {
+  const picks = CharSelect.npcNames(NPC_NAMES.filter((n) => PICKS.includes(n)), look)
+    .map(n => { const s = randomSpot(), c = makeChar(n, s.x, s.z, { speed: 2.2, look: CHARS[n] ? n : undefined }); c.wait = Math.random() * 3000; return c; });
+  npcs.splice(picksAt, 0, ...picks);
+}
+// Behind the start menus the player is busy for a while and nothing of the game shows: the lobby's shader programs are linked now (one hidden frame
+// from where the hero will stand, with the lobby's own lamps lit, as on the first real frame: the light count is part of every program) and the
+// sprite sheets of everyone who can stand in the lobby (its regulars and all four picks) go up to the GPU, one per frame. What is left after the
+// username is then a few small programs, under the welcome card. Only with the menus: a deep link or a reload has nothing to hide it behind, and
+// warmUp does it all for the zone it opens on.
+async function prewarm() {
+  if (!document.documentElement.classList.contains('tf-menu')) return;
+  camTarget.set(LOBBY.spawn[0], CAM_VIEWS[camView].y, LOBBY.spawn[1]);
+  zoneLook('lobby'); resize();
+  camera.position.copy(camTarget).add(CAM_OFF); camera.lookAt(camTarget);
+  for (const c of npcs) c.g.visible = c.zone === 'lobby';
+  render(); gl.finish();
+  await yieldFrame();
+  const regulars = npcs.filter((c) => c.zone === 'lobby');
+  for (const id in sheetTex) {
+    if (!(PICKS.includes(id) || regulars.some((c) => c.mesh.material.map === sheetTex[id])) || renderer.properties.get(sheetTex[id]).__webglTexture) continue;
+    renderer.initTexture(sheetTex[id]); renderer.initTexture(auxTex[id]);
+    await yieldFrame();
+  }
+}
+
+const fontsReady = document.fonts ? Promise.race([Promise.all([document.fonts.load('600 24px "Baloo 2"'), document.fonts.load('400 18px Poppins'), document.fonts.load('700 18px Poppins')]), new Promise(r => setTimeout(r, 2000))]) : Promise.resolve();
+const sheetImgs = {}, auxImgs = {}, sheetReady = Promise.all([[window.CHAR_SHEETS, sheetImgs], [window.CHAR_AUX, auxImgs]].flatMap(([srcs, into]) => Object.entries(srcs).map(([id, src]) => new Promise(r => { const im = into[id] = new Image(); im.onload = r; im.src = src; }))));
+Promise.all([fontsReady, sheetReady]).then(() => {
+  buildTextures(); buildMaterials();
+  // premultiplied alpha + mipmaps + anisotropy: no dark or light fringe at the edge, no shimmer when a figure is far or turns
+  for (const [id, im] of Object.entries(sheetImgs)) {
+    const t = sheetTex[id] = new THREE.Texture(im); t.premultiplyAlpha = true; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter;
+    t.anisotropy = Math.min(16, renderer.capabilities.getMaxAnisotropy()); t.needsUpdate = true;
+    const a = auxTex[id] = new THREE.Texture(auxImgs[id]); a.magFilter = a.minFilter = THREE.LinearFilter; a.generateMipmaps = false; a.needsUpdate = true;   // data, not colour: never premultiplied, never mipmapped
+  }
+  LOBBY.build(); buildAreas();
+  Greenery.flush();   // High: the leaves and the grass, merged where each tree finally stands (greenery.js); nothing on the other tiers
+  groundContacts(scene, (x, z) => Math.abs(x) < 70 && Math.abs(z) < 70);   // contact shadows under everything that stands on a floor (grounding.js); the lobby has its own
+  ZoneMaps.capture();   // every mesh's footprint for the maps of the other places (zone-maps.js), while they are still single meshes
+  trimCasters(); mergeStatic(); collapseMaterialGroups(); buildDust(); buildLife();
+  applyTextureRefines(); softenTextures();
+  makeCrowd();
+  TF.boot(); trimCasters();   // again for what the minigames add at boot. No boot hook reads the hero then: they look it up when they run
   for (const [k, r] of Object.entries(LOBBY.returns)) AREAS[k].ret = r;
+  return prewarm();
+}).then(() => window.TokenFallStart || Promise.resolve())   // the hero waits for the player's pick and name (launcher/char-select-screen.js, launcher/username-screen.js)
+.then(() => {
+  const look = CharSelect.getChoice();
+  const uname = (window.UsernameScreen && window.UsernameScreen.saved()) || '';   // the username chosen after the character pick (launcher/username-screen.js); the character's id if none
+  hero = makeChar(uname || look, LOBBY.spawn[0], LOBBY.spawn[1], { me: true, look });
+  hero.look = look;
+  hero.dir = LOBBY.spawnDir; hero.zone = 'lobby';
+  makePicks(look);
   const q = new URLSearchParams(location.search);
   if (q.get('zone') && AREAS[q.get('zone')]) { const a = AREAS[q.get('zone')], sp = a.spawn || [0, 4.6]; hero.x = a.cx + sp[0]; hero.y = a.cz + sp[1]; hero.zone = q.get('zone'); }
   if (q.get('at')) { const [ax, az] = q.get('at').split(',').map(Number); hero.x = ax; hero.y = az; }
+  // back from a Graphics change (settings.js reloads the page): where you stood, facing the same way, in the same camera view
+  let back = null; try { back = JSON.parse(sessionStorage.getItem('tf.resume') || 'null'); sessionStorage.removeItem('tf.resume'); } catch (e) {}
+  if (back && (back.zone === 'lobby' || AREAS[back.zone]) && isFinite(back.x) && isFinite(back.y)) {
+    hero.x = back.x; hero.y = back.y; hero.zone = back.zone; hero.dir = back.dir || 'down';
+    if (CAM_VIEWS[back.cam]) { camView = back.cam; CAM_OFF.copy(CAM_VIEWS[camView].off); camera.fov = CAM_VIEWS[camView].fov; camera.updateProjectionMatrix(); }
+  }
   setZone(hero.zone); resize(); snapCamera();
   return warmUp();
 }).then(() => {
-  // the world is ready: lift the black fade UNDER the loading screen (no transition, so no flash of black), start the loop, then let the loading screen go
+  // the world is ready: lift the black fade under whatever covers it (no transition, so no flash of black), start the loop, then hand over
   fadeEl.style.transition = 'none'; fadeEl.style.opacity = 0; void fadeEl.offsetWidth; fadeEl.style.transition = '';
   requestAnimationFrame(t => { last = t; frame(t); });
-  return hideLoading();
+  return handOver();
 }).then(() => {
   showBanner('TokenFall', 'Main Plaza');
   log('', 'Welcome to TokenFall! Walk through a glowing gate to visit an area.', true);
-  setTimeout(() => say(npcs[0], `hi ${CHARS[hero.name].name}! 👋`), 1800);
+  setTimeout(() => say(npcs[0], `hi ${hero.name === hero.look ? CHARS[hero.look].name : hero.name}! 👋`), 1800);
 });

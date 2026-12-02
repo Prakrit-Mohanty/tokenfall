@@ -6,7 +6,8 @@
 function withSideRandom(fn) { const s0 = seed; try { return fn(); } finally { seed = s0; } }
 
 const SHOP_NAMES = ['Chai & Snacks', 'Xerox · Stationery', 'Medical', 'Misal House', 'Mobile Repair', 'Bakery', 'Juice Centre', 'Kirana Store'];
-const LIGHT_CYCLE = 20;
+const LIGHT_CYCLE = 24;
+let TRAFFIC_T = 0;   // the signals' clock (stepTraffic's t): the street's walkers and the bike taxi read the same lights the cars do
 
 // a Pune apartment block: plaster body, a balcony slab and a row of windows per floor, water tanks on the roof
 function apartment(x, z, w, d, h) {
@@ -37,7 +38,11 @@ function bins(x, z) {
 
 function manholes(points) { for (const [x, z] of points) { const m = add(new THREE.Mesh(new THREE.CylinderGeometry(.45, .45, .02, 14), MAT.metal), null, false); m.position.set(x, .025, z); } }
 
-const traffic = { lanes: [], lights: [], blockers: [] };
+// zebras: { x0, z0, x1, z1 } over the carriageway, each lane works out which ones it crosses; walkers: the street's pedestrians (pune.js, made in
+// main.js), who cross only on a zebra, and whom every car waits for on one
+// clear: keep-clear stretches (a junction with its zebras, the khau galli's zebra): { axis, a, b, lo, hi }, a to b along that axis, across lo to hi. A car only
+// goes in when there is room for it past the far side, so a queue never stands on a crossing or across a junction
+const traffic = { lanes: [], lights: [], blockers: [], zebras: [], walkers: [], clear: [] };
 
 // ---- traffic: vehicles drive on the left along fixed lanes, stop at red, keep their distance and wait for you ----
 // the low-poly autorickshaw model (js/models/autorickshaw.js, from tools/auto-pack.py): geometry shared by every auto, one material set per colour,
@@ -126,42 +131,109 @@ function hitHero(L, v) {
   if (typeof showBanner === 'function') showBanner('Rash driver!', ['That Creta did not even slow down.', 'Watch out for the Cretas.', 'Pune traffic, eh?'][rnd() * 3 | 0]);
 }
 
+// the glow round a lit lens: one soft round gradient, shared
+let SIG_GLOW = null;
+const sigGlow = () => SIG_GLOW || (SIG_GLOW = canvasTex(64, 64, (g) => {
+  const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(.18, 'rgba(255,255,255,.75)'); r.addColorStop(.5, 'rgba(255,255,255,.18)'); r.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = r; g.fillRect(0, 0, 64, 64);
+}, { smooth: true }));
+// The signals: each corner pole holds a head for every road it guards, facing the traffic coming at it (both ways along the main road, both
+// ways along the side street), so every driver has a light to read. A lens is smoked glass when it is off (a dark hint of its colour) and
+// glows when it is on, with two glows: a halo that faces the way the lens does (full from in front of it, nothing edge-on) and a small round
+// glow all round it (from the side you cannot see the lens, only a faint wash of its colour). Both come up after dusk (stepTraffic)
 function trafficLights(jx, jz, ox = 3.7, oz = 3.7) {
-  const mk = c => new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: .05, roughness: .4 });
-  const heads = { ns: [mk(0xff3020), mk(0xffb020), mk(0x30ff70)], ew: [mk(0xff3020), mk(0xffb020), mk(0x30ff70)] };
-  // each pole is the modelled signal twice (one head facing each road; the poles coincide), with the game's own red / amber / green lenses set in the
-  // model's housing (x -.41 to -.13, y 2.45 to 3.29, face at z .13) so stepTraffic can still switch them
+  const COLS = [0xff3020, 0xffb020, 0x30ff70];
+  const set = () => COLS.map((c) => ({
+    lens: new THREE.MeshStandardMaterial({ color: new THREE.Color(c).multiplyScalar(.16), emissive: c, emissiveIntensity: 0, roughness: .25 }),
+    halo: new THREE.MeshBasicMaterial({ color: c, map: sigGlow(), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }),
+    spr: new THREE.SpriteMaterial({ color: c, map: sigGlow(), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }),
+  }));
+  const heads = { ns: set(), ew: set() }, housing = MAT.charcoal || MAT.metal;
+  // the modelled signal (pole and one head) faces +z for the side street and +x for the main road, as before; the heads facing the other way
+  // are housings of their own on the far side of the pole (a second whole signal there would stack two poles in one place)
   for (const [px, pz] of [[jx - ox, jz - oz], [jx + ox, jz + oz]]) {
     colCirc(px, pz, .2);
-    for (const [key, ry] of [['ns', 0], ['ew', Math.PI / 2]]) {
+    for (const [key, ry, model] of [['ns', 0, true], ['ew', Math.PI / 2, true], ['ns', Math.PI, false], ['ew', -Math.PI / 2, false]]) {
       const g = new THREE.Group(); g.position.set(px, 0, pz); g.rotation.y = ry; scene.add(g);
-      streetProp('signal', 0, 0, 0, 0, { p: g });
-      heads[key].forEach((m, i) => { const l = add(new THREE.Mesh(new THREE.CircleGeometry(.085, 16), m), g, false); l.position.set(-.27, 3.13 - i * .27, .16); });
+      if (model) streetProp('signal', 0, 0, 0, 0, { p: g });
+      else {
+        box(.3, .9, .24, housing, -.27, 2.43, .02, { p: g });   // the housing, beside the pole
+        box(.06, .06, .3, housing, -.13, 2.9, .02, { p: g }); box(.06, .06, .3, housing, -.13, 2.5, .02, { p: g });   // brackets to the pole
+        for (let i = 0; i < 3; i++) box(.24, .02, .14, housing, -.27, 3.25 - i * .27, .2, { p: g });   // a visor over each lens
+      }
+      heads[key].forEach((h, i) => {
+        const y = 3.13 - i * .27, l = add(new THREE.Mesh(new THREE.CircleGeometry(.085, 16), h.lens), g, false); l.position.set(-.27, y, .17);
+        const q = new THREE.Mesh(new THREE.PlaneGeometry(.7, .7), h.halo); q.position.set(-.27, y, .2); q.renderOrder = 3; q.userData.dyn = true; g.add(q);   // small: seen at an angle it is a sliver, not a shape of its own
+        const sp = new THREE.Sprite(h.spr); sp.position.set(-.27, y, .26); sp.scale.set(.55, .55, 1); sp.renderOrder = 3; g.add(sp);
+      });
     }
   }
   traffic.lights.push(heads);
 }
 
-// light colour for a direction at time t: north-south green for 8 s, amber 2 s, then east-west
+// light colour for a direction at time t: north-south green 8 s, amber 2 s, all red 2 s (the junction clears), then east-west the same.
+// A walker crosses a road while its traffic has red (redLeft: how long that red still runs)
+const lightPhase = (t) => ((t % LIGHT_CYCLE) + LIGHT_CYCLE) % LIGHT_CYCLE;
 function lightState(dir, t) {
-  const p = t % LIGHT_CYCLE, ns = p < 8 ? 'green' : p < 10 ? 'amber' : 'red', ew = p < 10 ? 'red' : p < 18 ? 'green' : 'amber';
+  const p = lightPhase(t), ns = p < 8 ? 'green' : p < 10 ? 'amber' : 'red', ew = p >= 12 && p < 20 ? 'green' : p >= 20 && p < 22 ? 'amber' : 'red';
   return dir === 'ns' ? ns : ew;
 }
+function redLeft(dir, t) {
+  const p = lightPhase(t);
+  if (lightState(dir, t) !== 'red') return 0;
+  return dir === 'ns' ? LIGHT_CYCLE - p : p < 12 ? 12 - p : 12 + LIGHT_CYCLE - p;
+}
+// the zebras a lane runs over, as where its near edge is along the lane (the side a car on it reaches first)
+const laneZebras = (L) => L.zebras || (L.zebras = traffic.zebras.filter((z) => L.axis === 'x' ? L.fixed >= z.z0 && L.fixed <= z.z1 : L.fixed >= z.x0 && L.fixed <= z.x1)
+  .map((z) => ({ z, near: L.axis === 'x' ? (L.d > 0 ? z.x0 : z.x1) : (L.d > 0 ? z.z0 : z.z1) })));
+const laneClears = (L) => L.clears || (L.clears = traffic.clear.filter((q) => q.axis === L.axis && L.fixed >= q.lo && L.fixed <= q.hi));
+// a car's body on a stretch of road: on that zebra, say (the walkers wait for it to clear before stepping off)
+const carOn = (q, pad = .3) => traffic.lanes.some((L) => L.cars.some((v) => {
+  const f = L.fixed + v.lat, hl = v.len / 2 + pad, hw = v.wide + pad;
+  return L.axis === 'x' ? v.s + hl > q.x0 && v.s - hl < q.x1 && f + hw > q.z0 && f - hw < q.z1 : v.s + hl > q.z0 && v.s - hl < q.z1 && f + hw > q.x0 && f - hw < q.x1;
+}));
+// someone on that zebra (the hero, or one of the street's walkers)
+const onZebra = (z, peds) => peds.some((p) => p.x > z.x0 - .35 && p.x < z.x1 + .35 && p.z > z.z0 - .35 && p.z < z.z1 + .35);
+// everyone on foot in Pune: the street's walkers and the NPCs wandering its footpaths (characters.js npcs), not Prakrit's bike card (rigid). The
+// cars and the bike taxi wait for any of them in their way, not only for the walkers on a route
+const streetPeople = () => npcs.filter((c) => c.zone === 'pune' && !c.rigid).map((c) => ({ x: c.x, z: c.y }));
 
 function stepTraffic(t, dt) {
-  for (const heads of traffic.lights) for (const dir of ['ns', 'ew']) { const st = lightState(dir, t); ['red', 'amber', 'green'].forEach((c, i) => { heads[dir][i].emissiveIntensity = c === st ? 2.2 : .05; }); }
+  TRAFFIC_T = t;
+  // the signals: the lit lens glows, its halo and its round glow brighter after dusk (daylight.js lamps: about .3 by day, 1 and over at night)
+  const dusk = window.daylight && daylight.state && daylight.state.p ? Math.min(1, daylight.state.p.lamps) : .5, k = .4 + .6 * dusk;
+  for (const heads of traffic.lights) for (const dir of ['ns', 'ew']) {
+    const st = lightState(dir, t);
+    ['red', 'amber', 'green'].forEach((c, i) => { const on = c === st, h = heads[dir][i]; h.lens.emissiveIntensity = on ? 2.6 : 0; h.halo.opacity = on ? .55 * k : 0; h.spr.opacity = on ? .34 * k : 0; });
+  }
   const obstacles = traffic.blockers.map((b) => b()).filter(Boolean), here = hero && hero.zone === 'pune';
   if (here) obstacles.push({ x: hero.x, z: hero.y, hero: true });
+  const peds = streetPeople();
+  for (const p of peds) obstacles.push(p);   // nobody drives through someone walking
+  if (here) peds.push({ x: hero.x, z: hero.y });
   const moves = [];
   for (const L of traffic.lanes) {
     L.sib = L.sib || traffic.lanes.filter((o) => o !== L && o.axis === L.axis && o.d === L.d && Math.abs(o.fixed - L.fixed) < 3);   // the other lane the same way
     const order = L.cars.slice().sort((a, b) => (b.s - a.s) * L.d);
     order.forEach((v, i) => {
       let target = v.cruise;
-      const toStop = Math.min(...[].concat(L.stopAt).map((at) => (at - v.s) * L.d).filter((d) => d > 0), Infinity), st = lightState(L.light, t);
+      // the stop line, measured to the front bumper: a car waits at the line, short of the zebra beyond it (it used to stop with its nose on it)
+      const front = v.len / 2, toStop = Math.min(...[].concat(L.stopAt).map((at) => (at - v.s) * L.d - front).filter((d) => d > -.2), Infinity), st = lightState(L.light, t);
       if (st !== 'green' && toStop < (v.rash ? 9 : 14) && !(st === 'amber' && toStop < (v.rash ? 8 : 3))) target = Math.min(target, Math.max(0, toStop - .3) * (v.rash ? 2 : 1.1));   // a rash car runs late ambers and brakes at the line
+      // someone on a zebra ahead: every car, the Cretas too, stops before its near edge and waits until they are across
+      for (const { z, near } of laneZebras(L)) {
+        const ahead = (near - v.s) * L.d - front;
+        if (ahead > -.2 && ahead < 16 && onZebra(z, peds)) target = Math.min(target, Math.max(0, ahead - .6) * 1.2);
+      }
       const ahead = order[i - 1], gap = ahead ? (ahead.s - v.s) * L.d - (ahead.len + v.len) / 2 : Infinity;
       if (ahead) target = Math.min(target, Math.max(0, gap - (v.rash ? .6 : 1.2)) * (v.rash ? 2 : 1.2));
+      // keep clear: with the car ahead held up and no room for this one past the far side of a junction or crossing, wait short of it
+      if (ahead && ahead.v < 1.5) for (const q of laneClears(L)) {
+        const toNear = ((L.d > 0 ? q.a : q.b) - v.s) * L.d - front;
+        if (toNear < -.2 || toNear > 16) continue;
+        const room = ((ahead.s - L.d * ahead.len / 2) - (L.d > 0 ? q.b : q.a)) * L.d;
+        if (room < v.len + .8) target = Math.min(target, Math.max(0, toNear - .5) * 1.2);
+      }
       // a rash car stuck behind a slower one pulls out into the other lane when there is room
       v.passT -= dt;
       if ((v.rash || v.kind === 'evel') && ahead && gap < 9 && ahead.v < v.cruise * .8 && v.passT <= 0 && Math.abs(v.lat) < .2) {   // Evel weaves past too
@@ -169,9 +241,11 @@ function stepTraffic(t, dt) {
         if (to) { moves.push([L, to, v]); v.passT = 3; }
       }
       v.reckless -= dt; if (v.rash && v.reckless < -6) v.reckless = rnd() < .5 ? 4 : 0;   // every few seconds: decide whether to just not stop for people
+      // someone in the lane ahead: stop. Far enough ahead to stop at this speed and this car's brakes (Evel at 10 m/s needs over 6 m), never less than 7 m
+      const look = Math.max(7, front + 2 + v.v * v.v / (2 * (v.rash ? 14 : 8)));
       for (const o of obstacles) {
         const lat = Math.abs((L.axis === 'z' ? o.x : o.z) - L.fixed - v.lat), fwd = ((L.axis === 'z' ? o.z : o.x) - v.s) * L.d;
-        if (lat < 1.6 && fwd > 0 && fwd < 7 && !(o.hero && v.rash && v.reckless > 0)) target = 0;
+        if (lat < 1.6 && fwd > 0 && fwd < look && !(o.hero && v.rash && v.reckless > 0)) target = 0;
       }
       v.v += Math.max((v.rash ? -14 : -8) * dt, Math.min((v.rash ? 6 : 3) * dt, target - v.v));
       v.s += v.v * dt * L.d;

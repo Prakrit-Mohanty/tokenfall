@@ -1,5 +1,5 @@
 // TokenFall: the Settings button at the top right of the open world, and its panel: time of day, music (on/off and loudness), large text, the camera
-// view, the controls, and (opened with ?admin) the admin switch for the glitch battles. It takes over from daylight.js's own sun button (hidden in css/settings.css); the full time console is one click further.
+// view, the graphics (Low / Medium / High), the controls, and (opened with ?admin) the admin switch for the glitch battles. It takes over from daylight.js's own sun button (hidden in css/settings.css); the full time console is one click further.
 // Hidden while a minigame is open or the world is loading (css/settings.css). Esc closes it.
 // Classic script: shares one global scope with the other js/game files, loaded after ui.js by index.html.
 (() => {
@@ -13,6 +13,23 @@
   const body = wrap.querySelector('.st-body');
   const bigOn = () => ui.classList.contains('big');
   const hourNow = () => (TF.daylight ? TF.daylight.state.hour : 14);
+  // Graphics: Low / Medium / High (setup.js: the render tier, and DETAIL, how much of the world is built). The world is built for one of them, so a
+  // change reloads the page; you come back where you stood, facing the same way, in the same camera view (main.js reads tf.resume), menus skipped.
+  // Not while the hero is held (a ride, a game, a talk) or on a trip: there is no standing place to come back to then
+  const GFX_LEVELS = [['low', 'Low'], ['medium', 'Medium'], ['high', 'High']];
+  const gfxNow = () => GFX || ['low', 'medium', 'high'][DETAIL];
+  let gfxBusy = false;
+  const setGraphics = (v) => {
+    if (gfxBusy || v === gfxNow() || TF.locked || TF.traveling) return;
+    gfxBusy = true;
+    try {
+      localStorage.setItem(GFX_KEY, v);
+      sessionStorage.setItem('tf.resume', JSON.stringify({ zone: TF.zone, x: TF.hero.x, y: TF.hero.y, dir: TF.hero.dir, cam: camView }));
+      sessionStorage.setItem('tf.started', '1');
+    } catch (e) { /* not saved: the page still reloads, at the default */ }
+    const u = new URL(location.href); u.searchParams.delete('q');   // a forced ?q= would overrule the new setting
+    setTimeout(() => location.replace(u.href), 120);   // a beat for "Reloading the world…" to show
+  };
 
   function render() {
     const m = TF.music, h = hourNow();
@@ -24,6 +41,8 @@
       `<input type="range" min="0" max="100" value="${Math.round((m ? m.volume : .32) * 100)}" data-a="vol" aria-label="Music volume"${m && m.muted ? ' disabled' : ''}></div></section>` +
       `<section><h3>Display</h3><div class="st-row"><span>Large text</span><button type="button" class="st-tog${bigOn() ? ' on' : ''}" data-a="big" aria-pressed="${bigOn()}"><i></i>${bigOn() ? 'On' : 'Off'}</button></div>` +
       `<div class="st-row"><span>Camera</span><div class="st-seg"><button type="button" class="${camView === 0 ? 'on' : ''}" data-a="cam" data-v="0">Close</button><button type="button" class="${camView === 1 ? 'on' : ''}" data-a="cam" data-v="1">Wide</button></div></div></section>` +
+      `<div class="st-row"><span>Graphics</span><div class="st-seg">${GFX_LEVELS.map(([v, t]) => `<button type="button" class="${gfxNow() === v ? 'on' : ''}" data-a="gfx" data-v="${v}"${TF.locked || TF.traveling ? ' disabled' : ''}>${t}</button>`).join('')}</div></div>` +
+      `<p class="st-note">${gfxBusy ? 'Reloading the world…' : 'Changing it reloads the world. You stay right where you are.'}</p>` +
       (TF.battles && TF.battles.admin ? `<section><h3>Admin</h3><div class="st-row"><span>Glitch battles</span><button type="button" class="st-tog${TF.battles.on ? ' on' : ''}" data-a="battles" aria-pressed="${TF.battles.on}"><i></i>${TF.battles.on ? 'On' : 'Off'}</button></div></section>` : '') +
       `<section><h3>Controls</h3><div class="st-keys">${[['↑↓←→', 'Move'], ['WASD', 'Move (alt)'], ['Shift', 'Run'], ['Space', 'Jump'], ['E', 'Interact'], ['V', 'View'], ['M', 'Map'], ['N', 'Music'], ['G', 'Glitch log'], ['L', 'Large text']].map((k) => `<kbd>${k[0]}</kbd><span>${k[1]}</span>`).join('')}</div></section>`;
   }
@@ -51,6 +70,7 @@
     if (a === 'music' && TF.music) TF.music.setMuted(!TF.music.muted);
     if (a === 'big') { ui.classList.toggle('big'); try { localStorage.setItem('tokenfall.bigtext', bigOn() ? '1' : '0'); } catch (err) { /* not saved */ } }
     if (a === 'cam') setCamView(+b.dataset.v);
+    if (a === 'gfx') setGraphics(b.dataset.v);
     if (a === 'battles' && TF.battles && TF.battles.admin) TF.battles.set(!TF.battles.on);
     if (a !== 'vol') render();
   });
