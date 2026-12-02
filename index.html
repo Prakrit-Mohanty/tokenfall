@@ -21,6 +21,8 @@
 <link rel="stylesheet" href="css/char-select.css?v=21">
 <link rel="stylesheet" href="css/username.css?v=3">
 <link rel="stylesheet" href="css/settings.css?v=110">
+<link rel="stylesheet" href="css/id-card.css?v=1">
+<link rel="stylesheet" href="css/guide.css?v=1">
 <link rel="stylesheet" href="css/world-map.css?v=7">
 <link rel="stylesheet" href="css/sticker-logo.css?v=2">
 <link rel="stylesheet" href="css/mode-cards.css?v=10">
@@ -36,7 +38,7 @@
   <div id="chat"><div id="log" class="panel"></div></div>
   <div id="help" class="keys">
     <section><h5>Move</h5><p><kbd>↑↓←→</kbd><span>walk</span></p><p><kbd>WASD</kbd><span>walk (alt)</span></p><p><kbd>Shift</kbd><span>run</span></p><p><kbd>Space</kbd><span>jump</span></p></section>
-    <section><h5>Do</h5><p><kbd>E</kbd><span>interact</span></p><p><kbd>V</kbd><span>camera view</span></p><p><kbd>M</kbd><span>map</span></p></section>
+    <section><h5>Do</h5><p><kbd>E</kbd><span>interact</span></p><p><kbd>V</kbd><span>camera view</span></p><p><kbd>M</kbd><span>map</span></p><p><kbd>I</kbd><span>ID card</span></p></section>
     <section><h5>Settings</h5><p><kbd>N</kbd><span>music</span></p><p><kbd>G</kbd><span>glitch log</span></p><p><kbd>L</kbd><span>large text</span></p></section>
   </div>
   <div id="dialog" class="panel"><div class="name"></div><div class="text"></div><div class="next">▼</div></div>
@@ -108,17 +110,22 @@
 <script src="js/daylight.js?v=10"></script>
 <script src="js/game/game-events.js?v=3"></script>
 <script src="js/game/token1-meter.js?v=2"></script>
-<script src="js/game/token1-follow.js?v=4"></script>
-<script src="js/game/token1-lines.js?v=6"></script>
+<script src="js/game/token1-follow.js?v=5"></script>
+<script src="js/game/token1-lines.js?v=8"></script>
 <script src="js/game/token1-ui.js?v=6"></script>
-<script src="js/game/token1.js?v=14"></script>
-<script src="js/game/encounter-script.js?v=11"></script>
+<script src="js/game/token1.js?v=16"></script>
+<script src="js/game/encounter-script.js?v=12"></script>
 <script src="js/game/model-snapshot.js?v=3"></script>
 <script src="js/game/arena-models.js?v=3"></script>
 <script src="js/game/encounter-arena.js?v=3"></script>
 <script src="js/game/encounter-ui.js?v=6"></script>
-<script src="js/game/encounter.js?v=12"></script>
+<script src="js/game/encounter.js?v=13"></script>
 <script src="js/game/music.js?v=106"></script>
+<script src="js/game/route.js?v=3"></script>
+<script src="js/game/id-card-stickers.js?v=1"></script>
+<script src="js/game/id-card.js?v=1"></script>
+<script src="js/game/guide.js?v=2"></script>
+<script src="js/game/guide-path.js?v=2"></script>
 <script>
 (window.TokenFallReady = window.TokenFallReady || []).push((TF) => BridgePlay.install(TF));
 (window.TokenFallReady = window.TokenFallReady || []).push((TF) => { CarromWorld.install(TF); CarromPlay.install(TF); CarromProgress.install(TF); });
@@ -136,6 +143,8 @@ const TOKEN1_ON = true;
 (window.TokenFallReady = window.TokenFallReady || []).push((TF) => { if (TOKEN1_ON || new URLSearchParams(location.search).has('token1')) Token1.install(TF); });
 (window.TokenFallReady = window.TokenFallReady || []).push((TF) => Encounter.install(TF));
 (window.TokenFallReady = window.TokenFallReady || []).push((TF) => Music.install(TF));
+(window.TokenFallReady = window.TokenFallReady || []).push((TF) => IdCard.install(TF));
+(window.TokenFallReady = window.TokenFallReady || []).push((TF) => GuidePath.install(TF));
 </script>
 <script src="js/game/setup.js?v=6"></script>
 <script src="js/game/palette.js?v=1"></script>
@@ -194,9 +203,9 @@ const TOKEN1_ON = true;
 <script src="js/game/char-select.js?v=9"></script>
 <script src="js/game/characters.js?v=30"></script>
 <script src="js/game/ui.js?v=7"></script>
-<script src="js/game/settings.js?v=6"></script>
+<script src="js/game/settings.js?v=7"></script>
 <script src="js/game/world-map.js?v=23"></script>
-<script src="js/game/zone-maps.js?v=3"></script>
+<script src="js/game/zone-maps.js?v=6"></script>
 <script src="js/game/post.js?v=5"></script>
 <script src="js/game/walk-to.js?v=112"></script>
 <script src="js/game/transit.js?v=4"></script>

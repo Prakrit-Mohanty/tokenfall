@@ -27,25 +27,25 @@
       id: 'lobby', kind: 'wander', glitch: 'echo', who: 'neel.a', at: { zone: 'lobby', x: 4.4, z: 9.2, r: 4.5, area: [-12, -10, 12, 10] },
       hello: ['Oh hey! You\'re new? And that\'s TOKEN-1! Everyone around here has a glitchy AI tool.', 'Mine agrees with literally everything I say. Here, I\'ll show you how a glitch battle works. Pick the right answers!'],
       win: ['See? You beat it! Every glitch you beat goes in your Glitch Log. Press G any time to look.'],
-      lose: ['It agreed that you lost. Of course it did. Come back and try again; it goes in your Glitch Log once you win.'],
+      lose: ['It agreed that you lost. Of course it did. It got away this time, so it stays out of your Glitch Log. No harm done!'],
     },
     {
       id: 'abz', kind: 'door', glitch: 'slate', points: 'kitchen', who: 'rohan_t', at: { portal: { zone: 'pune', to: 'abz' } },
       hello: ['Hey! Heading up to ABZ?', 'Our chatbot forgets everything we tell it. TOKEN-1\'s Memory part ended up in the Token Brew Kitchen, back in the lobby.', 'Let\'s see if your robot can keep up with my Blank Slate!'],
       win: ['It remembered! Go finish a shift in the Token Brew Kitchen for TOKEN-1\'s Memory.'],
-      lose: ['Forgot again! The Memory part is in the Token Brew Kitchen. Try me again any time.'],
+      lose: ['Forgot again! Never mind. The Memory part is in the Token Brew Kitchen.'],
     },
     {
       id: 'airport-road', kind: 'door', glitch: 'pilot', points: 'jenga', who: 'jess.m', at: { portal: { zone: 'lobby', to: 'airport' } },
       hello: ['Off to the airport? Me too, for the Pleasanton flight.', 'My travel bot books things without asking. And TOKEN-1\'s Ask-first part? It\'s in the Token Tower, at the Bengaluru office. Gate 12, upstairs, flies there.', 'Can TOKEN-1 talk my Autopilot down first?'],
       win: ['It asked me first! Now fly to Bengaluru from Gate 12 and build the Token Tower for the Ask-first part.'],
-      lose: ['It just booked you three more flights. The Ask-first part is in the Token Tower, at the Bengaluru office. Try me again!'],
+      lose: ['It just booked you three more flights. Oh well! The Ask-first part is in the Token Tower, at the Bengaluru office.'],
     },
     {
       id: 'bangalore-road', kind: 'wander', glitch: 'loop', points: 'bridge', who: 'ishaan.b', at: { zone: 'lobby', x: 0, z: -26, r: 4.5 },
       hello: ['Heading to Bangalore? The train leaves from the station over the bridge, straight ahead!', 'Before you go: our helper takes every word literally. TOKEN-1\'s Understanding part is on The Glass Bridge, up on ABZ\'s 15th floor, through the Pune portal.', 'Think he can untangle my Literal Loop?'],
       win: ['Ha! Now take the Pune portal to ABZ, cross The Glass Bridge on the 15th floor and bring back his Understanding.'],
-      lose: ['Still looping! The Understanding part waits on The Glass Bridge, at ABZ. Try me again.'],
+      lose: ['Still looping! Never mind. The Understanding part waits on The Glass Bridge, at ABZ.'],
     },
   ];
 
@@ -55,9 +55,9 @@
 
   const partFor = (game) => PARTS[game] || null;
 
-  // glitch battles stay off until an admin switches them on (Settings, with ?admin in the address)
-  const shouldTrigger = ({ spot, joined, cleared, enabled }) => enabled === true && !!spot && joined && !cleared.includes(spot.id);
-  const battlesOn = (stored) => stored === '1';
+  // glitch battles are on unless an admin has switched them off (Settings, with ?admin in the address)
+  const shouldTrigger = ({ spot, joined, cleared, missed = [], enabled }) => enabled === true && !!spot && joined && !cleared.includes(spot.id) && !missed.includes(spot.id);   // missed: lost once, never replayed
+  const battlesOn = (stored) => stored !== '0';
   const isAdmin = (search) => new URLSearchParams(search).has('admin');
 
   // armed once the player is outside the radius; walking in from outside triggers. Standing inside never does, so nobody is ambushed twice
@@ -72,6 +72,7 @@
   };
   const loadModules = (raw) => ordered(parseList(raw).filter((id) => typeof id === 'string' && partIds.has(id)));
   const loadCleared = (raw) => [...new Set(parseList(raw).filter((id) => typeof id === 'string' && spotIds.has(id)))];
+  const loadMissed = loadCleared;
 
   const logEntries = (cleared) => {
     const caught = new Set(SPOTS.filter((s) => s.glitch && cleared.includes(s.id)).map((s) => s.glitch));
@@ -112,7 +113,7 @@
     return { turns: b.turns, turn, rights, muddle: Math.max(0, Math.round(100 - rights * 100 / BATTLE.toClear)), won, done: won || turn >= b.turns };
   };
 
-  const api = { PARTS, GLITCHES, SPOTS, MODULE_ORDER, BATTLE, PHASES, partFor, shouldTrigger, battlesOn, isAdmin, sight, distanceFor, recover, loadModules, loadCleared, logEntries, questionBank, pickQuestions, options, newBattle, answer };
+  const api = { PARTS, GLITCHES, SPOTS, MODULE_ORDER, BATTLE, PHASES, partFor, shouldTrigger, battlesOn, isAdmin, sight, distanceFor, recover, loadModules, loadCleared, loadMissed, logEntries, questionBank, pickQuestions, options, newBattle, answer };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else window.EncounterScript = api;
 })();

@@ -4,7 +4,7 @@
 // minigame wins back its part. A spot stays until won.
 // Uses makeChar / stepChar (characters.js), TF.talk and the meter (answers are fired as 'game' events). Browser: window.Encounter.
 (function () {
-  const STORE = { cleared: 'tf.encounter.cleared', modules: 'tf.token1.modules', battles: 'tf.encounter.battles' };
+  const STORE = { cleared: 'tf.encounter.cleared', missed: 'tf.encounter.missed', modules: 'tf.token1.modules', battles: 'tf.encounter.battles' };
   const RING = 2.8;
   const POST_R = [4.5, 5.5, 3.6];
   const STAND = 1.3;
@@ -23,7 +23,7 @@
   const install = (TF) => {
     const E = window.EncounterScript, M = window.Token1Meter, ui = window.EncounterUI.create(), v3 = new TF.THREE.Vector3(), BATTLE = E.PHASES;
     const bank = E.questionBank(window.CARROM_CONTENT, window.BRIDGE_CONTENT);
-    let cleared = E.loadCleared(read(STORE.cleared)), modules = E.loadModules(read(STORE.modules)), used = [];
+    let cleared = E.loadCleared(read(STORE.cleared)), missed = E.loadMissed(read(STORE.missed)), modules = E.loadModules(read(STORE.modules)), used = [];
     let posts = [], busy = null, arriveAt = null, enabled = E.battlesOn(read(STORE.battles));
     TF.battles = { get on() { return enabled; }, set(on) { enabled = !!on; write(STORE.battles, enabled ? '1' : '0'); }, admin: E.isAdmin(location.search) };
 
@@ -39,6 +39,7 @@
     // once the colleague is walking back, the player is free again
     const encounterHolds = () => !!busy && busy.phase !== 'back';
     const clear = (id) => { if (!cleared.includes(id)) { cleared = [...cleared, id]; write(STORE.cleared, JSON.stringify(cleared)); } };
+    const miss = (id) => { if (!missed.includes(id)) { missed = [...missed, id]; write(STORE.missed, JSON.stringify(missed)); } };
 
     // ---- TOKEN-1's parts: finishing a minigame wins one back; the card waits until the game has closed ----
     let partDue = null, freeSince = 0;
@@ -110,7 +111,7 @@
       let b = E.newBattle(turns);
 
       const end = () => {
-        if (!b.won) { ui.say('nar', `The <b>${g.name}</b> is still muddled. Come back and try again!`, () => ui.close(() => done(false))); return; }
+        if (!b.won) { miss(p.spot.id); ui.say('nar', `The <b>${g.name}</b> got away this time. No points, but the road goes on!`, () => ui.close(() => done(false))); return; }
         ui.calm(); clear(p.spot.id);
         const log = E.logEntries(cleared), logged = { kicker: `GLITCH LOGGED · ${log.filter((e) => e.caught).length} / ${log.length}`, icon: ui.sprite(g.sprite, 2.4), title: g.name, lines: [g.mistake, g.lesson], slots: log.map((e) => e.caught) };
         ui.say('foe', g.calm, () => ui.card(logged, () => ui.close(() => done(true))));
@@ -166,14 +167,14 @@
       if (!joined() || !free()) return;
       const hero = TF.hero;
       for (const p of posts) {
-        if (p.centre.zone !== TF.zone || cleared.includes(p.spot.id) || !p.centre.r) continue;
+        if (p.centre.zone !== TF.zone || cleared.includes(p.spot.id) || missed.includes(p.spot.id) || !p.centre.r) continue;
         const seen = E.sight({ armed: p.armed, d: E.distanceFor(p.centre, hero.x, hero.y), r: p.centre.r });
         p.armed = seen.armed;
-        if (seen.trigger && E.shouldTrigger({ spot: p.spot, joined: true, cleared, enabled })) { start(p); return; }
+        if (seen.trigger && E.shouldTrigger({ spot: p.spot, joined: true, cleared, missed, enabled })) { start(p); return; }
       }
       if (arriveAt !== null && performance.now() >= arriveAt) {
         arriveAt = null;
-        const p = posts.find((q) => q.spot.at.arrive && q.centre.zone === TF.zone && E.shouldTrigger({ spot: q.spot, joined: true, cleared, enabled }));
+        const p = posts.find((q) => q.spot.at.arrive && q.centre.zone === TF.zone && E.shouldTrigger({ spot: q.spot, joined: true, cleared, missed, enabled }));
         if (p) start(p);
       }
     };

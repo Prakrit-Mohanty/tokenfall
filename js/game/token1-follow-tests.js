@@ -161,4 +161,35 @@ test('the Talk prompt: always before TOKEN-1 joins, afterwards only when standin
   assert.strictEqual(F.promptOn({ joined: true, still: undefined, crowded: false }), false, 'a missing still-time counts as moving');
 });
 
+const FOLLOW_CAM = { off: { x: 0, y: 3.6, z: 7 }, fov: 48, y: 1.35 };
+const shot = (hx, hz) => F.introShot({ hero: { x: hx, y: hz }, home: { x: 0, z: 0 }, follow: FOLLOW_CAM });
+const offLen = Math.hypot(FOLLOW_CAM.off.x, FOLLOW_CAM.off.y, FOLLOW_CAM.off.z);
+
+test('the first meeting close-up never moves the camera closer to the hero than in play, so the flat character card never fills the screen', () => {
+  for (const [hx, hz] of [[0, 3], [0, 1.5], [2, 2], [-3, 0], [0, -3]]) {
+    const s = shot(hx, hz), d = Math.hypot(s.pos[0] - hx, s.pos[1] - FOLLOW_CAM.y, s.pos[2] - hz);
+    assert(d >= offLen - 1e-6, `hero at ${hx},${hz}: camera ${d.toFixed(2)} m away, play camera is ${offLen.toFixed(2)} m`);
+  }
+});
+
+test('the close-up keeps the play camera\'s angle on the hero (cards face it), wherever the hero stands', () => {
+  for (const [hx, hz] of [[0, 3], [2, 2], [-3, 0], [0, -3]]) {
+    const s = shot(hx, hz);
+    assert(near(s.pos[0] - hx, FOLLOW_CAM.off.x) && near(s.pos[1], FOLLOW_CAM.y + FOLLOW_CAM.off.y) && near(s.pos[2] - hz, FOLLOW_CAM.off.z), JSON.stringify(s.pos));
+  }
+});
+
+test('the close-up looks at TOKEN-1 and zooms in on him', () => {
+  const s = shot(0, 3);
+  assert(near(s.look[0], 0) && near(s.look[2], 0), JSON.stringify(s.look));
+  assert(s.look[1] > .5 && s.look[1] < 2, 'at his body height');
+  assert(typeof s.fov === 'number' && s.fov < FOLLOW_CAM.fov && s.fov > 15, String(s.fov));
+});
+
+test('with the wide camera from Settings it still zooms in, never out', () => {
+  const wide = { off: { x: 0, y: 10.5, z: 24.5 }, fov: 26, y: .87 };
+  const s = F.introShot({ hero: { x: 0, y: 3 }, home: { x: 0, z: 0 }, follow: wide });
+  assert(s.fov < wide.fov && s.fov > 8, String(s.fov));
+});
+
 done();

@@ -1,0 +1,12 @@
+/* The path button beside the ID card button (guide-path.js): the same stitched panel; lit cyan while the light ribbon is on. */
+:root { --guide-on: #5cd6ff; --guide-glow: rgba(92, 214, 255, .7); }
+html body #ui #guide-btn { position: absolute; top: 186px; left: 82px; width: 46px; height: 42px; padding: 0; border: 0; border-radius: 12px; pointer-events: auto; cursor: pointer;
+  display: grid; place-items: center; color: var(--id-ghost); background-image: var(--grain); background-color: var(--panel); outline: 1.5px dashed var(--stitch); outline-offset: -5px;
+  box-shadow: 0 4px 14px var(--id-drop); transition: color .2s, filter .2s; }
+html body #ui #guide-btn svg { width: 26px; height: 20px; }
+html body #ui #guide-btn.on { color: var(--guide-on); }
+html body #ui #guide-btn.on svg { filter: drop-shadow(0 0 4px var(--guide-glow)); }
+html body #ui #guide-btn:hover { filter: brightness(1.12); }
+html body #ui #guide-btn:focus-visible { box-shadow: 0 0 0 3px var(--gold); }
+html body #ui[data-play="1"] #guide-btn { visibility: hidden; }
+@media (prefers-reduced-motion: reduce) { html body #ui #guide-btn { transition: none; } }

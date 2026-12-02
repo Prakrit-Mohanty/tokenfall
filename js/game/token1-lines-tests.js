@@ -52,4 +52,11 @@ test('the mission copy names the rule numbers it promises', () => {
   assert(text.includes(`+${M.METER.up}%`) && text.includes(`${M.METER.down}%`), text);
 });
 
+test('after the mission, TOKEN-1 asks whether to light the way, and says how to change your mind either way', () => {
+  for (const k of ['title', 'body', 'yes', 'no', 'yesLine', 'noLine']) assert(typeof L.WAY[k] === 'string' && L.WAY[k].trim(), `WAY.${k}`);
+  assert.notStrictEqual(L.WAY.yes, L.WAY.no);
+  assert(/path button|Settings/.test(L.WAY.noLine), 'saying no tells you where to turn it on later');
+  assert(/path button|Settings/.test(L.WAY.body), 'the question says it can be changed later');
+});
+
 done();

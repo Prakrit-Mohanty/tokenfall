@@ -115,6 +115,21 @@ test('a spot triggers only for a joined player and only until it is cleared', ()
   assert.strictEqual(E.shouldTrigger({ spot: undefined, joined: true, cleared: [], enabled: true }), false);
 });
 
+test('a lost battle is not replayed: passing a missed spot again never triggers it, you just miss its points', () => {
+  assert.strictEqual(E.shouldTrigger({ spot: spot('abz'), joined: true, cleared: [], missed: ['abz'], enabled: true }), false);
+  assert.strictEqual(E.shouldTrigger({ spot: spot('abz'), joined: true, cleared: [], missed: ['lobby'], enabled: true }), true, 'other spots still trigger');
+  assert.strictEqual(E.shouldTrigger({ spot: spot('abz'), joined: true, cleared: [], enabled: true }), true, 'no missed list: nothing missed');
+});
+
+test('a lost battle is final, so no colleague promises a rematch', () => {
+  for (const sp of E.SPOTS.filter((x) => x.lose)) for (const line of sp.lose) assert(!/try (me )?again|come back/i.test(line), `${sp.id}: ${line}`);
+});
+
+test('missed spots load back like cleared ones; junk, unknown ids and duplicates are dropped', () => {
+  assert.deepStrictEqual(E.loadMissed(JSON.stringify(['abz', 'abz', 'nowhere', 3])), ['abz']);
+  for (const raw of [null, '', 'nope', '{}']) assert.deepStrictEqual(E.loadMissed(raw), [], String(raw));
+});
+
 test('with glitch battles switched off, no spot ever triggers, even for a joined player who has cleared nothing', () => {
   for (const id of E.SPOTS.map((s) => s.id)) {
     assert.strictEqual(E.shouldTrigger({ spot: spot(id), joined: true, cleared: [], enabled: false }), false, id);
@@ -122,9 +137,9 @@ test('with glitch battles switched off, no spot ever triggers, even for a joined
   }
 });
 
-test('glitch battles are off until an admin switches them on: only the stored value "1" turns them on', () => {
-  assert.strictEqual(E.battlesOn('1'), true);
-  for (const raw of [null, undefined, '', '0', 'true', 'on', '1 ']) assert.strictEqual(E.battlesOn(raw), false, JSON.stringify(raw));
+test('glitch battles are on unless an admin has switched them off: only the stored value "0" turns them off', () => {
+  assert.strictEqual(E.battlesOn('0'), false);
+  for (const raw of [null, undefined, '', '1', 'true', 'off', '0 ']) assert.strictEqual(E.battlesOn(raw), true, JSON.stringify(raw));
 });
 
 test('the admin switch shows only when the page is opened with ?admin', () => {

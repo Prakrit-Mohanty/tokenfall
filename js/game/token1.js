@@ -50,7 +50,8 @@
       if (!canIntro()) return;
       intro = 'pan'; introDone = true; ui.hideSay(); TF.lockPlayer(true);
       const { THREE } = TF;
-      TF.cameraTo(new THREE.Vector3(home.x + 1.4, 2.5, home.z + 5), new THREE.Vector3(home.x, 1.25, home.z), 900);
+      const shot = F.introShot({ hero: TF.hero, home, follow: CAM_VIEWS[camView] });
+      TF.cameraTo(new THREE.Vector3(...shot.pos), new THREE.Vector3(...shot.look), 900, shot.fov || undefined);
       setTimeout(() => { intro = 'talk'; TF.talk('TOKEN-1', L.INTRO); }, 950);
     };
     const endIntro = () => { intro = null; TF.cameraRestore(700); TF.lockPlayer(false); };
@@ -68,8 +69,17 @@
       joined = true; away = false; write(STORE.joined, '1'); write(STORE.away, '0');
       endIntro(); ui.mark(false); beam.g.visible = false; refreshHud(); ui.bump();
       TF.banner('Mission accepted', 'Fix TOKEN-1');
-      setTimeout(() => speak('Yay! First stop: the Crescent Bay door, through the Pune gate. I will follow you. <span class="t1-tag">probably</span>', 5000), 900);
+      setTimeout(() => askWay(() => speak('Yay! First stop: the Crescent Bay door, through the Pune gate. I will follow you. <span class="t1-tag">probably</span>', 5000)), 900);
     };
+    // whether to draw the light ribbon to the next office (guide-path.js): asked once, the first time you are with him; the path button or Settings changes it later
+    let askedWay = false;
+    const askWay = (otherwise) => {
+      askedWay = true;
+      if (!TF.guide || TF.guide.state !== 'unasked') { if (otherwise) otherwise(); return; }
+      const W = L.WAY, answer = (on) => () => { TF.guide.set(on); setTimeout(() => speak(on ? W.yesLine : W.noLine, 5000), 400); };
+      ui.showCard(W.title, `<p>${W.body}</p>`, null, [{ label: W.no, key: 'Escape', act: answer(false) }, { label: W.yes, key: 'Enter', primary: true, act: answer(true) }], 'DIRECTIONS');
+    };
+    const canAskWay = () => joined && !askedWay && !intro && still > 1 && !TF.talking && !TF.traveling && !TF.locked && !ui.cardOpen() && TF.guide && TF.guide.state === 'unasked';
     const decline = () => { endIntro(); setTimeout(() => speak('Okay! I will wait right here. Press <b>E</b> when you are ready.', 4500), 700); };
 
     // ---- after joining: help, sending away, the minigames ----
@@ -188,6 +198,7 @@
 
       // the first meeting starts when you walk up to him, at a free moment (no dialog, fade, card or locked player)
       if (started && !introDone && F.meets(hero, home) && canIntro()) startIntro();
+      if (canAskWay() && document.getElementById('ui').dataset.play !== '1') askWay();   // joined before this question existed: asked once, at a quiet moment
       if (joined) follow(dt); else waitAtHome(t, dt);
 
       const want = present() ? 1 : 0, wantSize = joined ? F.sizeFor(still) : 1;

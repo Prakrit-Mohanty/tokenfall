@@ -40,11 +40,12 @@
       `<section><h3>Music</h3><div class="st-row"><button type="button" class="st-tog${m && !m.muted ? ' on' : ''}" data-a="music" aria-pressed="${!!(m && !m.muted)}"><i></i>${m && !m.muted ? 'On' : 'Off'}</button>` +
       `<input type="range" min="0" max="100" value="${Math.round((m ? m.volume : .32) * 100)}" data-a="vol" aria-label="Music volume"${m && m.muted ? ' disabled' : ''}></div></section>` +
       `<section><h3>Display</h3><div class="st-row"><span>Large text</span><button type="button" class="st-tog${bigOn() ? ' on' : ''}" data-a="big" aria-pressed="${bigOn()}"><i></i>${bigOn() ? 'On' : 'Off'}</button></div>` +
+      (TF.guide ? `<div class="st-row"><span>Show the way</span><button type="button" class="st-tog${guideOn() ? ' on' : ''}" data-a="guide" aria-pressed="${guideOn()}"><i></i>${guideOn() ? 'On' : 'Off'}</button></div>` : '') +
       `<div class="st-row"><span>Camera</span><div class="st-seg"><button type="button" class="${camView === 0 ? 'on' : ''}" data-a="cam" data-v="0">Close</button><button type="button" class="${camView === 1 ? 'on' : ''}" data-a="cam" data-v="1">Wide</button></div></div></section>` +
       `<div class="st-row"><span>Graphics</span><div class="st-seg">${GFX_LEVELS.map(([v, t]) => `<button type="button" class="${gfxNow() === v ? 'on' : ''}" data-a="gfx" data-v="${v}"${TF.locked || TF.traveling ? ' disabled' : ''}>${t}</button>`).join('')}</div></div>` +
       `<p class="st-note">${gfxBusy ? 'Reloading the world…' : 'Changing it reloads the world. You stay right where you are.'}</p>` +
       (TF.battles && TF.battles.admin ? `<section><h3>Admin</h3><div class="st-row"><span>Glitch battles</span><button type="button" class="st-tog${TF.battles.on ? ' on' : ''}" data-a="battles" aria-pressed="${TF.battles.on}"><i></i>${TF.battles.on ? 'On' : 'Off'}</button></div></section>` : '') +
-      `<section><h3>Controls</h3><div class="st-keys">${[['↑↓←→', 'Move'], ['WASD', 'Move (alt)'], ['Shift', 'Run'], ['Space', 'Jump'], ['E', 'Interact'], ['V', 'View'], ['M', 'Map'], ['N', 'Music'], ['G', 'Glitch log'], ['L', 'Large text']].map((k) => `<kbd>${k[0]}</kbd><span>${k[1]}</span>`).join('')}</div></section>`;
+      `<section><h3>Controls</h3><div class="st-keys">${[['↑↓←→', 'Move'], ['WASD', 'Move (alt)'], ['Shift', 'Run'], ['Space', 'Jump'], ['E', 'Interact'], ['V', 'View'], ['M', 'Map'], ['I', 'ID card'], ['N', 'Music'], ['G', 'Glitch log'], ['L', 'Large text']].map((k) => `<kbd>${k[0]}</kbd><span>${k[1]}</span>`).join('')}</div></section>`;
   }
   // the time console opened from here gets a Back button at its top left, which returns to this panel
   let back = null;
@@ -57,6 +58,7 @@
     return back;
   };
   addEventListener('keydown', (e) => { if (back && !back.hidden && (e.code === 'Escape' || e.code === 'KeyE')) back.hidden = true; }, true);
+  const guideOn = () => !!TF.guide && TF.guide.state === 'on';
   const open = () => { render(); wrap.hidden = false; btn.setAttribute('aria-expanded', 'true'); };
   const close = () => { wrap.hidden = true; btn.setAttribute('aria-expanded', 'false'); btn.blur(); };
   btn.addEventListener('click', () => (wrap.hidden ? open() : close()));
@@ -68,6 +70,7 @@
     if (a === 'hour' && TF.daylight) TF.daylight.set({ hour: +b.dataset.v }, 1100);
     if (a === 'console' && TF.daylight) { close(); if (TF.daylight.open()) backBtn().hidden = false; return; }
     if (a === 'music' && TF.music) TF.music.setMuted(!TF.music.muted);
+    if (a === 'guide' && TF.guide) TF.guide.set(!guideOn());
     if (a === 'big') { ui.classList.toggle('big'); try { localStorage.setItem('tokenfall.bigtext', bigOn() ? '1' : '0'); } catch (err) { /* not saved */ } }
     if (a === 'cam') setCamView(+b.dataset.v);
     if (a === 'gfx') setGraphics(b.dataset.v);

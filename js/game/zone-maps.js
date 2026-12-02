@@ -473,15 +473,33 @@
     const tr = interIn('lobby', 'Bengaluru Express'); if (tr) EDGES.push({ from: 'lobby', to: 'blr', x: tr.x, z: tr.z, say: 'Board the Bengaluru Express' });
     return EDGES;
   }
-  // the next step: { say, x, z, floor, mission } or null when every mission is done (or none can be reached from here)
+  // where the map leads: the next stop on the ID card's route (route.js), at its minigame; a stop with no game yet, to its office
+  function routeTarget() {
+    const R = window.Route; if (!R) return null;
+    let won = []; try { won = R.loadWon(localStorage.getItem(R.STORE_WON)); } catch (e) { won = []; }
+    const stop = R.progress(won).next; if (!stop) return null;
+    return MISSIONS.find((m) => m.id === stop.game) || { id: stop.id, zone: stop.zone, label: null, name: stop.name };
+  }
+  // the next step: { say, x, z, floor, mission } or null when the route is done (or its next stop cannot be reached from here)
   function nextStep() {
     const E = edges(), dist = { [zone]: 0 }, first = {}, q = [zone];
     while (q.length) { const z = q.shift(); for (const e of E) if (e.from === z && dist[e.to] === undefined) { dist[e.to] = dist[z] + 1; first[e.to] = z === zone ? e : first[z]; q.push(e.to); } }
-    let best = null;
-    for (const m of MISSIONS) { if (done.has(m.id) || dist[m.zone] === undefined) continue; if (!best || dist[m.zone] < dist[best.zone]) best = m; }
-    if (!best) return null;
-    if (best.zone === zone) { const i = interIn(zone, best.label); return i ? { say: best.name, x: i.x, z: i.z, mission: best, here: true } : null; }
+    const best = routeTarget();
+    if (!best || dist[best.zone] === undefined) return null;
+    if (best.zone === zone) { const i = best.label && interIn(zone, best.label); return i ? { say: best.name, x: i.x, z: i.z, mission: best, here: true } : null; }
     const e = first[best.zone]; return { say: e.say, x: e.x, z: e.z, floor: e.floor || 0, mission: best };
+  }
+  // the next step and the walking route to it, worked out once for both the minimap and the light ribbon (guide-path.js): the step at most
+  // once a second (at once on a new place or a finished mission), the route when the step moves or every 0.7 s
+  let wayStep = null, wayStepT = -Infinity, wayZone = null, wayPath = null, wayPathT = -Infinity, wayFor = '';
+  function way(now = performance.now(), withPath = true) {
+    if (typeof hero === 'undefined' || !hero) return { step: null, path: null };
+    if (zone !== wayZone || now - wayStepT > 1000) { wayZone = zone; wayStepT = now; wayStep = nextStep(); }
+    if (!wayStep) { wayPath = null; return { step: null, path: null }; }
+    const key = wayStep.x.toFixed(1) + ',' + wayStep.z.toFixed(1), d = Math.hypot(wayStep.x - hero.x, wayStep.z - hero.y);
+    if (!withPath) return { step: wayStep, path: null };
+    if (key !== wayFor || now - wayPathT > 700) { wayFor = key; wayPathT = now; wayPath = d < 140 && typeof walkPath === 'function' ? walkPath(hero.x, hero.y, wayStep.x, wayStep.z) : [[wayStep.x, wayStep.z]]; }
+    return { step: wayStep, path: wayPath };
   }
   const PLANS = new Map();
   const viewFor = (z) => Object.keys(VIEWS).find((k) => VIEWS[k].zone === z);
@@ -507,10 +525,10 @@
   document.getElementById('ui').appendChild(mm);
   mm.addEventListener('click', () => { if (window.WorldMap && !traveling && !playerLocked) WorldMap.open(); });
   const mmC = mm.querySelector('canvas'), mmX = mmC.getContext('2d'), mmStep = mm.querySelector('.mm-step'), mmFloor = mm.querySelector('.mm-floor');
-  let mmHooked = false, path = null, pathT = 0, pathFor = '', face = -Math.PI / 2, lastP = null, stepT = 0, step = null, shownStep = '';
+  let mmHooked = false, face = -Math.PI / 2, lastP = null, shownStep = '';
   function mmFrame(now) {
     requestAnimationFrame(mmFrame);
-    if (!mmHooked && window.TokenFall && TokenFall.on) { mmHooked = true; TokenFall.on('game', (e) => { if (e && e.phase === 'end' && (e.completed || e.stars > 0) && e.game) { done.add(e.game); try { localStorage.setItem(DONE_KEY, JSON.stringify([...done])); } catch (er) {} stepT = 0; } }); }
+    if (!mmHooked && window.TokenFall && TokenFall.on) { mmHooked = true; TokenFall.on('game', (e) => { if (e && e.phase === 'end' && (e.completed || e.stars > 0) && e.game) { done.add(e.game); try { localStorage.setItem(DONE_KEY, JSON.stringify([...done])); } catch (er) {} wayStepT = -Infinity; } }); }
     const k = typeof hero !== 'undefined' && hero ? viewFor(zone) : null, busy = typeof traveling !== 'undefined' && traveling || typeof playerLocked !== 'undefined' && playerLocked || typeof dialog !== 'undefined' && dialog;
     const show = !!k && !busy && !document.getElementById('launcher')?.offsetParent;
     if (mm.hidden === show) mm.hidden = !show;
@@ -520,18 +538,18 @@
     // which way the hero faces: the way she last moved
     if (lastP && Math.hypot(hero.x - lastP[0], hero.y - lastP[1]) > .02) face = Math.atan2(hero.y - lastP[1], hero.x - lastP[0]);
     lastP = [hero.x, hero.y];
-    if (now - stepT > 1000) { stepT = now; step = nextStep(); }
+    const showPath = !!(window.TokenFall && TokenFall.guide && TokenFall.guide.state === 'on');   // the pink line only while the path button is on
+    const { step, path } = way(now, showPath);
     const zoom = VIEWS[k].mode === 'in' ? 7 : 4.2, cx = W / 2, cy = W / 2 + 22, sx = (x) => cx + (x - hero.x) * zoom, sy = (z) => cy + (z - hero.y) * zoom;
     const g = mmX; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = '#cfe6ee'; g.fillRect(0, 0, W, W);
     if (plan) { g.save(); g.translate(cx, cy); g.scale(zoom / plan.ppm, zoom / plan.ppm); g.translate(-(hero.x - plan.x0) * plan.ppm, -(hero.y - plan.z0) * plan.ppm); g.drawImage(plan.c, 0, 0); g.restore(); }
     g.fillStyle = 'rgba(255,250,240,.12)'; g.fillRect(0, 0, W, W);
     // the route
     if (step) {
-      const key = step.x.toFixed(1) + ',' + step.z.toFixed(1), d = Math.hypot(step.x - hero.x, step.z - hero.y);
-      if (key !== pathFor || now - pathT > 700) { pathFor = key; pathT = now; path = d < 140 && typeof walkPath === 'function' ? walkPath(hero.x, hero.y, step.x, step.z) : [[step.x, step.z]]; }
+      const d = Math.hypot(step.x - hero.x, step.z - hero.y);
       const pts = [[hero.x, hero.y], ...(path || [])];
       g.lineCap = g.lineJoin = 'round';
-      for (const [w, c] of [[9, 'rgba(255,255,255,.85)'], [5, '#ff5fa2']]) { g.beginPath(); pts.forEach(([x, z], i) => (i ? g.lineTo(sx(x), sy(z)) : g.moveTo(sx(x), sy(z)))); g.strokeStyle = c; g.lineWidth = w; g.stroke(); }
+      if (showPath) for (const [w, c] of [[9, 'rgba(255,255,255,.85)'], [5, '#ff5fa2']]) { g.beginPath(); pts.forEach(([x, z], i) => (i ? g.lineTo(sx(x), sy(z)) : g.moveTo(sx(x), sy(z)))); g.strokeStyle = c; g.lineWidth = w; g.stroke(); }
       // the goal: on the square, or held at its edge pointing the way
       let tx = sx(step.x), ty = sy(step.z); const M = 14, out = tx < M || tx > W - M || ty < 52 || ty > W - M;
       if (out) { const a = Math.atan2(ty - cy, tx - cx), r = Math.min((W / 2 - M) / Math.abs(Math.cos(a) || 1e-6), (W / 2 - M) / Math.abs(Math.sin(a) || 1e-6)); tx = cx + Math.cos(a) * r; ty = Math.max(52, Math.min(W - M, cy + Math.sin(a) * r)); }
@@ -541,12 +559,12 @@
       if (label + sub !== shownStep) { shownStep = label + sub; mmStep.querySelector('b').textContent = label; mmStep.querySelector('small').textContent = sub; }
       mmStep.hidden = false;
       const fl = step.floor || 0; mmFloor.hidden = !fl; if (fl) mmFloor.textContent = fl > 0 ? '▲' : '▼';
-    } else { mmStep.querySelector('b').textContent = 'All missions done!'; mmStep.querySelector('small').textContent = 'Explore anywhere you like'; shownStep = ''; mmFloor.hidden = true; }
+    } else { const fin = !routeTarget(); mmStep.querySelector('b').textContent = fin ? 'Route complete!' : 'You are here'; mmStep.querySelector('small').textContent = fin ? 'Explore anywhere you like' : 'Look round the office'; shownStep = ''; mmFloor.hidden = true; }
     // you: an arrow the way you face
     g.save(); g.translate(cx, cy); g.rotate(face + Math.PI / 2);
     g.beginPath(); g.moveTo(0, -9); g.lineTo(7, 7); g.lineTo(0, 3.5); g.lineTo(-7, 7); g.closePath(); g.fillStyle = '#2b2b33'; g.fill(); g.lineWidth = 2.2; g.strokeStyle = '#fff'; g.stroke(); g.restore();
   }
   requestAnimationFrame(mmFrame);
 
-  window.ZoneMaps = { capture, open, close, has: (z) => !!groupOf(z), stats: null, _rec: REC, _views: VIEWS, nextStep, missions: MISSIONS };
+  window.ZoneMaps = { capture, open, close, has: (z) => !!groupOf(z), stats: null, _rec: REC, _views: VIEWS, nextStep, way, missions: MISSIONS };
 })();

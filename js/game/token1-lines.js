@@ -47,9 +47,18 @@
     ],
   };
 
+  const WAY = {
+    title: 'Want me to light the way?',
+    body: 'I can draw a little line of light on the ground, from you to our next mission: the same way as the pink line on your minimap. You can switch it off or on any time with the path button by your ID card, or in Settings.',
+    yes: 'Show me the way',
+    no: 'I will find it',
+    yesLine: 'Follow the blue light! It goes the same way as the pink line on your map. <span class="t1-tag">probably</span>',
+    noLine: 'Okay, explorer! If you get lost, the path button by your ID card lights the way.',
+  };
+
   const missionParts = (parts) => Object.values(parts).map((p) => `<b>${p.name}</b> <span>· ${p.game}, ${p.where}</span>`);
 
-  const api = { GAMES, INTRO, MISSION, missionParts };
+  const api = { GAMES, INTRO, MISSION, WAY, missionParts };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else window.Token1Lines = api;
 })();
