@@ -380,11 +380,11 @@ function crescentBay(cx, cz) {
     face(1.1 * 227 / 256, 1.1, cMat, CW - .01, 2.15, az, -Math.PI / 2).renderOrder = 2;
     face(227 / 256, 1.0, cMat, c0 - 1.3, 2.35, lz1 + .01).renderOrder = 2;   // and a second one on the back wall
     const planter = cbOnce('planter', () => new THREE.CylinderGeometry(.27, .24, .5, 24));
-    for (const dz of [-.5, .5]) { const p = new THREE.Mesh(planter, P.white); p.position.set(X(CW - .42), .25, Z(az + dz)); add(p); const l = add(new THREE.Mesh(jitterSphere(.36, 1), P.leaf)); l.position.set(X(CW - .42), .72, Z(az + dz)); colCirc(X(CW - .42), Z(az + dz), .3); }
+    for (const dz of [-.5, .5]) { const p = new THREE.Mesh(planter, P.white); p.position.set(X(CW - .42), .25, Z(az + dz)); add(p); leafBlob(.36, P.leaf, X(CW - .42), .72, Z(az + dz)); colCirc(X(CW - .42), Z(az + dz), .3); }
     // black pots with aglaonema along the oak west wall and by the lift
     for (const [x, z] of [[lx0 + .55, -4.2], [lx0 + .55, -6.4], [lx0 + .55, -8.6], [c0 - .45, cz1 - .6], [c0 - .35, lz1 + .5]]) {
       const p = new THREE.Mesh(new THREE.SphereGeometry(.3, 16, 10, 0, Math.PI * 2, Math.PI * .28, Math.PI * .72), P.pot); p.position.set(X(x), .3, Z(z)); add(p);
-      const l = add(new THREE.Mesh(jitterSphere(.34, 1), MAT.leafA)); l.position.set(X(x), .78, Z(z)); l.scale.y = 1.25;
+      leafBlob(.34, MAT.leafA, X(x), .78, Z(z), 1.25);
       colCirc(X(x), Z(z), .32);
     }
     // a steel bin by the door
@@ -418,9 +418,9 @@ function crescentBay(cx, cz) {
     // pots under it: a grey ribbed one with a frangipani by the gate, black ones with aglaonema by the glass
     const rib = cbOnce('ribPot', () => cbStd({ color: 0x8e8f8d, roughness: .7 }));
     { const p = new THREE.Mesh(new THREE.CylinderGeometry(.34, .26, .55, 18), rib); p.position.set(X(18.9), .275, Z(1.85)); add(p); colCirc(X(18.9), Z(1.85), .3);
-      for (const [dx, dy, dz, r] of [[0, 1.2, 0, .45], [.25, 1.55, .1, .3], [-.22, 1.45, -.08, .32]]) { const l = add(new THREE.Mesh(jitterSphere(r, 1), MAT.leafA)); l.position.set(X(18.9 + dx), dy, Z(1.85 + dz)); }
+      for (const [dx, dy, dz, r] of [[0, 1.2, 0, .45], [.25, 1.55, .1, .3], [-.22, 1.45, -.08, .32]]) leafBlob(r, MAT.leafA, X(18.9 + dx), dy, Z(1.85 + dz));
       const tr = new THREE.Mesh(new THREE.CylinderGeometry(.04, .06, 1, 6), MAT.bark); tr.position.set(X(18.9), .95, Z(1.85)); add(tr); }
-    for (const x of [19.75, 25.15]) { const p = new THREE.Mesh(new THREE.SphereGeometry(.28, 16, 10, 0, Math.PI * 2, Math.PI * .28, Math.PI * .72), P.pot); p.position.set(X(x), .28, Z(-1.85)); add(p); const l = add(new THREE.Mesh(jitterSphere(.3, 1), MAT.leafA)); l.position.set(X(x), .72, Z(-1.85)); colCirc(X(x), Z(-1.85), .3); }
+    for (const x of [19.75, 25.15]) { const p = new THREE.Mesh(new THREE.SphereGeometry(.28, 16, 10, 0, Math.PI * 2, Math.PI * .28, Math.PI * .72), P.pot); p.position.set(X(x), .28, Z(-1.85)); add(p); leafBlob(.3, MAT.leafA, X(x), .72, Z(-1.85)); colCirc(X(x), Z(-1.85), .3); }
     face(.32, .16, cbOnce('twoWheel', () => cbSign(.32, .16, cbText(['TWO WHEELER', 'PARKING  →'], '#1f8a4c', '#fff', '800 {s}px Arial', .8), 128)), CB.GLASS[1] + .5, 1.75, CB.LOB[2] + .01);
   }
 
@@ -470,7 +470,7 @@ function crescentBay(cx, cz) {
       }
     }
     for (const x of [24.9, 27.4]) { const t = new THREE.Mesh(new THREE.CylinderGeometry(.04, .06, 3.2, 6), MAT.bark); t.position.set(X(x), 1.75, Z(G + .6)); add(t);
-      for (const [dy, r, dx] of [[3.3, .55, 0], [2.9, .45, .3], [3.6, .38, -.25]]) { const l = add(new THREE.Mesh(jitterSphere(r, 1), MAT.leafA)); l.position.set(X(x + dx), dy, Z(G + .6)); } }
+      for (const [dy, r, dx] of [[3.3, .55, 0], [2.9, .45, .3], [3.6, .38, -.25]]) leafBlob(r, MAT.leafA, X(x + dx), dy, Z(G + .6)); }
     // the boundary walls: low cement-panel walls down the west and east sides and across the back
     slab(CB.WEST, CB.BACK, CB.WEST + .25, G - .3, 1.6, P.wall, 0, { s: 1.2 }); block(CB.WEST, CB.BACK, CB.WEST + .25, G - .3);
     slab(CB.EAST - .25, CB.BACK, CB.EAST, G - .2, 1.8, P.wall, 0, { s: 1.2 }); block(CB.EAST - .25, CB.BACK, CB.EAST, G - .2);
@@ -483,7 +483,7 @@ function crescentBay(cx, cz) {
       ['avenger', 'Bajaj Avenger', 'A Bajaj Avenger 180 cruiser, all chrome and low seat.'], ['thruxton', 'Royal Enfield Thruxton', 'A red and black café racer with wire wheels and clip-on bars.'],
       ['gsxr', 'Suzuki GSX-R 750', 'A 2010 Suzuki GSX-R 750. Somebody here likes their mornings fast.']];
     let k = 0;
-    for (let z = 1.1; z > -12.5; z -= .95, k++) {
+    for (let z = .3; z > -12.5; z -= .95, k++) {   // the first bike well inside the front fence (the gate line, z 2.5), its wheels clear of the railings
       const x = CB.WEST + 1.2;
       if (k % 3 === 1 && named[(k / 3) | 0]) {
         const [kind, name, line] = named[(k / 3) | 0];

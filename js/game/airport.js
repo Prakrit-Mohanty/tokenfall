@@ -382,7 +382,7 @@ function buildAirport(a) {
     airportWaySign(X(-4.6), Z(-3.4));
     for (const s of [-1, 1]) { box(.3, 4.7, 2 * hz, MAT.white, X(s * hx), 0, cz); colBox(X(s * hx) - .2, Z(-hz), X(s * hx) + .2, Z(hz)); }
     box(2 * hx, 1.1, .3, MAT.white, cx, 0, Z(hz)); colBox(X(-hx), Z(-hz) - .2, X(hx), Z(-hz) + .2); colBox(X(-hx), Z(hz) - .2, X(hx), Z(hz) + .2);
-    buildApron(cx, cz);   // the planes, the apron, the concourse and the clouds through the glass (airport-apron.js)
+    buildApron(cx, cz);   // the planes, the apron, the stands and the clouds through the glass (airport-apron.js)
     airportCheckIn(X, Z);   // the check-in island: backdrop, desks, bag drops, serpentine queue
     // the departures board, seating, the chai kiosk
     departuresBoard(X(1), 3.75, Z(-1.5));

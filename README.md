@@ -63,10 +63,11 @@ js/game/            the game, one file per system (classic scripts sharing one g
                       no cover or title card on either, the zone changes quietly halfway. The Sky Lounge (club chairs you sit in to watch the
                       apron, buffet, café tables), Gate 12 to Bengaluru (lands at the Bengaluru office), the pier of parked jets seen from up there;
                       every airport sign is one family (apSign in airport.js): an icon tile and a short word, sized so nothing is cut off
-  airport-apron.js    the view through the glass: our plane at Gate 7, the concourse, planes that push back, taxi past the window, take off and
-                      land, the circuit plane. No moving plane passes through anything: the concourse stands are spaced so no two wings
-                      overlap, the taxiway (AP_TW) runs halfway between the tails on either side, the vehicles and signs stand beyond the
-                      wingtips, and there is no hangar (it stood where the planes climb out)
+  airport-apron.js    the view through the glass: our plane at Gate 7, the open stands across the apron, planes that push back, taxi past the
+                      window, take off and land, the circuit plane. No moving plane passes through anything: the stands are spaced so no two
+                      wings overlap, the taxiway (AP_TW) runs halfway between the tails on either side, the vehicles and signs stand beyond
+                      the wingtips. Nothing tall stands between the windows and the runways: no hangar (it stood where the planes climb out)
+                      and no concourse behind the stands (it hid the takeoff rolls and landings)
   airport-sky.js      the far view from both airport floors: rows of trees over fields, the city (windows lit after dusk, red lights blinking on
                       the towers), green hills with Parvati's temple, the flat-topped Sahyadri with Sinhagad's mast, and the puffy clouds, all
                       hazed in the mood's colours. A background like the sky dome: drawn first round the camera, then the depth is cleared, so
@@ -83,6 +84,12 @@ js/game/            the game, one file per system (classic scripts sharing one g
                       only on zebras, waiting at the kerb for their red; the NPCs wandering the footpaths never step onto a carriageway
                       (NPC_NOGO); Prakrit's bike taxi stops at reds and zebras and for anyone on foot ahead, and its card no
                       longer flickers, bounces or trails a frame. The fuel station has a branded canopy, light panels and detailed pumps
+  pune-city.js        Pune's streets round the main road (laid out after the real Balewadi–Baner stretch, squeezed): a compact
+                      walkable patch from the Bakarwadi corner to the 135 street, a block deep either side, inside a compound wall
+                      with metro-works barricades on every road out. Three north-south streets with kerbs, brick footpaths and
+                      zebras; housing societies (gate, watchman, garden), an Irani café, a sweet shop, the Sunday mandai, Puneri
+                      patya (blunt shop signs) all over, and quiet corners kept for Easter eggs (PUNE_EGGS)
+  pune-heritage.js    Shaniwar Wada's Delhi Darwaza (eight-sided bastions, gallery, nagarkhana) and the Hazari Karanje garden
   effects.js          static batching, ambient life, dust, sun/sky
   greenery.js         High only: leafy bushes and tree canopies (leaf cards painted on a canvas atlas, lit like the blobs they replace),
                       lawns of real grass (grass.glb's sculpted patch, simplified to ~1,100 triangles by tools/grass-pack.mjs, planted about two a
@@ -93,13 +100,16 @@ js/game/            the game, one file per system (classic scripts sharing one g
   characters.js       hero and NPC sprites, wandering (kept inside NPC_BOUNDS and out of a zone's NPC_NOGO); everyone slides along
                       what they walk into, round a table, trunk or post and round a box's corner, instead of stopping dead
   ui.js               chat, dialogue, banners, keyboard
-  world-map.js        the lobby map (M, or E at the board): click a place to run there, or a card to travel (the airport and Pune through
+  world-map.js        the lobby's illustrated isometric picture, now only on the map board in the lobby (boardArt); M opens zone-maps.js's map. (Its old card logic: the airport and Pune through
                       their portals; the Bengaluru Express card runs you to the train and rides it to the office). The board shows the same island
-  zone-maps.js        the map of wherever you are (M away from the lobby): Pune's street with Calfus HQ and ABZ and the distance between them,
+  zone-maps.js        the map of wherever you are (M), straight down like the minimap: the lobby (every paving stone from paving-layout.js, the river, pond
+                      and fountain painted in), Pune's street with Calfus HQ and ABZ and the distance between them,
                       Calfus HQ's three floors side by side, the airport's two floors (tabs), the ABZ, Bengaluru and US offices, the carriage. Drawn
                       from the place as built: before the static batch merges them (main.js), every mesh's footprint, height and colour is kept, and a
-                      map paints them seen from above like the game camera, cut at hip height indoors; names, exits and "you are here" come from
-                      INTER and PORTALS. Click your floor to run there. Also the minimap (bottom left): the place around you north up, and a pink
+                      map paints them from straight above with soft shadows (pitched roofs get a ridge), cut at hip height indoors; names, exits and "you are here" come from
+                      INTER and PORTALS, only the places worth going to. One click marks a place (a gold flag; the minimap draws a gold route to it, beside the
+                      mission's pink one, through lifts and portals if it is on another floor), a second click on it takes it off, a double click runs you there
+                      (walk-to.js walkStartAt; a portal is walked into, never jumped to). The sea under every map drifts and the floors bob on it. Also the minimap (bottom left): the place around you north up, and a pink
                       route to the next unfinished mission (the step in this place: the mission, or the lift / portal / gate toward it; a pink
                       disc says a floor up or down). A click opens the map
   post.js             tilt-shift, bloom, colour grade

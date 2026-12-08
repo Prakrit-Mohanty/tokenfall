@@ -398,7 +398,7 @@ function tubChair(x, z) {
 function bigPlant(x, z) {
   const p = add(new THREE.Mesh(new THREE.CylinderGeometry(.3, .24, .55, 12), MAT.white)); p.position.set(x, .275, z);
   if (Greenery.on()) { for (let i = 0; i < 12; i++) rnd(); Greenery.plantIn(x, .55, z, 1.9); colCirc(x, z, .35); return; }   // High: a leafy plant of the place's own kind; the layout's random draws taken all the same
-  for (let i = 0; i < 4; i++) { const l = add(new THREE.Mesh(jitterSphere(rr(.32, .45), 1), MAT.leafA)); l.position.set(x + rr(-.25, .25), .8 + i * .38, z + rr(-.2, .2)); }
+  for (let i = 0; i < 4; i++) { leafBlob(rr(.32, .45), MAT.leafA, x + rr(-.25, .25), .8 + i * .38, z + rr(-.2, .2)); }
   colCirc(x, z, .35);
 }
 function stool(x, z) {

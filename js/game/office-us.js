@@ -53,15 +53,15 @@ function usPod(x, z, n, along, M) {
 
 function vinePole(x, z) {
   box(.08, 3.4, .08, MAT.white, x, 0, z);
-  for (let y = .4; y < 3.3; y += .22) { const l = add(new THREE.Mesh(jitterSphere(rr(.12, .22), 0), [MAT.leafA, MAT.leafC][rnd() * 2 | 0])); l.position.set(x + Math.sin(y * 7) * .16, y, z + Math.cos(y * 5) * .16); }
-  for (let i = 0; i < 4; i++) { const l = add(new THREE.Mesh(jitterSphere(.16, 0), MAT.leafA)); l.position.set(x + rr(-.5, .5), rr(2.4, 3.2), z + rr(-.5, .5)); }
+  for (let y = .4; y < 3.3; y += .22) { leafBlob(rr(.12, .22), [MAT.leafA, MAT.leafC][rnd() * 2 | 0], x + Math.sin(y * 7) * .16, y, z + Math.cos(y * 5) * .16); }
+  for (let i = 0; i < 4; i++) { leafBlob(.16, MAT.leafA, x + rr(-.5, .5), rr(2.4, 3.2), z + rr(-.5, .5)); }
   colCirc(x, z, .15);
 }
 
 function fernPot(x, z) {
   const p = add(new THREE.Mesh(new THREE.CylinderGeometry(.32, .22, .9, 12), MAT.charcoal)); p.position.set(x, .45, z);
   if (Greenery.on()) { for (let i = 0; i < 20; i++) rnd(); Greenery.plantIn(x, .9, z, 1.6, 'fern'); colCirc(x, z, .35); return; }   // High: a fern of leaf cards; the layout's random draws taken all the same
-  for (let i = 0; i < 5; i++) { const l = add(new THREE.Mesh(jitterSphere(rr(.28, .38), 1), MAT.leafB)); l.position.set(x + rr(-.25, .25), 1 + rr(0, .35), z + rr(-.25, .25)); }
+  for (let i = 0; i < 5; i++) { leafBlob(rr(.28, .38), MAT.leafB, x + rr(-.25, .25), 1 + rr(0, .35), z + rr(-.25, .25)); }
   colCirc(x, z, .35);
 }
 

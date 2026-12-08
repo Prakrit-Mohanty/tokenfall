@@ -152,9 +152,15 @@ function box(w, h, d, m, x, y, z, o = {}) {
   else if (!o.p && y <= .12 && y + h > .05 && y + h <= .5 && w >= .6 && d >= .6) FLOORS.push([x - w / 2, z - d / 2, x + w / 2, z + d / 2, y + h]);   // a low slab (a deck, a door step) somebody can stand on: floorAt lifts them onto it
   return add(me, o.p, o.cast !== false);
 }
+let PLANE_TURN = null;   // [A, B] while pune.js puneTurned builds: what is built now will be turned half round, to (A - x, B - z)
 function plane(w, d, m, x, y, z, s) {
   const g = new THREE.PlaneGeometry(w, d); g.rotateX(-Math.PI / 2);
-  if (s) { const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * w / s, uv.getY(i) * d / s); }
+  // tiled from the world's own grid, not the plane's corner: two patches of the same tiles side by side line up, with no seam where they meet.
+  // A plane that will be turned is tiled from the grid where it ends up, so it still lines up with the paving round it
+  if (s) {
+    const uv = g.attributes.uv, T = PLANE_TURN;
+    for (let i = 0; i < uv.count; i++) { const wx = x - w / 2 + uv.getX(i) * w, wz = z + d / 2 - uv.getY(i) * d; uv.setXY(i, (T ? T[0] - wx : wx) / s, (T ? wz - T[1] : -wz) / s); }
+  }
   const me = new THREE.Mesh(g, m); me.position.set(x, y, z); me.receiveShadow = true; scene.add(me); return me;
 }
 
@@ -173,14 +179,36 @@ const colCirc = (x, z, r) => COL.push({ x, z, r });
 function walkable(x, z) { for (const r of WALK) if (x > r[0] && x < r[2] && z > r[1] && z < r[3]) return true; return false; }
 function floorAt(x, z) { let y = 0, sunk = null; for (const f of FLOORS) if (x > f[0] && x < f[2] && z > f[1] && z < f[3]) { if (f[4] > y) y = f[4]; else if (f[4] < 0 && (sunk === null || f[4] < sunk)) sunk = f[4]; } return y > 0 || sunk === null ? y : sunk; }   // a floor below 0 (a stair going down) counts where nothing stands higher
 const VEH = [];        // moving vehicles' footprints this frame ({ x0, z0, x1, z1 }), kept by stepTraffic: nobody walks through traffic
+// one collider in the way of (x, z), a body of radius pad
+const colHit = (c, x, z, pad) => c.r !== undefined ? (x - c.x) ** 2 + (z - c.z) ** 2 < (c.r + pad) ** 2
+  : c.ex !== undefined ? ((x - c.ex) / (c.rx + pad)) ** 2 + ((z - c.ez) / (c.rz + pad)) ** 2 < 1
+  : x > c.x0 - pad && x < c.x1 + pad && z > c.z0 - pad && z < c.z1 + pad;
+// The colliders by 4 m cell, so a test looks at the few round a point instead of all of them (Pune alone has ~1,700, and the minimap's route,
+// every walker's step and the wanderers' choices test thousands of points a second). Switched on once the world is built (main.js), rebuilt
+// whenever colliders are added; one that moves after boot (the bike taxi's body, pune.js) says so (dyn) and is always tested
+const COLG = { on: false, n: -1, S: 4, PAD: 1, cells: new Map(), loose: [] };
+const colKey = (i, j) => (i + 40000) * 100000 + (j + 40000);
+function colIndex() {
+  const G = COLG, S = G.S, P = G.PAD; G.n = COL.length; G.cells.clear(); G.loose.length = 0;
+  for (const c of COL) {
+    if (c.dyn) { G.loose.push(c); continue; }
+    const [x0, z0, x1, z1] = c.r !== undefined ? [c.x - c.r, c.z - c.r, c.x + c.r, c.z + c.r] : c.ex !== undefined ? [c.ex - c.rx, c.ez - c.rz, c.ex + c.rx, c.ez + c.rz] : [c.x0, c.z0, c.x1, c.z1];
+    const i0 = Math.floor((x0 - P) / S), i1 = Math.floor((x1 + P) / S), j0 = Math.floor((z0 - P) / S), j1 = Math.floor((z1 + P) / S);
+    if (!isFinite(i0 + i1 + j0 + j1) || (i1 - i0 + 1) * (j1 - j0 + 1) > 400) { G.loose.push(c); continue; }
+    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const k = colKey(i, j); let l = G.cells.get(k); if (!l) G.cells.set(k, l = []); l.push(c); }
+  }
+}
 function blocked(x, z, pad = .32, veh = true) {
   if (!walkable(x, z)) return true;
   if (veh) for (const c of VEH) if (x > c.x0 - pad && x < c.x1 + pad && z > c.z0 - pad && z < c.z1 + pad) return true;
-  for (const c of COL) {
-    if (c.r !== undefined) { if ((x - c.x) ** 2 + (z - c.z) ** 2 < (c.r + pad) ** 2) return true; }
-    else if (c.ex !== undefined) { if (((x - c.ex) / (c.rx + pad)) ** 2 + ((z - c.ez) / (c.rz + pad)) ** 2 < 1) return true; }
-    else if (x > c.x0 - pad && x < c.x1 + pad && z > c.z0 - pad && z < c.z1 + pad) return true;
+  if (COLG.on && pad <= COLG.PAD) {
+    if (COLG.n !== COL.length) colIndex();
+    const l = COLG.cells.get(colKey(Math.floor(x / COLG.S), Math.floor(z / COLG.S)));
+    if (l) for (const c of l) if (colHit(c, x, z, pad)) return true;
+    for (const c of COLG.loose) if (colHit(c, x, z, pad)) return true;
+    return false;
   }
+  for (const c of COL) if (colHit(c, x, z, pad)) return true;
   return false;
 }
 function pointLight(zone, color, intensity, dist, x, y, z) {

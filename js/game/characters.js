@@ -233,6 +233,8 @@ const NPC_BOUNDS = { us: [-309.5, -307, -290.5, -293], lobby: [-16, -10.5, 16, 1
 // where a zone's wanderers never set foot: (x, z) => true there. Pune's carriageways (pune.js): the wanderers keep to the footpaths, and only the
 // street's walkers on a route cross, on a zebra. Both the target picker (routeClear) and every step (stepChar) keep them out
 const NPC_NOGO = {};
+// a zone's own way of choosing where a wanderer goes next: (c) => { x, z } or null (pune.js: along the footpaths). Without one, a random clear spot nearby
+const NPC_PICK = {};
 const OFFICE_NPCS = ['rahul.k', 'meera_s', 'devansh'];
 Object.assign(NPC_TALK, {
   Murali: ['Good to see you on the floor.', 'Ship small, check often. That is most of the job.'],
@@ -240,7 +242,7 @@ Object.assign(NPC_TALK, {
   Amit: ['Ah, the new face. Welcome.', 'My door is always open. Well, the glass one.'],
   Jacintha: ['Hi there! Have you met the team yet?', 'Good questions beat clever prompts every time.'],
   Kartik: ['Morning! Grab a chai, then come find me.', 'Tokens cost money. Short and clear wins.'],
-  Arvind: ['Welcome to ABZ. Great view, right?', 'Fifteen floors up, and still the metro is louder than standup.'],
+  Arvind: ['Welcome to Bengaluru. Filter coffee first, then standup.', 'Cubbon or Lalbagh room? Both are booked, as always.'],
   Rajiv: ['Hey! How is the first week going?', 'Always tell the model what you actually want. It cannot read minds.'],
   Brian: ['Hi! Brian. Good to meet you.', 'Check the facts, then check them again.'],
   Baljeet: ['Oye, welcome! You will like it here.', 'The best demos are the ones that fail in rehearsal.'],
@@ -276,6 +278,7 @@ function routeClear(x0, z0, x1, z1, nogo) {
   return true;
 }
 function pickTarget(c) {
+  const own = NPC_PICK[c.zone] && NPC_PICK[c.zone](c); if (own) return own;
   const nogo = NPC_NOGO[c.zone];
   for (let i = 0; i < 60; i++) {
     const far = i < 40, a = Math.random() * 6.283, r = far ? 3 + Math.random() * 10 : .8 + Math.random() * 2;

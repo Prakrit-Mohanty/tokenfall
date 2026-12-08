@@ -601,7 +601,7 @@
   // away from the lobby (M works everywhere) it is a map to look at: no pin, nothing to click
   const here = () => typeof zone === 'undefined' || zone === 'lobby';
   const open = () => {
-    if (!here() && window.ZoneMaps && ZoneMaps.has(zone) && ZoneMaps.open()) return;   // away from the lobby: the map of where you are (zone-maps.js)
+    if (window.ZoneMaps && ZoneMaps.has(zone) && ZoneMaps.open()) return;   // every place, the lobby too, has its top-down map (zone-maps.js); this file keeps the board's picture (boardArt)
     if (!drawn) { el.querySelector('.wm-map').innerHTML = markup(); drawn = true; wire(); }
     me.style.display = here() ? '' : 'none'; drawMe(); drawAim(null);
     el.querySelector('.wm-sub').textContent = here() ? 'Click a place (or the grass) to run there, or a card to travel' : 'The lobby: you are away. Come back through a portal (or the train) to run about it';

@@ -103,12 +103,12 @@ function buildCB3(a) {
   // the lit planter along the discussion room's south wall, plants
   const PZ = Z(5.5) + .4, PC = X(-.3), PW = L(3);
   box(PW, .8, .55, MAT.slat, PC, 0, PZ); box(PW + .1, .06, .62, MAT.walnut, PC, .8, PZ); box(PW - .1, .04, .04, MAT.ledStrip, PC, .1, PZ + .3, { cast: false });
-  for (let x = -PW / 2 + .25; x <= PW / 2 - .2; x += .38) { const l = add(new THREE.Mesh(jitterSphere(rr(.18, .26), 1), MAT.leafA)); l.position.set(PC + x, .98, PZ + rr(-.08, .08)); }
+  for (let x = -PW / 2 + .25; x <= PW / 2 - .2; x += .38) { leafBlob(rr(.18, .26), MAT.leafA, PC + x, .98, PZ + rr(-.08, .08)); }
   colBox(PC - PW / 2, PZ - .3, PC + PW / 2, PZ + .3);
   pointLight(Z3, 0xffb060, .9, 6, PC, .4, PZ + .6);
   bigPlant(X(1.05), Z(9.2));
   { const x = X(-1.85), z = Z(6.1), p = add(new THREE.Mesh(new THREE.CylinderGeometry(.2, .16, .36, 12), MAT.white)); p.position.set(x, .18, z);   // a small potted plant by Matterhorn's corner
-    for (let i = 0; i < 2; i++) { const l = add(new THREE.Mesh(jitterSphere(rr(.2, .26), 1), MAT.leafA)); l.position.set(x + rr(-.1, .1), .5 + i * .24, z + rr(-.08, .08)); }
+    for (let i = 0; i < 2; i++) { leafBlob(rr(.2, .26), MAT.leafA, x + rr(-.1, .1), .5 + i * .24, z + rr(-.08, .08)); }
     colCirc(x, z, .25); }
   chandelier(X(-.4), Z(7.8));
   INTER.push({ x: PC, z: PZ + .8, r: 1.4, label: 'Escape Plan', verb: 'Read', act: () => talk('Free Escape Route Plan · Third Floor', ['YOU ARE HERE: the waiting area, by the lift.', 'Desks down the west windows, the collab area at the north end, the pantry along the east side.', 'Way to fire exit: follow the green arrows to the stairs beside the lift.']) });
@@ -162,7 +162,7 @@ function buildCB3(a) {
     // the pothos in a white pot on a little wooden stand, in the corner by the glass
     const px = m1 - .45, pz = n0 + .45; box(.3, .18, .3, oak, px, 0, pz);
     const pot = add(new THREE.Mesh(new THREE.CylinderGeometry(.16, .13, .28, 14), whiteM)); pot.position.set(px, .32, pz);
-    for (let i = 0; i < 5; i++) { const l = add(new THREE.Mesh(jitterSphere(rr(.13, .18), 1), MAT.leafA)); l.position.set(px + rr(-.1, .1), .55 + i * .2, pz + rr(-.1, .1)); }
+    for (let i = 0; i < 5; i++) { leafBlob(rr(.13, .18), MAT.leafA, px + rr(-.1, .1), .55 + i * .2, pz + rr(-.1, .1)); }
     colCirc(px, pz, .25);
     makeFader(compact(fm), () => hero.zone === Z3 && hero.x > m0 - .6 && hero.x < m1 + .6 && hero.y < n1 && hero.y > n0 - 8); }
   for (const z of [-4.8, -2.0, .8, 3.5]) deskCluster(X(-4.95), Z(z), 3, false, { pitch: 1.5 });
@@ -214,7 +214,7 @@ function buildCB3(a) {
     pointLight(Z3, 0xfff4e0, 1, 6, tcx, 2.2, tcz);
     // the plant and the pedal bin in the north-east corner
     const pp = add(new THREE.Mesh(new THREE.CylinderGeometry(.2, .16, .32, 14), new THREE.MeshStandardMaterial({ color: 0xb9ae9c }))); pp.position.set(s1 - .45, .16, t0 + .45);
-    for (let i = 0; i < 4; i++) { const l = add(new THREE.Mesh(jitterSphere(rr(.16, .22), 1), MAT.leafA)); l.position.set(s1 - .45 + rr(-.1, .1), .45 + i * .2, t0 + .45 + rr(-.1, .1)); }
+    for (let i = 0; i < 4; i++) { leafBlob(rr(.16, .22), MAT.leafA, s1 - .45 + rr(-.1, .1), .45 + i * .2, t0 + .45 + rr(-.1, .1)); }
     const bin = add(new THREE.Mesh(new THREE.CylinderGeometry(.11, .11, .3, 12), blk)); bin.position.set(s1 - .9, .15, t0 + .3);
     colCirc(s1 - .45, t0 + .45, .25); }
   for (const z of [-5, 1.5]) chandelier(X(-2.55), Z(z));
@@ -241,7 +241,7 @@ function buildCB3(a) {
   // on the far (east) wall with a soundbar under it, a big glass whiteboard with its marker cup on the long wall, the white drum pendant.
   // Its oak-framed glass door and glass sidelight face west, onto the passage by the desks.
   { const d0 = X(-2), d1 = X(1.4), e0 = Z(3.2), e1 = Z(5.5), dz = (e0 + e1) / 2, tx = (d0 + d1) / 2 + .45;
-    room(d0, e0, d1, e1, 'w', 'The Dom', ['The Dom: a small grey felt room. A round oak table, three black leather chairs, a screen on the wall and a big glass whiteboard.', 'Good for a five-minute chat, or for telling a model exactly what you want before you ask it.'], { bare: true });
+    room(d0, e0, d1, e1, 'w', 'The Dom', ['The Dom: a small grey felt room. A round oak table, three black leather chairs, a screen on the wall and a big glass whiteboard.', 'Good for a five-minute chat, or for telling a model exactly what you want before you ask it.'], { bare: true, sMat: MAT.plaster });   // its south wall, behind the lit planter, is solid and full height (the photos): no seeing into the room from the lift
     const felt = new THREE.MeshStandardMaterial({ color: 0xcfcdca, roughness: 1 }), carpet = new THREE.MeshStandardMaterial({ color: 0x8f8d89, roughness: 1 }), leather = new THREE.MeshStandardMaterial({ color: 0x141416, roughness: .45 });
     const oak = new THREE.MeshStandardMaterial({ color: 0xcfa36c, roughness: .6 }), whiteM = new THREE.MeshStandardMaterial({ color: 0xf0f0ee, roughness: .35 });
     box(d1 - d0 - .2, .015, e1 - e0 - .2, carpet, (d0 + d1) / 2, .01, dz, { cast: false });

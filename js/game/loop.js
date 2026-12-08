@@ -19,6 +19,7 @@ function setZone(z) {
 // how zone z looks: its own lamps lit and every other zone's off, fog, sun and sky light, depth of field. setZone does this and then tells everyone;
 // main.js also does it on its own before the hero exists, to link the start zone's shader programs behind the start menus (the light count is in them)
 function zoneLook(z) {
+  zoneShow(z);   // only this place's things are drawn (effects.js)
   for (const k in ZONE_LIGHTS) for (const l of ZONE_LIGHTS[k]) { l.intensity = k === z ? l.userData.base : 0; l.visible = k === z; }
   capLamps();   // low tier: trims to the nearest lamps straight away
   const indoor = z === 'lab' || z === 'lab4' || z === 'abz' || z === 'us' || z === 'airport' || z === 'airport1' || z === 'blr' || z === 'cb3' || z === 'stairs' || z === 'carriage';
@@ -28,6 +29,7 @@ function zoneLook(z) {
   if (z === 'lab4') { sun.intensity = .3; hemi.intensity = .44; hemi.color.set(0xd9d6d0); }   // the HQ's fourth floor: open grey ceiling, a dimmer, cooler room than downstairs
   const dof = (z === 'lobby' && LOBBY.dof) || (z === 'pune' && PUNE_DOF) || DOF_DEFAULT;
   final.u.farStart.value = dof.farStart; final.u.farRange.value = dof.farRange; final.u.edgeBlur.value = dof.edgeBlur;
+  zoneWarm(z);   // its first time: all of it to the GPU now, behind the trip's cover, not block by block as you walk (effects.js)
 }
 // The trip's cover (transit.js: an iris, lift doors or a train's rush) closes while the camera pushes in on the hero; the destination is made ready
 // behind it: its people's sprite sheets go up one per frame, its models arrive, then the zone is switched and the loop runs a few frames before the
@@ -78,7 +80,7 @@ function setCamView(i) {
 }
 
 // ================= quality: lamp cap, tier step-down, F3 overlay =================
-// low tier keeps only the zone's Q.lamps nearest lamps lit; the count stays fixed, so swapping which ones are lit never recompiles a shader
+// every tier keeps only the zone's Q.lamps nearest lamps lit; the count stays fixed, so swapping which ones are lit never recompiles a shader
 function capLamps() {
   const ls = ZONE_LIGHTS[zone]; if (!ls || ls.length <= Q.lamps || apZone(zone)) return;   // the airport keeps all its lamps (both floors', a fixed count): a lamp trimmed here switches off with a visible pop as you walk
   const d = l => (l.position.x - camTarget.x) ** 2 + (l.position.z - camTarget.z) ** 2;
@@ -147,6 +149,7 @@ function frame(now) {
     // draw, a shadow-map draw and, the first time, the upload of its 4096-wide sprite sheet: draw only the ones in this zone (travel() uploads
     // the destination's sheets under its fade before switching zones)
     const here = c.zone === zone; if (c.g.visible !== here) c.g.visible = here;
+    if (!here) continue;   // nobody sees another place's people: they wait where they are (each step tests the colliders, and there are ~50 of them)
     npcThink(c, dt);
     const ox = c.x, oz = c.y; stepChar(c, dt);
     if (c.moving && Math.hypot(c.x - ox, c.y - oz) < c.speed * dt / 1000 * .4) c.stuck += dt; else c.stuck = 0;
@@ -154,7 +157,7 @@ function frame(now) {
   chatterT -= dt;
   if (chatterT < 0) { chatterT = 6000 + Math.random() * 7000; const here = npcs.filter(c => c.zone === zone && !c.mute); if (here.length) { const bot = chatter.speaker(here), text = chatter.line(bot.name, zone === 'lab' || zone === 'lab4' || zone === 'cb3' || zone === 'abz' ? CHATTER_OFFICE : CHATTER); if (text) say(bot, text); } }
   charLightsFrame();
-  for (const c of chars) syncChar(c);
+  for (const c of chars) if (c === hero || c.g.visible) syncChar(c);
   // portals
   let nearPortal = false, bestP = 3.4; nearP = null;
   for (const p of PORTALS) {

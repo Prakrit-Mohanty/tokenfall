@@ -54,10 +54,9 @@ const LiftCar = (() => {
 #liftcar .cam{position:absolute;width:70px;height:46px;border-radius:0 0 40px 40px;background:radial-gradient(circle at 50% 40%,#1a1a1a 0 12px,#e9eaec 13px)}
 /* the front wall: steel, the doors in their frame */
 #liftcar .doorway{position:absolute;left:250px;right:40px;top:110px;bottom:0;background:linear-gradient(#f3d79a,#e4b971 60%,#a88752);overflow:hidden;box-shadow:inset 0 0 0 10px #6b4a58;border-radius:14px 14px 0 0}
-#liftcar .doorway .out{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 30%,rgba(255,250,230,.9),rgba(255,230,170,0) 60%),linear-gradient(90deg,#d8ba86,#f0d6a2 50%,#cfae78)}
-#liftcar .doorway .out .pl{position:absolute;left:0;right:0;bottom:0;height:150px;background:linear-gradient(#5f9a4a 0 38%,#d6b27a 38% 42%,#c39a5e 42%);box-shadow:0 -6px 18px rgba(255,220,150,.6)}
-#liftcar .doorway .out b{position:absolute;bottom:60px;width:70px;height:110px;border-radius:12px 12px 30px 30px;background:#2c2d31}
-#liftcar .doorway .out b::after{content:"";position:absolute;left:-20px;right:-20px;bottom:90px;height:90px;border-radius:50%;background:#4f8a3c}
+#liftcar .doorway{z-index:1}
+#liftcar .doorway .out{position:absolute;inset:0;overflow:hidden;background:#e9dccb}
+#liftcar .doorway .out svg{position:absolute;inset:0;width:100%;height:100%;display:block}
 #liftcar .leaf{position:absolute;top:0;bottom:0;width:50%;transition:transform 1.1s cubic-bezier(.55,0,.35,1)}
 #liftcar .leaf.l{left:0;border-right:2px solid #6c7075}
 #liftcar .leaf.r{right:0;border-left:2px solid #f3f4f5}
@@ -157,26 +156,59 @@ const LiftCar = (() => {
   const show = (txt, cls) => { reader.className = 'scr' + (cls ? ' ' + cls : ''); reader.innerHTML = txt; };
   const ding = () => { try { const ac = new (window.AudioContext || window.webkitAudioContext)(), o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = 880; o.connect(g); g.connect(ac.destination); g.gain.setValueAtTime(.12, ac.currentTime); g.gain.exponentialRampToValueAtTime(.001, ac.currentTime + 1.2); o.start(); o.stop(ac.currentTime + 1.2); } catch (e) {} };
 
-  // the view out of the open doors: a picture of the real floor taken from inside the lift, looking out over the landing in front of it.
-  // It is drawn with the game's own renderer and copied before the frame is shown, so the doors open onto the floor you are actually on.
-  const LOOK = { G: [-1, 0], 2: [0, -1], 3: [0, -1], 4: [0, -1] };   // which way the doors face on each floor (the ground lobby's lift faces west)
-  const spot = (f) => { const d = FLOORS[f]; if (d.at) return d.at(); const a = AREAS[d.zone], sp = a.spawn || [0, 4.6]; return [a.cx + sp[0], a.cz + sp[1]]; };
-  let snapCam = null;
+  // the view out of the open doors: a painted landing, the same for every floor apart from its name, so it can never come out stretched or
+  // half-drawn: a warm wall, a soft light, a big plum plate with the floor's number and name, a potted plant either side, a pale floor
+  const PLATE = { G: ['G', 'Crescent Bay · Lobby'] };
   function snapshot(f) {
-    try {
-      const [x, z] = spot(f), [dx, dz] = LOOK[f] || [0, -1], out = el.querySelector('.doorway .out');
-      // the game's own view of the landing in front of the lift (its camera angle, its height), with nobody standing in it
-      if (!snapCam) snapCam = new THREE.PerspectiveCamera(camera.fov, 1, .1, 400);
-      snapCam.fov = camera.fov; snapCam.aspect = out.clientWidth / Math.max(1, out.clientHeight) || .7; snapCam.updateProjectionMatrix();
-      const tx = x + dx * 2.6, tz = z + dz * 2.6;   // a little out from the doors, so the landing fills the view
-      snapCam.position.set(x + dx * .4, 2.6, z + dz * .4); snapCam.lookAt(tx + dx * 2, .6, tz + dz * 2);   // just outside the doors, above head height: the landing, not the lift's own wall
-      const people = [hero, ...npcs].filter((c) => c && c.g), vis = people.map((c) => c.g.visible);
-      people.forEach((c) => { c.g.visible = false; });
-      renderer.render(scene, snapCam);
-      const url = renderer.domElement.toDataURL('image/jpeg', .85);
-      people.forEach((c, k) => { c.g.visible = vis[k]; });
-      out.style.background = `center / cover no-repeat url(${url})`; if (/[?&]go=/.test(location.search)) { window.__liftSnap = url; console.log('liftsnap', f, url.length); } out.querySelector('.pl').style.display = 'none';
-    } catch (e) { /* keep the painted landing */ }
+    const out = el.querySelector('.doorway .out'), d = FLOORS[f]; if (!out || !d) return;
+    const [n, t] = PLATE[f] || [f, d.name.replace(/\s*·\s*\d\w* Floor$/, '')];
+    out.style.background = '';
+    out.innerHTML = landing(n, t);
+  }
+  // the landing, drawn as one vector picture so it stays sharp at any size: a plaster wall with an oak slat feature panel in the middle, a brass
+  // edged plum plaque on it (the floor number in brass, the name in spaced capitals), two wall sconces washing light down the plaster, a
+  // fiddle-leaf fig in a dark ceramic planter either side, and a polished stone floor that catches the plaque and the sconces
+  function landing(n, t) {
+    const leafG = (id, a, b) => `<linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>`;
+    // a fiddle-leaf fig: a stem and broad leaves up it, alternating sides, each with its midrib
+    const fig = (x, flip) => { let g = `<path d="M${x} 760 C ${x + 6 * flip} 640, ${x - 8 * flip} 560, ${x + 4 * flip} 420" stroke="#5a4232" stroke-width="7" fill="none" stroke-linecap="round"/>`;
+      const L = [[700, 1, 1.05], [665, -1, 1], [628, 1, .98], [590, -1, .95], [552, 1, .9], [515, -1, .86], [478, 1, .8], [445, -1, .72], [420, 1, .6]];
+      for (const [y, side, k] of L) { const s2 = side * flip, rot = s2 * (62 - (700 - y) * .1), w = 46 * k, h = 30 * k;
+        g += `<g transform="translate(${x + s2 * 4} ${y}) rotate(${rot})"><path d="M0 0 C ${h} ${-w * .2}, ${h * 1.15} ${-w * 1.4}, 0 ${-w * 2} C ${-h * 1.15} ${-w * 1.4}, ${-h} ${-w * .2}, 0 0 Z" fill="url(#lf${(y / 37 | 0) % 3})"/><path d="M0 -4 L0 ${-w * 1.85}" stroke="#2f5a2a" stroke-opacity=".55" stroke-width="2"/></g>`; }
+      return g + `<path d="M${x - 58} 742 L${x + 58} 742 L${x + 46} 880 Q${x} 892 ${x - 46} 880 Z" fill="url(#pot)"/><rect x="${x - 60}" y="734" width="120" height="12" rx="6" fill="#3a3340"/><ellipse cx="${x}" cy="737" rx="52" ry="5" fill="#2a221c"/>`; };
+    const sconce = (x) => `<ellipse cx="${x}" cy="330" rx="120" ry="230" fill="url(#wash)"/><rect x="${x - 13}" y="250" width="26" height="92" rx="13" fill="url(#glass)"/><rect x="${x - 16}" y="244" width="32" height="8" rx="3" fill="url(#brass)"/><rect x="${x - 16}" y="340" width="32" height="8" rx="3" fill="url(#brass)"/>`;
+    let slats = ''; for (let x = 196; x < 506; x += 22) slats += `<rect x="${x}" y="0" width="14" height="604" fill="url(#oak)"/><rect x="${x + 14}" y="0" width="8" height="604" fill="#5a3d28" fill-opacity=".55"/>`;
+    return `<svg viewBox="0 0 700 900" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg"><defs>
+      <linearGradient id="wall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#efe6da"/><stop offset="1" stop-color="#e0d0bd"/></linearGradient>
+      <linearGradient id="oak" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c9a27a"/><stop offset=".5" stop-color="#b98d62"/><stop offset="1" stop-color="#a77b52"/></linearGradient>
+      <linearGradient id="floor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9cfc2"/><stop offset=".35" stop-color="#ebe4da"/><stop offset="1" stop-color="#f6f1ea"/></linearGradient>
+      <linearGradient id="plq" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4b3655"/><stop offset="1" stop-color="#2e2236"/></linearGradient>
+      <linearGradient id="brass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f4dca0"/><stop offset=".5" stop-color="#d1a95e"/><stop offset="1" stop-color="#a77c3c"/></linearGradient>
+      <linearGradient id="glass" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff1d2"/><stop offset=".5" stop-color="#fffaf0"/><stop offset="1" stop-color="#f3dcae"/></linearGradient>
+      <linearGradient id="pot" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#3d3642"/><stop offset=".35" stop-color="#5a5260"/><stop offset="1" stop-color="#2c2630"/></linearGradient>
+      <radialGradient id="wash"><stop offset="0" stop-color="#fff3d6" stop-opacity=".75"/><stop offset="1" stop-color="#fff3d6" stop-opacity="0"/></radialGradient>
+      <radialGradient id="pool" cx=".5" cy="0" r="1"><stop offset="0" stop-color="#fffaf0" stop-opacity=".7"/><stop offset="1" stop-color="#fffaf0" stop-opacity="0"/></radialGradient>
+      ${leafG('lf0', '#7fb267', '#3f7a3a')}${leafG('lf1', '#6aa457', '#356b32')}${leafG('lf2', '#8cbf70', '#4a8541')}
+      <clipPath id="onFloor"><rect y="606" width="700" height="294"/></clipPath>
+      <filter id="soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="6"/></filter>
+      <filter id="shadow" x="-20%" y="-20%" width="140%" height="160%"><feDropShadow dx="0" dy="10" stdDeviation="10" flood-color="#2a1a24" flood-opacity=".35"/></filter>
+    </defs>
+    <rect width="700" height="604" fill="url(#wall)"/>
+    <rect x="186" y="0" width="328" height="604" fill="#6a4a34"/>${slats}
+    ${sconce(150)}${sconce(550)}
+    <g filter="url(#shadow)"><rect x="226" y="150" width="248" height="236" rx="20" fill="url(#plq)"/><rect x="226" y="150" width="248" height="236" rx="20" fill="none" stroke="url(#brass)" stroke-width="4"/></g>
+    <text x="350" y="186" text-anchor="middle" font-family="Poppins, Arial, sans-serif" font-size="13" letter-spacing="5" fill="#d9c39a">FLOOR</text>
+    <text x="350" y="306" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="118" fill="url(#brass)">${n}</text>
+    <rect x="300" y="326" width="100" height="1.5" fill="#d1a95e" opacity=".8"/>
+    <text x="350" y="358" text-anchor="middle" font-family="Poppins, Arial, sans-serif" font-size="${t.length > 18 ? 13 : 16}" font-weight="600" letter-spacing="${t.length > 18 ? 2.5 : 4}" fill="#f5e9d6">${t.toUpperCase()}</text>
+    <rect y="592" width="700" height="14" fill="#cbb79e"/><rect y="604" width="700" height="2" fill="url(#brass)"/>
+    <rect y="606" width="700" height="294" fill="url(#floor)"/>
+    <path d="M40 660 C 180 700, 260 640, 420 720 S 640 760, 700 700 M0 800 C 140 770, 300 860, 520 820" stroke="#b9ab9a" stroke-opacity=".35" stroke-width="1.5" fill="none"/>
+    <g clip-path="url(#onFloor)"><ellipse cx="350" cy="606" rx="300" ry="110" fill="url(#pool)"/>
+      <ellipse cx="110" cy="606" rx="80" ry="40" fill="url(#pool)"/><ellipse cx="590" cy="606" rx="80" ry="40" fill="url(#pool)"/></g>
+    <ellipse cx="112" cy="886" rx="70" ry="10" fill="#2a1a24" opacity=".22" filter="url(#soft)"/><ellipse cx="588" cy="886" rx="70" ry="10" fill="#2a1a24" opacity=".22" filter="url(#soft)"/>
+    ${fig(112, 1)}${fig(588, -1)}
+  </svg>`;
   }
   function press(f) {
     if (busy) return;

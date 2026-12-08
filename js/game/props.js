@@ -132,29 +132,49 @@ function treeGrate(x, z, d = 1.7) {
   const m = new THREE.Mesh(new THREE.PlaneGeometry(d, d), TREE_GRATE); m.rotation.x = -Math.PI / 2; m.position.set(x, .034, z); m.receiveShadow = true; scene.add(m);
   return m;
 }
+// Pune sets both while it builds (pune.js buildPune): no lavender or rose canopies on its streets (its flowering trees are gulmohars), and its street
+// trees turn see-through when they stand between the camera and you, like the trees you can bump into. Their blobs are then one mesh per tree.
+let TREE_PASTEL = true, TREE_STREET_FADE = false;
+// the canopy's blobs as one geometry (same material): one draw call per canopy instead of one per blob
+function mergeBlobs(list) {
+  const flat = list.map(([geo, p]) => { const f = geo.index ? geo.toNonIndexed() : geo.clone(); f.translate(p.x, p.y, p.z); return f; });
+  const names = Object.keys(flat[0].attributes).filter((k) => flat.every((f) => f.attributes[k])), out = new THREE.BufferGeometry();
+  for (const k of names) { const sz = flat[0].attributes[k].itemSize, arr = new Float32Array(flat.reduce((n, f) => n + f.attributes[k].array.length, 0)); let o = 0; for (const f of flat) { arr.set(f.attributes[k].array, o); o += f.attributes[k].array.length; } out.setAttribute(k, new THREE.BufferAttribute(arr, sz)); }
+  out.computeBoundingSphere(); return out;
+}
 function tree(x, z, s = 1, leaf = MAT.leafA, collide = true) {
   PAVE_U.addPlant(x, z, s, true);   // petals settle near plants, and the paving gets dappled light under trees (groundlife.js)
   const g = new THREE.Group(); g.position.set(x, 0, z); scene.add(g);
   const tr = add(new THREE.Mesh(new THREE.CylinderGeometry(.15 * s, .26 * s, 2.6 * s, 7), MAT.bark), g); tr.position.y = 1.3 * s;
   const n = 5 + (rnd() * 3 | 0), blobs = [];
   // some green canopies come out lavender or rose (chosen from the separate decor sequence, so the layout's own random numbers never shift)
-  const canopy = leaf === MAT.leafA || leaf === MAT.leafB || leaf === MAT.leafC ? ((u) => u < .2 ? MAT.leafLav : u < .38 ? MAT.blossom : leaf)(decorRandom()) : leaf;
+  const canopy = leaf === MAT.leafA || leaf === MAT.leafB || leaf === MAT.leafC ? ((u) => !TREE_PASTEL ? leaf : u < .2 ? MAT.leafLav : u < .38 ? MAT.blossom : leaf)(decorRandom()) : leaf;   // the draw is made either way, so nothing after it shifts
   // High (greenery.js): each blob of the canopy becomes a clump of leaf cards in the blob's own colour, the same size and in the same place. A tree
   // that sways and fades keeps them in its own mesh; a still one has them baked into the shared batches where it ends up standing.
   // The layout's random numbers are drawn the same either way, so every tier has the same trees in the same places
   const leafy = Greenery.on(), into = leafy ? Greenery.local() : null, tint = leafy ? Greenery.colorOf(canopy) : null;
+  const street = !collide && TREE_STREET_FADE, parts = [];   // a street tree that fades: its blobs gathered, merged below
   for (let i = 0; i < n; i++) {
     const r = (i ? rr(.75, 1.15) : 1.35) * s * 1.18, a = rnd() * 6.283, d = i ? rr(.7, 1.2) * s : 0;   // puffier, rounder clouds of leaves
     const px = Math.cos(a) * d, py = (i ? rr(2.3, 3.5) : 3.2) * s, pz = Math.sin(a) * d * .8;
     if (leafy) { Greenery.clump(px, py, pz, r, r * .85, r, tint, { into, base: 2.1 * s, blossom: canopy === MAT.blossom ? .28 : canopy === MAT.leafLav ? .12 : 0 }); blobs.push([new THREE.Vector3(px, py, pz), r]); }
+    else if (street) { const p = new THREE.Vector3(px, py, pz); parts.push([jitterSphere(r, 2), p]); blobs.push([p, r]); }
     else { const m = add(new THREE.Mesh(jitterSphere(r, 2), canopy), g); m.position.set(px, py, pz); blobs.push([m.position, r]); }
   }
-  if (leafy) { if (collide) for (const m of Greenery.meshes(into)) g.add(m); else Greenery.defer(g, into); }
+  if (parts.length) add(new THREE.Mesh(mergeBlobs(parts), canopy), g);
+  if (leafy) { if (collide || street) for (const m of Greenery.meshes(into)) g.add(m); else Greenery.defer(g, into); }
   treeBlossoms(g, blobs, s);
-  if (collide) { g.userData.dyn = true; const ph = rnd() * 6; anim.push(t => { g.rotation.z = Math.sin(t * .7 + ph) * .012; }); }
+  if (collide) { g.userData.dyn = true; const ph = rnd() * 6; anim.push(t => { if (Math.abs(x - hero.x) + Math.abs(z - hero.y) < 80) g.rotation.z = Math.sin(t * .7 + ph) * .012; }); }   // sways only near you: a still tree's matrices are left alone (setup.js)
   if (collide) colCirc(x, z, .4 * s);
-  if (collide) makeFader(g.children.slice(), () => { const dz = z - hero.y; return dz > .4 && dz < 15 && Math.abs(x - hero.x) < 2.7 * s + dz * .08; });
+  if (street) g.userData.dyn = true;   // kept out of the static batches, so it can fade on its own
+  if (collide || street) makeFader(g.children.filter((c) => c.isMesh), () => { const dz = z - hero.y; return dz > .4 && dz < 15 && Math.abs(x - hero.x) < 2.7 * s + dz * .08; });
   return g;
+}
+// one round blob of leaves for a potted plant or a little tree (Crescent Bay's pots and planter trees): a low-poly ball on Low and Medium, on High
+// a clump of leaf cards the same size and colour, like every other plant there (greenery.js). sy stretches it upright
+function leafBlob(r, mat, x, y, z, sy = 1) {
+  if (Greenery.on()) { Greenery.clump(x, y, z, r, r * sy, r, Greenery.colorOf(mat), { base: y - r * sy }); return null; }
+  const l = add(new THREE.Mesh(jitterSphere(r, 1), mat)); l.position.set(x, y, z); l.scale.y = sy; return l;
 }
 function bush(x, z, s = 1, leaf = MAT.leafB) {
   PAVE_U.addPlant(x, z, s);

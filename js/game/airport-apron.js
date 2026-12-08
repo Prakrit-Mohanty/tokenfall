@@ -1,6 +1,6 @@
 // TokenFall: the view through Pune Airport's glass wall. A chunky storybook airliner (lathe-turned fuselage with a painted livery,
-// swept wings, engines with spinning fans, an upswept tail), the apron with our own plane docked at Gate 7, a concourse across the way
-// with planes at its jet bridges, two planes that slowly taxi past the window, take off and later land again, a baggage train
+// swept wings, engines with spinning fans, an upswept tail), the apron with our own plane docked at Gate 7, open stands across the way
+// with planes parked on them, two planes that slowly taxi past the window, take off and later land again, a baggage train
 // looping round our plane, a tower, and beyond it all the far view (airport-sky.js). A window seat lets you sit and watch it all.
 // Classic script: shares one global scope with the other js/game files; buildApron(cx, cz) is called from buildAirport (airport.js).
 
@@ -12,9 +12,9 @@ const AP_LIVERY = [
   { main: '#f2a03a', acc: '#3a7a5a', name: 'GPU AIR' },
 ];
 const AP_L = 19, AP_R = 1.35, AP_Y = 2.4;   // fuselage length, radius, centre height
-// the concourse across the apron: its stands' x (gates 21 to 24; 22 is the gate planes' own) and the line their noses stop at. Spaced so no two
+// the open stands across the apron: their x (gates 21 to 24; 22 is the gate planes' own) and the line their noses stop at. Spaced so no two
 // wings overlap and every wing keeps a metre or more from the taxiways' long legs at x = +-55; the taxiway in front of the window runs at
-// AP_TW, halfway between our planes' tails (Gate 7 and Gate 12, about z = -34) and the concourse planes' tails (about z = -61), so a
+// AP_TW, halfway between our planes' tails (Gate 7 and Gate 12, about z = -34) and the stand planes' tails (about z = -61), so a
 // taxiing plane's wings (12 m each side) pass clear of both
 const AP_GATES = [-32.5, -10, 14.7, 34.6], AP_STAND = -83, AP_TW = -47.5, AP_TURN = AP_TW - 10;
 const AP_ONCE = {};
@@ -257,7 +257,7 @@ function apStandDecal(num) {
 }
 function apMarkings(X, Z, gp, RW) {
   const white = apMat('white', 0xf6f6f2), yellow = apMat('yel', 0xf2c418, { roughness: .8 });
-  // our stand (nose at z -14, plane along -z) and the four concourse stands (nose at AP_STAND, along +z)
+  // our stand (nose at z -14, plane along -z) and the four open stands across the apron (nose at AP_STAND, along +z)
   const d = gp(24, 36, apStandDecal('7'), X(9.8), Z(-14 - 18 + .5), .011); d.castShadow = false;
   ['21', '22', '23', '24'].forEach((n, i) => { const m = gp(24, 36, apStandDecal(n), X(AP_GATES[i]), Z(AP_STAND + 18 - .5), .011); m.rotation.z = Math.PI; });
   // runway: edge lines, touchdown-zone bars, aiming points and its numbers
@@ -317,7 +317,7 @@ function apEquipment(X, Z, dynRoot) {
   for (let i = 0; i < 3; i++) { const g = veh(-9.5, -18 - i * 2.3, 0);
     bx(g, 1.7, .2, 1.7, dark, 0, .35, 0); wheels(g, [-.6, .6], [-.7, .7]); bx(g, .9, .1, .1, steel, -1.25, .4, 0);
     const c = bx(g, 1.5, 1.4, 1.5, apMat('uld', 0xc8ccd2, { roughness: .35, metalness: .4 }), 0, .55, 0); bx(g, 1.2, 1.1, .02, apMat('uldCurtain', 0x3a5aa0), 0, .7, .76); }
-  // a pushback tug resting by the concourse, a belt loader at gate 23
+  // a pushback tug resting behind the stands, a belt loader at gate 23
   { const g = veh(-21.5, AP_STAND - 3, Math.PI / 2); bx(g, 2.6, .7, 1.7, yel, 0, .25, 0); bx(g, .9, .6, 1.3, glassM, -.6, .95, 0); wheels(g, [-.8, .8], [-.8, .8]); }
   { const g = veh(AP_GATES[2] + 3.6, AP_STAND + 9, Math.PI); bx(g, 3.2, .6, 1.4, yel, -.6, .25, 0); wheels(g, [-1.6, .6], [-.62, .62]); const belt = bx(g, 4.2, .12, .8, dark, .6, 1.05, 0); belt.rotation.z = .27; }
   // the wind sock on its mast by the runway, swinging a little in the breeze (back from the runway: a landing plane's wingtip passes 105 m out)
@@ -335,7 +335,7 @@ function buildApron(cx, cz) {
   // wherever it was made, which for a new group is the world origin: the lobby fountain)
   const dynRoot = new THREE.Group(); dynRoot.userData.dyn = true; dynRoot.visible = false; scene.add(dynRoot);
   anim.push(() => { dynRoot.visible = typeof zone !== 'undefined' && apZone(zone); });
-  // ground: pale concrete apron in big slabs, grass beyond the concourse, the runway behind it
+  // ground: pale concrete apron in big slabs, grass beyond the stands, the runways across it
   const slab = apConcrete();
   const gp = (w, d, m, x, z, y) => { const k = new THREE.Mesh(new THREE.PlaneGeometry(w, d), m); k.rotation.x = -Math.PI / 2; k.position.set(x, y, z); k.receiveShadow = true; scene.add(k); return k; };
   gp(260, 90, slab, X(0), Z(-55), -.005);
@@ -366,13 +366,10 @@ function buildApron(cx, cz) {
   for (const [x, z] of [[8, -12.6], [11.6, -12.6], [17, -32], [2.6, -32]]) { const c = new THREE.Mesh(apOnce('cone', () => new THREE.ConeGeometry(.18, .5, 10)), apMat('cone', 0xff7a2a)); c.position.set(X(x), .25, Z(z)); scene.add(c); }
 
   const parked = [];
-  // the concourse across the apron: low terminal, window band, jet bridges, light masts, planes at three of four gates
-  const termM = apMat('term', 0xe8e2d6, { roughness: .7 }), roofM = apMat('roof', 0x8fa2b0, { roughness: .5 });
-  const CZ = AP_STAND - 13;   // the concourse's middle
-  box(84, 6, 8, termM, X(0), 0, Z(CZ)); box(84.4, 1.8, .1, glassM, X(0), 2.2, Z(CZ + 4.05), { cast: false }); box(86, .6, 9, roofM, X(0), 6, Z(CZ));
+  // the open stands across the apron: lead-in lines, light masts, planes on three of the four. Nothing is built behind them: a concourse
+  // stood there, a long low wall right across the view from both floors, and hid the runway and every takeoff roll and landing on it
   for (let i = 0; i < 4; i++) {
     const gx = AP_GATES[i];
-    box(1.6, 2.2, 8, bridgeM, X(gx + 2.4), 2.2, Z(AP_STAND - 5)); box(.4, 2.2, .4, apMat('dark', 0x30363e), X(gx + 2.4), 0, Z(AP_STAND - 3));
     gp(.22, 18, yellow, X(gx), Z(AP_STAND + 9), .008);
     if (i === 1) continue;
     const p = apPlane(AP_LIVERY[(i + 1) % 4]); p.g.userData.dyn = true; p.g.position.set(X(gx), 0, Z(AP_STAND + AP_L / 2)); p.g.rotation.y = Math.PI / 2; scene.add(p.g); parked.push(p);
@@ -386,7 +383,7 @@ function buildApron(cx, cz) {
     const cap = new THREE.Mesh(new THREE.CylinderGeometry(4.6, 4.2, .8, 16), apMat('main#ff7a6a', new THREE.Color('#ff7a6a'))); cap.position.set(X(72), 25.6, Z(-96)); scene.add(cap);
     const ant = new THREE.Mesh(new THREE.CylinderGeometry(.08, .08, 4, 6), apMat('pole', 0x8a9098)); ant.position.set(X(72), 28, Z(-96)); scene.add(ant); }
 
-  // two planes on one loop, half a loop apart: pushed back from the empty concourse gate by a tug, a slow taxi past the window,
+  // two planes on one loop, half a loop apart: pushed back from the empty stand by a tug, a slow taxi past the window,
   // takeoff, gone for a while, then a landing, the taxi back, and nose-in at the gate again where the tug waits
   const H = Math.PI / 2, G = AP_GATES[1], GZ = AP_STAND + AP_L / 2;
   const route = apRoute([
@@ -442,7 +439,7 @@ function buildApron(cx, cz) {
   });
 
   // the second runway, parallel behind the first, and a plane flying circuits round it, touch-and-go: down on final from the west, a few
-  // seconds' roll, off again to the east, a climbing turn and back along the downwind leg high over the concourse, where you see it from
+  // seconds' roll, off again to the east, a climbing turn and back along the downwind leg high over the stands, where you see it from
   // the window seats, then round onto final again. A landing and a takeoff every half minute, on top of the gate planes' longer loop.
   const RW2 = RW - 31;
   { gp(260, 12, asphalt, X(0), Z(RW2), .002);
@@ -450,7 +447,7 @@ function buildApron(cx, cz) {
     for (const sd of [-1, 1]) gp(250, .4, white, X(0), Z(RW2 + sd * 5.6), .006);
     for (const e of [-118, 112]) for (let k = -4; k <= 4; k++) gp(5, .5, white, X(e), Z(RW2 + k * 1.2), .006);
     for (const [x0, dir] of [[-104, 1], [98, -1]]) for (const sd of [-1, 1]) gp(14, 1.5, white, X(x0 + dir * 50), Z(RW2 + sd * 3), .006); }
-  const circuit = new THREE.CatmullRomCurve3([   // a tight circuit on the terminal's side, its downwind leg 20 m short of the runway: in front of the drifting clouds and in the window's view over the concourse
+  const circuit = new THREE.CatmullRomCurve3([   // a tight circuit on the terminal's side, its downwind leg 20 m short of the runway: in front of the drifting clouds and in the window's view over the stands
     [-40, 0, RW2], [40, 0, RW2], [95, 4, RW2], [175, 13, RW2 + 1], [232, 17, RW2 + 6], [246, 19, RW2 + 14], [205, 20, RW2 + 20],   // touch-and-go, climb out, crosswind
     [0, 20, RW2 + 21], [-205, 20, RW2 + 20], [-248, 18, RW2 + 14], [-240, 15, RW2 + 5], [-190, 10, RW2], [-125, 6, RW2], [-80, 2.5, RW2],   // downwind, base, final
 ].map(([x, y, z]) => new THREE.Vector3(x, y, z)), true, 'centripetal');
@@ -595,7 +592,7 @@ function apLoungeRow(X, Z) {
 // and an extinguisher inside the hall
 function apApronKit(X, Z) {
   const put = (n, x, z, ry, len, k) => apPlace(n, X(x), Z(z), ry, len, k);
-  // parked clear of every path a plane takes: the bus on the service road along the concourse (not under the wing of the plane pushing back
+  // parked clear of every path a plane takes: the bus on the service road behind the stands (not under the wing of the plane pushing back
   // from gate 22), the fire truck and the containers back from the taxiways' long legs at x = +-55 (a wing reaches 12 m either side)
   put('20PassengerBus', -20, AP_STAND - 4, 0, 12);
   put('19Firetruck', 74, -80, Math.PI / 2, 6.5);

@@ -119,7 +119,7 @@ function lane(axis, fixed, d, from, to, stopAt, light, cars) {
 // v.lat: the sideways offset left over from a lane change, easing back to 0 (the car swings into its new lane rather than jumping)
 function place(L, v) {
   const f = L.fixed + v.lat; L.axis === 'z' ? v.g.position.set(f, 0, v.s) : v.g.position.set(v.s, 0, f);
-  v.g.rotation.y = (L.axis === 'z' ? (L.d > 0 ? 0 : Math.PI) : (L.d > 0 ? Math.PI / 2 : -Math.PI / 2)) + v.latV * .08 * (L.axis === 'z' ? 1 : -1) * L.d;
+  v.g.rotation.y = (L.axis === 'z' ? (L.d > 0 ? 0 : Math.PI) : (L.d > 0 ? Math.PI / 2 : -Math.PI / 2)) + v.latV * .08 * (L.axis === 'z' ? 1 : -1) * L.d + (v.spin || 0) * Math.sign(v.lat || 1) * -L.d;   // spin: what is left of a U-turn
 }
 // a rash car hits the hero: a hop and a short throw along the way it was going and away from its lane, never into a wall or another car
 const knock = { t: 0, vx: 0, vz: 0, cool: 0 };
@@ -211,7 +211,7 @@ function stepTraffic(t, dt) {
   const peds = streetPeople();
   for (const p of peds) obstacles.push(p);   // nobody drives through someone walking
   if (here) peds.push({ x: hero.x, z: hero.y });
-  const moves = [];
+  const moves = [], uturns = [];
   for (const L of traffic.lanes) {
     L.sib = L.sib || traffic.lanes.filter((o) => o !== L && o.axis === L.axis && o.d === L.d && Math.abs(o.fixed - L.fixed) < 3);   // the other lane the same way
     const order = L.cars.slice().sort((a, b) => (b.s - a.s) * L.d);
@@ -247,10 +247,30 @@ function stepTraffic(t, dt) {
         const lat = Math.abs((L.axis === 'z' ? o.x : o.z) - L.fixed - v.lat), fwd = ((L.axis === 'z' ? o.z : o.x) - v.s) * L.d;
         if (lat < 1.6 && fwd > 0 && fwd < look && !(o.hero && v.rash && v.reckless > 0)) target = 0;
       }
+      // cross traffic: the lights keep the two roads apart, but a rash car runs a late amber and anything still in the junction when the lights change
+      // used to drive straight through whatever crossed its path. At each spot where this lane crosses another, a car not yet in the crossing gives
+      // way to one that is in it, or will get there first (the same rule from both sides, so they never both wait); one already in it drives on out
+      L.cross = L.cross || traffic.lanes.filter((o) => o.axis !== L.axis);
+      for (const C of L.cross) {
+        const dv = (C.fixed - v.s) * L.d - front;   // this car's nose to the crossing lane's line
+        if (dv > look + 4) continue;
+        for (const o of C.cars) {
+          const at = L.fixed + v.lat - o.lat, ofront = o.len / 2, dO = (at - o.s) * C.d - ofront, clear = o.wide + .5;   // dO: its nose to this lane's line
+          if (dO + o.len < -v.wide - .4) continue;   // already through the crossing
+          if (dv < clear - .3 && dv > -v.len) continue;   // this one is in the crossing: never stop there, drive on out
+          if (dv < -v.len) continue;
+          const inIt = dO < v.wide + .4, first = inIt || dO / (o.v + .3) < dv / (v.v + .3) || (dO / (o.v + .3) === dv / (v.v + .3) && C.fixed < L.fixed);
+          if (first && dv < look + 4) target = Math.min(target, Math.max(0, dv - clear) * 1.2);
+        }
+      }
       v.v += Math.max((v.rash ? -14 : -8) * dt, Math.min((v.rash ? 6 : 3) * dt, target - v.v));
       v.s += v.v * dt * L.d;
-      if ((v.s - L.to) * L.d > 0) v.s = L.from;
+      if ((v.s - L.to) * L.d > 0) {
+        if (L.turn) uturns.push([L, v]);   // a closed road: swing round into the other way's lane (it eases across and turns, rather than jumping)
+        else v.s = L.from;
+      }
       v.latV = -v.lat * 2.2; v.lat += v.latV * dt; if (Math.abs(v.lat) < .01) { v.lat = 0; v.latV = 0; }
+      if (v.spin) { v.spin *= Math.exp(-dt * 3); if (v.spin < .01) v.spin = 0; }
       place(L, v);
       if (here && v.rash && v.v > 2) {   // the bumper reaches the hero: knocked aside
         const lat = Math.abs((L.axis === 'z' ? hero.x : hero.y) - L.fixed - v.lat), fwd = ((L.axis === 'z' ? hero.y : hero.x) - v.s) * L.d;
@@ -258,6 +278,11 @@ function stepTraffic(t, dt) {
       }
     });
   }
+  for (const [L, v] of uturns) { const to = L.turn;
+    // it swings across every lane between the two: it waits at the end, not on top of anything, until the other way's start and the lanes in between are clear there
+    const span = [L.fixed, to.fixed], lo = Math.min(...span) - 1.5, hi = Math.max(...span) + 1.5;
+    if (traffic.lanes.some((o) => o.axis === L.axis && o.fixed >= lo && o.fixed <= hi && o.cars.some((c) => c !== v && Math.abs(c.s - to.from) < (c.len + v.len) / 2 + 2.5))) { v.s = L.to; v.v = 0; place(L, v); continue; }
+    L.cars.splice(L.cars.indexOf(v), 1); to.cars.push(v); v.s = to.from; v.lat = L.fixed + v.lat - to.fixed; v.spin = Math.PI; v.v = Math.min(v.v, 2); place(to, v); }
   for (const [from, to, v] of moves) { from.cars.splice(from.cars.indexOf(v), 1); to.cars.push(v); v.lat = from.fixed + v.lat - to.fixed; }
   // the footprints the hero cannot walk into (not while being thrown: that throw is what gets them out of the way)
   VEH.length = 0;

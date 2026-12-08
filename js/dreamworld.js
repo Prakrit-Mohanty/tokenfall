@@ -43,17 +43,24 @@
       { n: 2, size: 2.5, tex: sticker((g) => { g.fillStyle = '#fff1c8'; g.beginPath(); g.arc(64, 64, 42, 0, 7); g.fill(); g.stroke(); g.globalCompositeOperation = 'destination-out'; g.beginPath(); g.arc(84, 54, 38, 0, 7); g.fill(); g.globalCompositeOperation = 'source-over'; g.beginPath(); g.arc(64, 64, 42, PI * .55, PI * 1.45); g.stroke(); }) },
     ];
 
+    // a point t (0..1) of the way round a rectangle of half-sizes ax, az centred on (0, cz), going round from its north-west corner, and its distance along the way
+    const round = (t, ax, az, cz) => {
+      const L = [2 * ax, 2 * az, 2 * ax, 2 * az], P = 2 * (L[0] + L[1]); let s = ((t % 1) + 1) % 1 * P, side = 0; while (side < 3 && s > L[side]) s -= L[side++];
+      const u = s / L[side], q = [[-ax + 2 * ax * u, -az, 0], [ax, -az + 2 * az * u, PI / 2], [ax - 2 * ax * u, az, PI], [-ax, az - 2 * az * u, -PI / 2]][side];
+      return { x: q[0], z: q[1] + cz, ry: q[2], d: ((t % 1) + 1) % 1 * P };
+    };
+
     function build() {
-      const H = ISLAND, g = (S.group = new THREE.Group()); g.userData.dyn = true; scene.add(g);
+      // the island's lawn: x -H..H, z -NO..H (the meadow past the railway runs it on to the north: lobby-village.js V_NORTH); everything below follows its outline
+      const H = ISLAND, NO = typeof V_NORTH !== 'undefined' ? V_NORTH : H, CZ = (H - NO) / 2, HZ = (H + NO) / 2, g = (S.group = new THREE.Group()); g.userData.dyn = true; scene.add(g);
       const plaid = new THREE.MeshStandardMaterial({ map: T.plaid(), roughness: 1, side: THREE.DoubleSide }); plaid.map.repeat.set(1, 1);
       // the draped skirt: rings of a square, shrinking and sinking, lumpy like a blanket hanging off a table
-      { const N = 240, R = 10, DROP = 17, a0 = H, a1 = 14, pos = [], uv = [], idx = [], per = 8 * H;
+      { const N = 280, R = 10, DROP = 17, a1 = 14, pos = [], uv = [], idx = [];
         for (let k = 0; k <= R; k++) {
-          const f = k / R, a = a0 + (a1 - a0) * Math.pow(f, 0.85), y = -0.6 - DROP * f;
+          const f = k / R, e = Math.pow(f, 0.85), ax = H + (a1 - H) * e, az = HZ + (a1 - HZ) * e, cz = CZ * (1 - e), y = -0.6 - DROP * f;
           for (let i = 0; i <= N; i++) {
-            const t = (i % N) / N, side = Math.floor(t * 4), u = t * 4 - side, lump = 1 + 0.045 * Math.sin(t * 91 + k * 1.3) * f + 0.03 * Math.sin(t * 37 - k);
-            const q = [[-a + 2 * a * u, -a], [a, -a + 2 * a * u], [a - 2 * a * u, a], [-a, a - 2 * a * u]][side];
-            pos.push(q[0] * lump, y - 0.6 * f * Math.sin(t * 53 + k), q[1] * lump); uv.push(t * per / 7, f * 3);
+            const t = (i % N) / N, lump = 1 + 0.045 * Math.sin(t * 91 + k * 1.3) * f + 0.03 * Math.sin(t * 37 - k), q = round(t, ax, az, cz);
+            pos.push(q.x * lump, y - 0.6 * f * Math.sin(t * 53 + k), cz + (q.z - cz) * lump); uv.push((i === N ? 1 : t) * 2 * (2 * H + 2 * HZ) / 7, f * 3);
           }
         }
         for (let k = 0; k < R; k++) for (let i = 0; i < N; i++) { const a = k * (N + 1) + i, b = a + 1, c = a + N + 1, d = c + 1; idx.push(a, c, b, b, c, d); }
@@ -62,15 +69,15 @@
       }
       // the quilted binding round the lawn's edge
       { const bind = new THREE.MeshStandardMaterial({ map: T.plaid(), roughness: 1 }); bind.map.repeat.set(30, 1);
-        for (const [w, d, x, z] of [[2 * H, 1.8, 0, -H + 0.9], [2 * H, 1.8, 0, H - 0.9], [1.8, 2 * H, -H + 0.9, 0], [1.8, 2 * H, H - 0.9, 0]]) { const me = new THREE.Mesh(new THREE.BoxGeometry(w, 0.7, d), bind); me.position.set(x, -0.25, z); me.receiveShadow = true; g.add(me); } }
+        for (const [w, d, x, z] of [[2 * H, 1.8, 0, -NO + 0.9], [2 * H, 1.8, 0, H - 0.9], [1.8, H + NO, -H + 0.9, CZ], [1.8, H + NO, H - 0.9, CZ]]) { const me = new THREE.Mesh(new THREE.BoxGeometry(w, 0.7, d), bind); me.position.set(x, -0.25, z); me.receiveShadow = true; g.add(me); } }
       // the fringe: tassels hanging from the skirt's top edge, in the blanket's colours, swaying a little
-      { const N = 700, cols = ['#ec96aa', '#f4dcb8', '#f0ce78', '#8ccbc2', '#b7a6e0', '#e8e0f0'], geo = new THREE.PlaneGeometry(0.2, 1.7); geo.translate(0, -0.85, 0);
+      { const N = 800, cols = ['#ec96aa', '#f4dcb8', '#f0ce78', '#8ccbc2', '#b7a6e0', '#e8e0f0'], geo = new THREE.PlaneGeometry(0.2, 1.7); geo.translate(0, -0.85, 0);
         const m = new THREE.MeshStandardMaterial({ roughness: 1, side: THREE.DoubleSide });
         m.onBeforeCompile = (sh) => { sh.uniforms.uT = TF.timeU; sh.vertexShader = 'uniform float uT;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vec2 ip = instanceMatrix[3].xz; transformed.x += sin(uT * 1.4 + ip.x * .5 + ip.y * .35) * .1 * (-position.y) / 1.7;'); };
         const im = new THREE.InstancedMesh(geo, m, N), d = new THREE.Object3D(), col = new THREE.Color();
         for (let i = 0; i < N; i++) {
-          const t = i / N, side = Math.floor(t * 4), u = t * 4 - side, e = H + 0.5, q = [[-e + 2 * e * u, -e, 0], [e, -e + 2 * e * u, PI / 2], [e - 2 * e * u, e, PI], [-e, e - 2 * e * u, -PI / 2]][side];
-          d.position.set(q[0], -0.55 - Math.random() * 0.25, q[1]); d.rotation.set(0, q[2], 0); d.scale.set(0.8 + Math.random() * 0.7, 0.7 + Math.random() * 0.7, 1); d.updateMatrix(); im.setMatrixAt(i, d.matrix); im.setColorAt(i, col.set(cols[i % cols.length]));
+          const q = round(i / N, H + 0.5, HZ + 0.5, CZ);
+          d.position.set(q.x, -0.55 - Math.random() * 0.25, q.z); d.rotation.set(0, q.ry, 0); d.scale.set(0.8 + Math.random() * 0.7, 0.7 + Math.random() * 0.7, 1); d.updateMatrix(); im.setMatrixAt(i, d.matrix); im.setColorAt(i, col.set(cols[i % cols.length]));
         }
         im.castShadow = false; g.add(im); }
       // the cloud sea below, a slow haze layer over it, and cloud puffs drifting round the island

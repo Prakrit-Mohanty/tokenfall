@@ -4,6 +4,15 @@
 // ================= static batching =================
 // Thousands of boxes become a few dozen draw calls: bake every static, single-material mesh into one geometry
 // per (material, shadow-casting, zone). Zones are kept apart so the far-away areas still get frustum-culled.
+// which place a point belongs to: the nearest area's centre (AREAS), or the lobby at the origin
+function zoneKeyAt(x, z) {
+  let best = 'lobby', d = Math.hypot(x, z);
+  for (const k in AREAS) { const a = AREAS[k], e = Math.hypot(x - a.cx, z - a.cz); if (e < d) { d = e; best = k; } }
+  return best;
+}
+// the open-air places are big (Pune's grid runs 340 m end to end): their batches are cut into square cells as well, so only the cells in view are drawn
+// and only the ones round the player go into the sun's 40 m shadow map. Rooms stay whole: all of a floor is in view at once anyway
+const MERGE_CELL = { pune: 32, lobby: 36, airport: 40 };
 function mergeStatic(root = scene) {   // the root is optional: a module that builds its own static room (the kitchen) merges just that
   scene.updateMatrixWorld(true);
   const buckets = new Map(), dead = [], wp = new THREE.Vector3();
@@ -15,19 +24,22 @@ function mergeStatic(root = scene) {   // the root is optional: a module that bu
     if (multi ? !o.material.every(ok) : !ok(o.material)) return;
     const g = o.geometry; if (!g.attributes.uv || !g.attributes.normal) return;
     o.getWorldPosition(wp);
-    const zone = wp.x < -150 ? 'w' : wp.x > 150 ? 'e' : wp.z < -150 ? 'n' : wp.z > 150 ? 's' : 'l';
+    const zone = zoneKeyAt(wp.x, wp.z), C = MERGE_CELL[zone];   // one batch per place, so a place 300 m away (an office upstairs, the next city) is culled whole instead of drawn with this one
+    let top = o; while (top.parent && top.parent !== scene) top = top.parent;
+    const built = top.userData.zone;   // the place whose builder made it (tagBuilt): the batch goes into that place's root (zoneRoots)
+    const cell = (C ? zone + Math.floor(wp.x / C) + ',' + Math.floor(wp.z / C) : zone) + '|' + built;
     const flat = g.index ? g.toNonIndexed() : g.clone(); flat.applyMatrix4(o.matrixWorld);
     // a multi-material mesh is split into one piece per material group (groups index the flattened vertices 1:1)
     const parts = multi ? g.groups.map(gr => [o.material[gr.materialIndex], gr.start, gr.count]) : [[o.material, 0, flat.attributes.position.count]];
     for (const [mat, start, count] of parts) {
-      const key = mat.uuid + (o.castShadow ? 1 : 0) + zone;
-      if (!buckets.has(key)) buckets.set(key, { mat, cast: o.castShadow, list: [] });
+      const key = mat.uuid + (o.castShadow ? 1 : 0) + cell;
+      if (!buckets.has(key)) buckets.set(key, { mat, cast: o.castShadow, built, list: [] });
       buckets.get(key).list.push({ g: flat, start, count });
     }
     dead.push(o);
   });
   for (const o of dead) o.parent.remove(o);
-  for (const { mat, cast, list } of buckets.values()) {
+  for (const { mat, cast, built, list } of buckets.values()) {
     let n = 0; for (const p of list) n += p.count;
     const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uv = new Float32Array(n * 2);
     let k = 0;
@@ -39,7 +51,54 @@ function mergeStatic(root = scene) {   // the root is optional: a module that bu
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
     geo.computeBoundingSphere();
-    const m = new THREE.Mesh(geo, mat); m.castShadow = cast; m.receiveShadow = true; scene.add(m);
+    const m = new THREE.Mesh(geo, mat); m.castShadow = cast; m.receiveShadow = true; if (built !== undefined) m.userData.zone = built; scene.add(m);
+  }
+}
+
+// ================= one place drawn at a time =================
+// Every place is built into the one scene at boot (10,000 objects), and three walks all of it every frame: the matrices, then the draw list, testing
+// each mesh against the view. Only the place you are in can be seen, so each place's things go under a root of its own and only the current
+// root is visible: the others cost nothing. tagBuilt marks what a builder adds to the scene; zoneRoots, after the batching, moves it under its
+// place's root (an identity group: nothing moves); zoneShow (zoneLook, the lift's snapshot of another floor) picks the root that is drawn.
+// The airport's two floors are seen from each other, so they share one. A lamp straight on the scene (ZONE_LIGHTS switches those) and anything
+// a builder put in another place (nearer that place's centre than its own) stay as they were, drawn everywhere
+const ZONE_ROOTS = {};
+const ZONE_SHARE = { airport1: 'airport' };
+const zoneRootKey = (z) => ZONE_SHARE[z] || z;
+function tagBuilt(z, build) {
+  const before = new Set(scene.children), r = build();
+  for (const c of scene.children) if (!before.has(c) && c.userData.zone === undefined) c.userData.zone = z;
+  return r;
+}
+function zoneRoots() {
+  const b = new THREE.Box3(), v = new THREE.Vector3();
+  scene.updateMatrixWorld(true);
+  for (const o of [...scene.children]) {
+    const z = o.userData.zone; if (z === undefined || o.isLight || o.userData.zoneRoot || (z !== 'lobby' && !AREAS[z])) continue;
+    b.makeEmpty(); b.expandByObject(o);
+    if (!b.isEmpty()) { b.getCenter(v); if (zoneRootKey(zoneKeyAt(v.x, v.z)) !== zoneRootKey(z)) continue; }
+    const k = zoneRootKey(z), R = ZONE_ROOTS[k] || (ZONE_ROOTS[k] = new THREE.Group());
+    R.name = 'zone:' + k; R.userData.zoneRoot = true; R._zr = true; R.add(o);
+  }
+  for (const k in ZONE_ROOTS) scene.add(ZONE_ROOTS[k]);
+}
+// A place's first showing: every mesh in it drawn once, culling off, into a tiny target, with its own lamps lit (zoneLook calls this last), so
+// its buffers, textures and shader programs all go to the GPU in one go. Without it each block went up the first time it came into view, and
+// walking down Pune's main road stuttered (40 to 100 ms frames, 5 to 18 MB of buffers each)
+function zoneWarm(z) {
+  const R = ZONE_ROOTS[zoneRootKey(z)]; if (!R || R.userData.warm) return;
+  R.userData.warm = true;
+  const off = []; R.traverse((o) => { if ((o.isMesh || o.isPoints || o.isLine) && o.frustumCulled) { o.frustumCulled = false; off.push(o); } });
+  const rt = zoneWarm.rt || (zoneWarm.rt = new THREE.WebGLRenderTarget(4, 4)), prev = renderer.getRenderTarget();
+  try { renderer.setRenderTarget(rt); renderer.render(scene, camera); } catch (e) { console.warn('zoneWarm', e); }
+  renderer.setRenderTarget(prev);
+  for (const o of off) o.frustumCulled = true;
+}
+function zoneShow(z) {
+  const k = zoneRootKey(z);
+  for (const r in ZONE_ROOTS) {
+    const R = ZONE_ROOTS[r], on = r === k;
+    if (on && !R.visible) { R.visible = true; R.updateMatrixWorld(true); } else R.visible = on;   // its matrices were left alone while hidden (setup.js)
   }
 }
 

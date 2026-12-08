@@ -7,6 +7,15 @@ const walkTip = document.createElement('div'); walkTip.className = 'pl-tip'; wal
 const walkRing = new THREE.Mesh(new THREE.RingGeometry(.42, .55, 40), new THREE.MeshBasicMaterial({ color: 0xffd27a, transparent: true, opacity: .85, depthWrite: false }));
 walkRing.rotation.x = -Math.PI / 2; walkRing.visible = false; walkRing.renderOrder = 5; scene.add(walkRing);
 
+// a big, short-lived note in the middle of the screen for where a map run is going and how it ended (the chat log alone was too small to notice)
+const walkToast = document.createElement('div'); walkToast.className = 'wt-toast'; walkToast.hidden = true; document.getElementById('ui').append(walkToast);
+let walkToastT = 0;
+function walkNote(text, bad) {
+  log('', text, true);
+  walkToast.textContent = text; walkToast.classList.toggle('bad', !!bad); walkToast.hidden = false;
+  walkToast.classList.remove('on'); void walkToast.offsetWidth; walkToast.classList.add('on');
+  clearTimeout(walkToastT); walkToastT = setTimeout(() => { walkToast.hidden = true; }, 2600);
+}
 const walkWho = (n) => npcs.find((c) => c.name === n && c.zone === zone);
 function walkStart(name) {
   const c = walkWho(name); if (!c) return;
@@ -24,14 +33,14 @@ function walkStartAt(x, z, label, then) {   // then: run on arrival instead of t
     if (!found) return false;
   }
   walkTo = { c: { x: fx, y: fz, zone, name: label, spot: true, then } };
-  log('', then ? `Walking over to ${label}…` : `🗺️ Heading to ${label}…`, true);
+  if (then) log('', `Walking over to ${label}…`, true); else walkNote(`🗺️ Heading to ${label}…`);
   return true;
 }
 function walkStop(arrived) {
   if (!walkTo) return;
   const c = walkTo.c; walkTo = null; walkRing.visible = false;
   if (arrived && c.spot && c.then) { c.then(); return; }
-  if (arrived && c.spot) { log('', `📍 You're at ${c.name}.`, true); return; }
+  if (arrived && c.spot) { walkNote(`📍 You're at ${c.name}.`); return; }
   if (arrived) { hero.dir = Math.abs(c.x - hero.x) > Math.abs(c.y - hero.y) ? (c.x > hero.x ? 'right' : 'left') : (c.y > hero.y ? 'down' : 'up'); c.wait = Math.max(c.wait || 0, 2500); say(c, 'oh hey! 👋'); }
 }
 // the input the hero walks with this frame: keys win; otherwise head for the target (diagonals allowed), stop within reach, give up when stuck
@@ -46,7 +55,7 @@ function walkToStep(keyIn, dt) {
   if (!walkTo.mark || Math.hypot(hero.x - walkTo.mark[0], hero.y - walkTo.mark[1]) > .12) { walkTo.mark = [hero.x, hero.y, now]; walkTo.tries = Math.max(0, (walkTo.tries || 0) - .02); }
   else if (now - walkTo.mark[2] > 330) {
     walkTo.tries = (walkTo.tries || 0) + 1; walkTo.mark = [hero.x, hero.y, now]; walkTo.runs = null;
-    if (walkTo.tries > 12) { walkStop(false); log('', `Couldn't find a way to ${c.name}.`, true); return keyIn; }
+    if (walkTo.tries > 12) { if (c.spot && d < 3.5) { walkStop(true); return keyIn; } walkStop(false); walkNote(`Couldn't find a way to ${c.name}.`, true); return keyIn; }
     const base = Math.atan2(dz, dx), side = walkTo.tries % 2 ? 1 : -1;
     for (const k of [1.57, 2.2, .9, 3.14]) { const a2 = base + k * side, sx = hero.x + Math.cos(a2) * .8, sz = hero.y + Math.sin(a2) * .8; if (!blocked(sx, sz, .4)) { walkTo.side = [sx, sz, now + 450]; break; } }
   }
@@ -65,7 +74,7 @@ function walkToStep(keyIn, dt) {
   const moved = !walkTo.goal || Math.hypot(walkTo.goal[0] - c.x, walkTo.goal[1] - c.y) > 1.6;
   if (!walkTo.runs || walkTo.ri >= walkTo.runs.length || (moved && r && walkTo.ri > 0 && walkTo.ri !== walkTo.riPlanned)) {
     const P = walkPath(hero.x, hero.y, c.x, c.y, .5) || walkPath(hero.x, hero.y, c.x, c.y, .34);
-    if (!P) { walkStop(false); log('', `Couldn't find a way to ${c.name}.`, true); return keyIn; }
+    if (!P) { if (c.spot && d < 3.5) { walkStop(true); return keyIn; } walkStop(false); walkNote(`Couldn't find a way to ${c.name}.`, true); return keyIn; }
     walkTo.runs = walkRuns(hero.x, hero.y, P); walkTo.ri = 0; walkTo.riPlanned = 0; walkTo.goal = [c.x, c.y];
     if (!walkTo.runs.length) { walkTo.oct = walkHold(walkTo.oct, Math.atan2(dz, dx)); return walkOctKeys(walkTo.oct, run, keyIn); }
   }

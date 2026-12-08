@@ -91,6 +91,14 @@ const Greenery = (() => {
     if (!batches.has(k)) batches.set(k, { key, pos: [], nor: [], uv: [], col: [], sway: [], idx: [] });
     return batches.get(k);
   };
+  // turned(build, A, B): run build() and turn every leaf it batched half a turn about (A/2, B/2), x -> A - x, z -> B - z, as pune.js turns the
+  // scene objects of a block it swaps (puneTurned); a leaf crossing into another 48 m square stays in its first batch, which only matters for culling
+  function turned(build, A, B) {
+    const at = new Map(); for (const [k, b] of batches) at.set(k, b.pos.length);
+    try { build(); } finally {
+      for (const [k, b] of batches) for (let i = at.get(k) || 0; i < b.pos.length; i += 3) { b.pos[i] = A - b.pos[i]; b.pos[i + 2] = B - b.pos[i + 2]; b.nor[i] = -b.nor[i]; b.nor[i + 2] = -b.nor[i + 2]; }
+    }
+  }
   const tmpA = new THREE.Vector3(), tmpB = new THREE.Vector3(), tmpN = new THREE.Vector3(), tmpC = new THREE.Vector3();
   // one leaf card: a square of side s centred at p, facing n; cell: which quarter of the atlas; tint: [r, g, b]; out: the clump's centre and radii
   // the colour a material shows: its colour times the average of its map (the game's leaf materials keep their colour in a small canvas).
@@ -351,5 +359,5 @@ const Greenery = (() => {
     const P = placeOf(x, z), tone = P.box[Math.floor(hashOf(x * .7, z) * P.box.length)];
     clump(x, y + .2, z, w / 2 * .92, .17, .15, colorOf(MAT.leafA), { into, base: y, blossom: .4, bloom: BLOOM[tone], density: 1.3 });
   }
-  return { on, clump, tuft, flush, local, meshes, defer, colorOf, leafAtlas, leafMaterial, pottedPlant, plantIn, boxFlowers, potMesh };
+  return { on, turned, clump, tuft, flush, local, meshes, defer, colorOf, leafAtlas, leafMaterial, pottedPlant, plantIn, boxFlowers, potMesh };
 })();

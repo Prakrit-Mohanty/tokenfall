@@ -118,6 +118,105 @@ function car(x, z, ry, color, o = {}) {
 }
 // the modelled sports cars (assets/models/car-*.glb, from js/models/cars.js via tools/models-pack.mjs; the .js packs from tools/cars-pack.py): 'bmw' (BMW M3 GTR), 'jesko' (Koenigsegg Jesko), 'creta' (Hyundai Creta), 'm4' (BMW M4 widebody), 'cybertruck' (Tesla Cybertruck), 'scorpio' (Mahindra Scorpio-N), 'eeco' (Maruti Suzuki Eeco) or 'omni' (Maruti Omni), 4.4 m like car(),
 // facing +z. Each model is parsed once (GLTFLoader, async) and every copy shares its geometry and materials; the group is returned at once and fills in
+// a parsed model as few draws as it can be: none of its parts moves on its own, so its meshes are merged in the model's own frame. Every plain
+// opaque material (a colour, no picture, no glow: most of a car) goes into one mesh that carries the colours per vertex; the textured, see-through,
+// glowing and repaintable ones ('paint': sportsCar's respray) are merged one mesh per material. Its whole shadow-casting shape is once more a single
+// caster that draws nothing on screen. A modelled car was 30 to 70 draws in each pass; now it is a few and one shadow. A model with skinning,
+// morphs or a multi-material mesh is returned as it is
+const SHADOW_ONLY = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
+const PAINT_NAMES = ['paint', 'car_paint', 'primary'];
+function bakeModel(root) {
+  root.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(root.matrixWorld).invert(), by = new Map(), casters = [], mx = new THREE.Matrix4();
+  const MAXV = { Int8Array: 127, Uint8Array: 255, Int16Array: 32767, Uint16Array: 65535 };
+  // an attribute as plain floats, one entry per triangle corner: read through any interleaving (three's own toNonIndexed ignores the stride, and
+  // these models are interleaved), denormalised (quantised models) and de-indexed
+  const f32 = (A, idx) => {
+    const S = A.itemSize, n = idx ? idx.length : A.count, out = new Float32Array(n * S), k = A.normalized ? 1 / (MAXV[(A.isInterleavedBufferAttribute ? A.data.array : A.array).constructor.name] || 1) : 1;
+    const arr = A.isInterleavedBufferAttribute ? A.data.array : A.array, st = A.isInterleavedBufferAttribute ? A.data.stride : S, off = A.isInterleavedBufferAttribute ? A.offset : 0;
+    for (let i = 0; i < n; i++) { const v = idx ? idx[i] : i; for (let c = 0; c < S; c++) out[i * S + c] = arr[v * st + off + c] * k; }
+    return new THREE.BufferAttribute(out, S); };
+  let ok = true, rough = 0, nPlain = 0;
+  root.traverse((m) => {
+    if (!m.isMesh) return;
+    const mat = m.material;
+    if (Array.isArray(mat) || m.isSkinnedMesh || m.morphTargetInfluences || m.isInstancedMesh) { ok = false; return; }
+    const src = m.geometry, idx = src.index ? src.index.array : null, g = new THREE.BufferGeometry();
+    for (const a of ['position', 'normal', 'uv', 'color']) if (src.attributes[a]) g.setAttribute(a, f32(src.attributes[a], idx));
+    if (!g.attributes.normal) g.computeVertexNormals();
+    g.applyMatrix4(mx.multiplyMatrices(inv, m.matrixWorld));
+    // a zero-length normal (a degenerate triangle) shades to NaN, and the bloom and depth-of-field blurs spread one NaN pixel into a black square: point it up
+    { const N = g.attributes.normal.array; for (let i = 0; i < N.length; i += 3) if (!(N[i] * N[i] + N[i + 1] * N[i + 1] + N[i + 2] * N[i + 2] > 1e-8)) { N[i] = 0; N[i + 1] = 1; N[i + 2] = 0; } }
+    const plain = !mat.map && !mat.emissiveMap && !mat.transparent && !mat.alphaTest && !PAINT_NAMES.includes(mat.name) && mat.isMeshStandardMaterial;
+    const glow = plain && mat.emissive && mat.emissive.getHex() && mat.emissiveIntensity > 0 ? mat.emissive.getHex() + '*' + mat.emissiveIntensity : '';   // lamps: merged by their glow
+    let key;
+    if (plain) {
+      // the material's colour (times any colours the model already has per vertex) into a colour per vertex
+      const n = g.attributes.position.count, col = new Float32Array(n * 3), vc = mat.vertexColors && g.attributes.color, s = vc ? vc.itemSize : 0;
+      for (let i = 0; i < n; i++) { col[i * 3] = mat.color.r * (vc ? vc.array[i * s] : 1); col[i * 3 + 1] = mat.color.g * (vc ? vc.array[i * s + 1] : 1); col[i * 3 + 2] = mat.color.b * (vc ? vc.array[i * s + 2] : 1); }
+      g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.deleteAttribute('uv');
+      key = 'plain' + mat.side + glow; rough += mat.roughness; nPlain++;
+    } else {
+      if (!mat.vertexColors) g.deleteAttribute('color');
+      key = mat.uuid + '|' + Object.keys(g.attributes).sort().join();
+    }
+    if (!by.has(key)) by.set(key, { mat: plain ? null : mat, side: mat.side, glow: glow ? mat : null, list: [] });
+    by.get(key).list.push(g);
+    if (m.castShadow) casters.push(g);
+  });
+  if (!ok || !by.size) return root;
+  const join = (list, names) => {
+    const out = new THREE.BufferGeometry();
+    for (const a of names) {
+      const A = list[0].attributes[a], arr = new Float32Array(list.reduce((s, g) => s + g.attributes[a].array.length, 0));
+      let k = 0; for (const g of list) { arr.set(g.attributes[a].array, k); k += g.attributes[a].array.length; }
+      out.setAttribute(a, new THREE.BufferAttribute(arr, A.itemSize));
+    }
+    out.computeBoundingSphere(); return out;
+  };
+  const g = new THREE.Group();
+  for (const { mat, side, glow, list } of by.values()) {
+    const m2 = mat || new THREE.MeshStandardMaterial({ vertexColors: true, roughness: rough / nPlain, metalness: 0, side });
+    if (glow) { m2.emissive.copy(glow.emissive); m2.emissiveIntensity = glow.emissiveIntensity; }
+    const m = new THREE.Mesh(join(list, Object.keys(list[0].attributes)), m2); m.receiveShadow = true; g.add(m);
+  }
+  if (casters.length) { const s = new THREE.Mesh(shadowHull(casters), SHADOW_ONLY); s.castShadow = true; g.add(s); }
+  return g;
+}
+// a model's shadow caster, coarse: its shape sampled on a ~22 cm grid seen from above, a column per cell from the lowest to the highest surface
+// there (so the gap under a car's body stays and the wheels stand in it), runs of like columns joined into one box. A car's 40,000 to 130,000
+// triangles cast the same soft shadow from a few hundred
+function shadowHull(list) {
+  const b = new THREE.Box3(); for (const g of list) { g.computeBoundingBox(); b.union(g.boundingBox); }
+  const C = .22, NX = Math.max(1, Math.ceil((b.max.x - b.min.x) / C)), NZ = Math.max(1, Math.ceil((b.max.z - b.min.z) / C));
+  const lo = new Float32Array(NX * NZ).fill(Infinity), hi = new Float32Array(NX * NZ).fill(-Infinity);
+  const put = (x, y, z) => { const i = Math.min(NX - 1, (x - b.min.x) / C | 0), k = Math.min(NZ - 1, (z - b.min.z) / C | 0), c = k * NX + i; if (y < lo[c]) lo[c] = y; if (y > hi[c]) hi[c] = y; };
+  for (const g of list) {
+    const p = g.attributes.position.array;
+    for (let t = 0; t < p.length; t += 9) {
+      // each triangle sampled finely enough that a big flat panel (a roof) fills every cell it covers
+      const ax = p[t], ay = p[t + 1], az = p[t + 2], bx = p[t + 3], by = p[t + 4], bz = p[t + 5], cx = p[t + 6], cy = p[t + 7], cz = p[t + 8];
+      const n = Math.min(40, Math.ceil(Math.max(Math.hypot(bx - ax, bz - az), Math.hypot(cx - ax, cz - az), Math.hypot(cx - bx, cz - bz)) / (C * .7)));
+      for (let u = 0; u <= n; u++) for (let v = 0; v <= n - u; v++) { const a = u / n || 0, e = v / n || 0, w = 1 - a - e; put(ax * w + bx * a + cx * e, ay * w + by * a + cy * e, az * w + bz * a + cz * e); }
+    }
+  }
+  const q = (y) => Math.round(y / .05) * .05, pos = [];
+  const quad = (a, b2, c, d) => pos.push(...a, ...b2, ...c, ...a, ...c, ...d);
+  const boxAt = (x0, x1, y0, y1, z0, z1) => {
+    const P = (x, y, z) => [x, y, z];
+    quad(P(x0, y1, z0), P(x0, y1, z1), P(x1, y1, z1), P(x1, y1, z0)); quad(P(x0, y0, z0), P(x1, y0, z0), P(x1, y0, z1), P(x0, y0, z1));
+    quad(P(x0, y0, z0), P(x0, y0, z1), P(x0, y1, z1), P(x0, y1, z0)); quad(P(x1, y0, z0), P(x1, y1, z0), P(x1, y1, z1), P(x1, y0, z1));
+    quad(P(x0, y0, z0), P(x0, y1, z0), P(x1, y1, z0), P(x1, y0, z0)); quad(P(x0, y0, z1), P(x1, y0, z1), P(x1, y1, z1), P(x0, y1, z1));
+  };
+  for (let i = 0; i < NX; i++) for (let k = 0; k < NZ;) {
+    const c = k * NX + i; if (hi[c] === -Infinity) { k++; continue; }
+    const y0 = q(lo[c]), y1 = Math.max(q(hi[c]), y0 + .05); let e = k + 1;
+    while (e < NZ && hi[e * NX + i] !== -Infinity && q(lo[e * NX + i]) === y0 && Math.max(q(hi[e * NX + i]), y0 + .05) === y1) e++;
+    boxAt(b.min.x + i * C, b.min.x + (i + 1) * C, y0, y1, b.min.z + k * C, b.min.z + e * C); k = e;
+  }
+  const out = new THREE.BufferGeometry(); out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); out.computeBoundingSphere();
+  return out;
+}
 const SPORTS = {};
 function sportsCar(kind, x, z, ry, o = {}) {
   const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; scene.add(g);
@@ -128,11 +227,11 @@ function sportsCar(kind, x, z, ry, o = {}) {
       // lit like the rest of the game: its textures are plain (linear) colour, not sRGB, and nothing is metal (with no environment map metalness only darkens)
       const mat = m.material; if (mat.map) { mat.map.encoding = THREE.LinearEncoding; mat.map.needsUpdate = true; }
       mat.metalness = 0; mat.roughness = Math.max(mat.roughness, .45); mat.needsUpdate = true;
-    }); return gl.scene; }, (e) => { console.warn('car model', kind, e); return new Promise(() => {}); }));
+    }); return bakeModel(gl.scene); }, (e) => { console.warn('car model', kind, e); return new Promise(() => {}); }));
   // the collider is the model's own footprint, measured once it has loaded (so a long truck or a wide body is solid right to its edges); o.onSize(len, wide) gets its size
   ModelFiles.when(g).then(load).then((model) => {
     const m = model.clone(true), b = new THREE.Box3().setFromObject(m), len = b.max.z - b.min.z, wide = b.max.x - b.min.x;   // measured in the model's own frame, before it is turned
-    if (o.paint != null) m.traverse((k) => { if (k.isMesh && ['paint', 'car_paint', 'primary'].includes(k.material.name)) { k.material = k.material.clone(); k.material.color.setHex(o.paint); } });   // a respray: this copy's own body paint (the packed supercars name theirs 'paint')
+    if (o.paint != null) m.traverse((k) => { if (k.isMesh && PAINT_NAMES.includes(k.material.name)) { k.material = k.material.clone(); k.material.color.setHex(o.paint); } });   // a respray: this copy's own body paint (the packed supercars name theirs 'paint')
     g.add(m);
     if (o.onSize) o.onSize(len, wide);
     if (o.collide !== false) { g.updateMatrixWorld(true); const w = new THREE.Box3().setFromObject(m); colBox(w.min.x + .05, w.min.z + .05, w.max.x - .05, w.max.z - .05); }
@@ -150,7 +249,7 @@ function bikeModel(kind, x, z, ry, o = {}) {
       gl.scene.traverse((m) => { if (!m.isMesh) return; m.castShadow = true; m.receiveShadow = true; const mt = m.material; if (mt.map) { mt.map.encoding = THREE.LinearEncoding; mt.map.needsUpdate = true; } mt.metalness = 0; mt.roughness = Math.max(mt.roughness, .4);
         if (kind === 'evel') { mt.emissive = new THREE.Color(0xffffff); mt.emissiveMap = mt.map; mt.emissiveIntensity = .12; }   // his near-black leathers and bike: a touch of self-light so he is not a silhouette, but lit by the sun like the other bikes
         mt.needsUpdate = true; });
-      return gl.scene;
+      return bakeModel(gl.scene);
     }, (e) => { console.warn('bike model', kind, e); return new Promise(() => {}); }));
   ModelFiles.when(g).then(load).then((m) => g.add(m.clone(true)));
   return g;

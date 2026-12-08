@@ -212,9 +212,12 @@ function buildOffice4(a) {
   INTER.push({ x: X(1.4) - .5, z: Z(2.95), r: 1.2, label: 'Toilets', verb: 'Read', act: () => talk('Toilets', ['Women\'s first, men\'s just past it, down the little passage.', 'A note by the basin: "Turn the tap off. The planet is not a test environment."']) });
   INTER.push({ x: WX - .6, z: Z(7.3), r: 1.1, label: 'Emergency Exit', verb: 'Take the stairs', act: () => STAIRS.enter('4', ZN) });
   // the waiting area: the check sofa under the wave painting, a teal chair by the fire door, the Sprint banner by the lift, a plant by the corridor
+  // Rajgad's north side and its south (back) wall: the back wall pulled in 1 m (z 6.6 to 5.6), towards the second floor's Prompt Lab line
+  // (office-hq.js, 5.25), so the waiting area in front of it opens up; the north side stays clear of the second toilet door (z 3.5)
+  const RJ0 = Z(3.8), RJ1 = Z(5.6);
   const SOFA_X = X(-.25);   // the middle of Rajgad's back wall (X(-1.9) to X(1.4)): clear of the fire door, where you step in from the stairs
-  sofa(SOFA_X, Z(6.6) + .6, 0, .85, plaid);   // against Rajgad's back wall, facing the lift
-  { const w = hang(wave, 1.5, 1.1, SOFA_X, 1.75, Z(6.6) + .12, 0), sc = box(.9, .16, .14, crystal, SOFA_X, 2.5, Z(6.6) + .18, { cast: false }); w.userData.dyn = sc.userData.dyn = true; makeFader([w, sc], () => hero.zone === ZN && hero.x > X(-1.9) - .6 && hero.x < X(1.4) + .6 && hero.y < Z(6.6) && hero.y > Z(3.8) - 8); }   // fades with the room
+  sofa(SOFA_X, RJ1 + .6, 0, .85, plaid);   // against Rajgad's back wall, facing the lift
+  { const w = hang(wave, 1.5, 1.1, SOFA_X, 1.75, RJ1 + .12, 0), sc = box(.9, .16, .14, crystal, SOFA_X, 2.5, RJ1 + .18, { cast: false }); w.userData.dyn = sc.userData.dyn = true; makeFader([w, sc], () => hero.zone === ZN && hero.x > X(-1.9) - .6 && hero.x < X(1.4) + .6 && hero.y < RJ1 && hero.y > RJ0 - 8); }   // fades with the room
   shellChair(X(1.15), Z(8.6), -Math.PI / 2);   // by the fire door
   { const t = add(new THREE.Mesh(new THREE.CylinderGeometry(.22, .22, .03, 16), MAT.white)); t.position.set(X(1.15), .55, Z(8.6) + .6); box(.04, .55, .04, MAT.walnut, X(1.15), 0, Z(8.6) + .6); colCirc(X(1.15), Z(8.6) + .6, .22); }   // its little round side table
   bigPlant(X(.3), Z(9.2));
@@ -234,8 +237,8 @@ function buildOffice4(a) {
   INTER.push({ x: X(-.3), z: Z(8.1), r: 1.4, label: 'Waiting Area', verb: 'Read', act: () => talk('Fourth Floor', ['Welcome to the fourth floor!', 'Meeting rooms named after the Sahyadri forts: Rajgad and Lohagad in the middle, Torna, Cabin 1 and Sinhagad down the west side.', 'Desks to the north, the collab area and pantry to the north-east.']) });
 
   // ---- the middle: Rajgad and Lohagad facing the corridor, the 4' passage to the toilets between them ----
-  glassRoom(X(-1.9), Z(3.8), X(1.4), Z(6.6), 'w', 'Rajgad', ['Rajgad.', 'A round walnut table, three mesh chairs, a whiteboard on an easel. On it: "Hallucination = confident + wrong. Ask for sources."'], { table: 'none', tv: false, sMat: greyPlaster, dress: (g) => {   // round walnut table, three mesh chairs, a work desk with two monitors in the back corner, the screen on the south wall, the easel by the door
-    const x0 = X(-1.9), x1 = X(1.4), z0 = Z(3.8), z1 = Z(6.6), cx = (x0 + x1) / 2 - .1, cz = (z0 + z1) / 2 + .2;
+  glassRoom(X(-1.9), RJ0, X(1.4), RJ1, 'w', 'Rajgad', ['Rajgad.', 'A round walnut table, three mesh chairs, a whiteboard on an easel. On it: "Hallucination = confident + wrong. Ask for sources."'], { table: 'none', tv: false, sMat: greyPlaster, dress: (g) => {   // round walnut table, three mesh chairs, a work desk with two monitors in the back corner, the screen on the south wall, the easel by the door
+    const x0 = X(-1.9), x1 = X(1.4), z0 = RJ0, z1 = RJ1, cx = (x0 + x1) / 2 - .1, cz = (z0 + z1) / 2 + .2;
     const t = add(new THREE.Mesh(new THREE.CylinderGeometry(.62, .62, .05, 24), MAT.walnut), g); t.position.set(cx, .74, cz); box(.14, .72, .14, MAT.charcoal, cx, 0, cz, { p: g });
     for (const [dx, dz] of [[0, -.95], [.95, .1], [-.1, .95]]) officeChair(cx + dx, cz + dz, toward(cx + dx, cz + dz, cx, cz), MAT.charcoal, g);
     const dx0 = x1 - .85, dz0 = z0 + .45;
@@ -341,7 +344,7 @@ function buildOffice4(a) {
   box(X(.9) - X(-6.6), .06, .45, MAT.walnut, (X(.9) + X(-6.6)) / 2, 1.05, NZ); for (let x = -6.5; x < 1; x += 2.2) box(.05, 1.05, .05, MAT.white, X(x), 0, NZ);
   for (const x of [-5.9, -4.6, -3.3, -2, -.7, .5]) barChair(X(x), NZ + .45);
   colBox(X(-6.6), NZ - .25, X(.9), NZ + .25);
-  bigPlant(X(.9), Z(-11.6));
+  bigPlant(X(.9) + 1.3, Z(-11.6) + .7);   // past the counter's end, by the grey wall with the painting and the desks' end
   palm(X(-6.95), Z(-12.25));   // the fan palm at the west end of the window counter
 
   for (const z of [-5.75, -3.1, -.45, 2.2]) ledLine(X(-5.2), Z(z), 4.2, false);
@@ -414,7 +417,7 @@ function buildOffice4(a) {
     for (let i = 0; i < 6; i++) { const pc = add(new THREE.Mesh(new THREE.CylinderGeometry(.012, .02, .05, 6), i % 2 ? MAT.charcoal : MAT.white)); pc.position.set(x - .14 + (i % 3) * .14, .455, z + (i < 3 ? -.15 : .15)); }
     colBox(x - .33, z - .33, x + .33, z + .33);
     INTER.push({ x: x - .2, z: z - .9, r: 1, label: 'Chessboard', verb: 'Look', act: () => talk('Chessboard', ['A game left mid-move on the coffee table. White is a knight up.', 'A sticky note: "Do not touch. Resuming after standup."']) }); }
-  const tx = X(5.7), tz = Z(-3.6);
+  const tx = X(5.7) - .7, tz = Z(-3.6);   // .7 m in from the east windows, so the far chair clears the glass and the curtain
   for (const [dx, dz, ry] of [[-.95, 0, Math.PI / 2], [.95, 0, -Math.PI / 2], [0, -.95, 0], [0, .95, Math.PI]]) shellChair(tx + dx, tz + dz, ry, velvet);
   for (const [dx, dz] of [[-.4, -.4], [.4, -.4], [-.4, .4], [.4, .4]]) box(.05, .6, .05, MAT.charcoal, tx + dx, 0, tz + dz);
   box(1, .07, 1, MAT.carrom, tx, .6, tz, { s: 0 }); colCirc(tx, tz, .6);

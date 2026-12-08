@@ -6,6 +6,7 @@
 const V_PLAZA = [-12, -10, 12, 10];
 const V_ROADS = [[-2.6, -30.5, 2.6, -10], [-2.6, 10, 2.6, 46], [-46, -2.6, -12, 2.6], [12, -2.6, 46, 2.6]];
 const V_ISLAND = 53;   // the lobby is a floating island: its lawn, its river and its tufts end here, 7 m beyond where the hero can walk (dreamworld.js dresses the edge)
+const V_NORTH = 69;   // ...except to the north, where a meadow runs on past the railway to z -69: lawn, wild grass, bushes and trees to look at, out of reach behind the track (vMeadow)
 const V_RIVER = [-V_ISLAND, -37.5, V_ISLAND, -30.5];
 const V_POND = [25, 25, 8];
 const V_PLANTER = [8.4, 6.4, 1.8];   // the round planter bed on the plaza (x, z, radius): the paving makes room for it
@@ -45,7 +46,10 @@ const V_HOMES = [
 ];
 const V_EXTRA_PATHS = [[0, -42.2, 5, 9.4], [5.15, 26, 5.1, 1.8], [32.4, -6, 5.6, 3]];
 const V_FENCES = [[-14, -4, -14, -9.5], [14.5, 4, 14.5, 7.5], [-14.5, 4, -14.5, 9], [-34, -4.2, -38, -4.2], [29.5, 4.2, 31, 4.2]];
-const V_LAMPS = [[-11.4, -9.4, 1], [11.4, 9.4, 1], [-11.4, 9.4, 0], [11.4, -9.4, 0], [-3.6, -14, 0], [3.6, -17, 1], [-3.6, 16, 1], [3.6, 30, 0], [-13.4, -3.6, 1], [-30, 3.6, 0], [16, 3.6, 1], [30, -3.6, 0], [-3.6, -28.5, 0], [3.6, 35, 0]];
+// the street lamps (x, z, lit, and which way the arm reaches): standing on the kerb (kerb.js: .3 wide, flush outside the paving's edge), the arm and its light out over the walk
+const V_LAMPS = [[-12.15, -9.4, 1, 1, 0], [12.15, 9.4, 1, -1, 0], [-12.15, 9.4, 0, 1, 0], [12.15, -9.4, 0, -1, 0],
+  [-2.75, -14, 0, 1, 0], [2.75, -17, 1, -1, 0], [-2.75, 16, 1, 1, 0], [2.75, 30, 0, -1, 0], [-2.75, -28.5, 0, 1, 0], [2.75, 35, 0, -1, 0],
+  [-13.4, -2.75, 1, 0, 1], [-30, 2.75, 0, 0, -1], [16, 2.75, 1, 0, -1], [30, -2.75, 0, 0, 1]];
 const V_HOLOS = [[0, -10.8, 0, '▲ STATION'], [-12.8, 0, Math.PI / 2, '◀ AIRPORT'], [12.8, 0, -Math.PI / 2, 'PUNE ▶'], [0, 10.8, Math.PI, '▼ GLASS BRIDGE']];
 const V_AI_TIPS = ['AI tip: an AI can sound sure of itself and still be wrong. Check answers that matter.', 'AI tip: give it context. "Summarise this for a new joiner" beats "summarise this".', 'AI tip: never paste passwords or private customer data into a chatbot.'];
 
@@ -210,6 +214,7 @@ function vSmokePoints() {
 function vGround() {
   PAVE_U.uPlaza.value.set(...V_PLAZA); PAVE_U.uFount.value.set(0, 0); PAVE_U.uWalk.value[0].set(0, V_ROADS[0][1], 0, V_ROADS[1][3]); PAVE_U.uWalk.value[1].set(V_ROADS[2][0], 0, V_ROADS[3][2], 0);   // the border band, the fountain's rings of stone (paving.js: the inlay band is cut from the field's own stone), and the stone worn pale along the two roads
   plane(2 * V_ISLAND, 2 * V_ISLAND, MAT.grass, 0, 0, 0, 2);
+  plane(2 * V_ISLAND, V_NORTH - V_ISLAND, MAT.grass, 0, 0, -(V_ISLAND + V_NORTH) / 2, 2).userData.mapLawn = true;   // the meadow beyond the railway: its tiles run on from the island's without a seam
   // the paving: every area lays its own whole stones from its own edges (paving-layout.js), the fountain keeps its rings (paving.js), and the field is cut round the fountain's accent line and the planter
   const FO = 6.95;   // where the fountain's rings end (paving.js FO)
   // the north road and the path beyond the river stop where the bridge's deck (arch-bridge.js) takes over: its stones run on from theirs
@@ -218,7 +223,7 @@ function vGround() {
     plaza: V_PLAZA, roads: [toBridge, ...V_ROADS.slice(1)], paths: V_PATHS.map((p) => (p === V_EXTRA_PATHS[0] ? fromBridge : p)), bothEnds: [fromBridge],   // bothEnds: the path from the bridge to the station is open at both ends
     discs: [{ x: 0, z: 0, Rs: [FO], r0: 3.6, outerW: .6, ringless: true }, { x: V_PLANTER[0], z: V_PLANTER[1], Rs: [2.55, 2.6, 2.65, 2.7, 2.75, 2.8, 2.85, 2.9, 2.95, 3, 3.05, 3.1], r0: V_PLANTER[2] - .05, outerW: .6 }],
   };
-  const layout = pavingLayout(plan);
+  const layout = pavingLayout(plan); window.LOBBY_PAVING = layout;   // the maps draw every stone from it (zone-maps.js)
   buildPaving(layout, [0, 0, 3.6, FO]);
   // the kerbs: one style along the paving's whole outline (kerb.js): flush against its edge on the grass side, round at every outside corner, mitred at every inside corner, stopping only where the paving carries on
   // (a road's far end, a path's door end). The same carved stone as the fountain's bowls.
@@ -372,11 +377,13 @@ function vFence(x0, z0, x1, z1) {
 }
 
 // slim pole, flat LED head on a short arm; lit ones throw a cool-white light
-function vLamp(x, z, lit) {
-  box(.3, .14, .3, MAT.concrete, x, 0, z); box(.1, 4.2, .1, MAT.metal, x, .14, z);
-  box(.9, .08, .1, MAT.metal, x + .4, 4.26, z); box(.7, .1, .34, MAT.metal, x + .75, 4.2, z); box(.6, .03, .28, vGlow(V_LED_COOL), x + .75, 4.17, z, { cast: false });
-  colCirc(x, z, .2); contact(x, z, .75); lampPool(x + .75, z + .1, 3.6, lit ? 1 : .5);
-  if (lit) pointLight('lobby', 0xffe2b8, 1.6, 9, x + .75, 3.9, z + .1);
+function vLamp(x, z, lit, dx = 1, dz = 0) {
+  const at = (d) => [x + d * dx, z + d * dz], wd = (l, w) => (dz ? [w, l] : [l, w]);   // along the arm, and a size along / across it
+  box(.24, .26, .24, MAT.concrete, x, 0, z); box(.1, 4.08, .1, MAT.metal, x, .26, z);   // the footing sits on the kerb's top (.12)
+  const [w0, d0] = wd(1.1, .1), [w1, d1] = wd(.7, .34), [w2, d2] = wd(.6, .28), a = at(.5), h = at(.95);
+  box(w0, .08, d0, MAT.metal, a[0], 4.26, a[1]); box(w1, .1, d1, MAT.metal, h[0], 4.2, h[1]); box(w2, .03, d2, vGlow(V_LED_COOL), h[0], 4.17, h[1], { cast: false });
+  colCirc(x, z, .2); contact(x, z, .75); lampPool(h[0], h[1], 3.6, lit ? 1 : .5);
+  if (lit) pointLight('lobby', 0xffe2b8, 1.6, 9, h[0], 3.9, h[1]);
 }
 // the path lights along the roads: short posts with a warm lantern band under a dark cap, each throwing a faint pool of warm light onto the road
 // beside it (lampPool: no light of its own, a glow on the ground that daylight.js brings up at dusk and lets fade to a hint by day), so after dark
@@ -597,11 +604,14 @@ function drawBoardArt(g, W, H, art) {
   else {   // the sea, then the island (the illustration's 1280 x 800, its top and bottom 20 px trimmed) fitted to the mat's height and centred
     const x = mx + 6, y = my + 6, w = mw - 12, h = mh - 12, sea = g.createLinearGradient(0, y, 0, y + h);
     sea.addColorStop(0, '#bfe8f7'); sea.addColorStop(1, '#7cc8ea'); g.fillStyle = sea; g.fillRect(x, y, w, h);
-    const sy = 20, sh = 760, k = h / sh, dw = 1280 * k, dx = x + (w - dw) / 2, P = ([px, py]) => [dx + px * k, y + (py - sy) * k];
-    g.drawImage(art.img, 0, sy, 1280, sh, dx, y, dw, h);
+    // the top-down lobby (zone-maps.js): the whole island fitted to the mat's height; else the old illustration, its top and bottom 20 px trimmed
+    // the top-down lobby (zone-maps.js) fills most of the mat, centred on the plaza (the river to the pond); else the old illustration, its top and bottom 20 px trimmed
+    const iw = art.plan ? art.img.width : 1280, sy = art.plan ? 0 : 20, sh = art.plan ? art.img.height : 760, k = art.plan ? Math.max(h / sh, w / iw * .8) : h / sh, dw = iw * k, dx = x + (w - dw) / 2;
+    const top = art.plan ? y + h / 2 - art.focus[1] * k : y, P = ([px, py]) => [dx + px * k, top + (py - sy) * k];
+    g.drawImage(art.img, 0, sy, iw, sh, dx, top, dw, sh * k);
     g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = F(700, 14);
     for (const [name, at, col] of art.marks) {   // the ways out, each a pill in its own colour
-      const [px, py] = P(at), tw = g.measureText(name).width + 20;
+      const [px, py] = P(at), tw = g.measureText(name).width + 20; if (py < y + 12 || py > y + h - 12) continue;
       rr(px - tw / 2, py - 11, tw, 22, 11); g.fillStyle = col; g.fill(); g.lineWidth = 2.5; g.strokeStyle = '#fff'; g.stroke();
       g.fillStyle = '#fff'; g.fillText(name, px, py + 1);
     }
@@ -625,6 +635,11 @@ function vLobbyMap(x, z, ry) {
   }).catch(() => {});
   // once everything is built (after the boot hooks, which put the stalls and the stand in place), the illustrated island of the full map
   if (window.TokenFall && TokenFall.on) TokenFall.on('boot', () => setTimeout(() => {
+    if (window.ZoneMaps && ZoneMaps.boardArt) {   // the same top-down lobby as the map that M opens (zone-maps.js)
+      const art = ZoneMaps.boardArt();
+      (document.fonts ? document.fonts.load('700 30px "Fredoka"').catch(() => {}) : Promise.resolve()).then(() => { g.clearRect(0, 0, 768, 480); drawBoardArt(g, 768, 480, art); t.needsUpdate = true; });
+      return;
+    }
     if (!window.WorldMap || !WorldMap.boardArt) return;
     const art = WorldMap.boardArt(), img = new Image();
     img.onload = () => (document.fonts ? document.fonts.load('700 30px "Fredoka"').catch(() => {}) : Promise.resolve()).then(() => {
@@ -637,7 +652,7 @@ function vLobbyMap(x, z, ry) {
   const board = new THREE.Mesh(new THREE.BoxGeometry(W + .06, H + .06, .06), [MAT.darkWood, MAT.darkWood, MAT.darkWood, MAT.darkWood, new THREE.MeshStandardMaterial({ map: t, roughness: .75, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: .15 }), MAT.darkWood]);
   board.position.set(0, 1.05 + Math.sin(.5) * H / 2 - .1, .2); board.rotation.x = -.5; board.castShadow = true; board.userData.dyn = true; board.userData.click = () => WorldMap.open(); grp.add(board);   // dyn: kept out of the static merge, so a click can find it (walk-to.js)   // tilted back, like a park board
   colBox(x - W / 2, z - .4, x + W / 2, z + .4); contact(x, z, 1.3, .5);
-  INTER.push({ x, z: z + 1.3, r: 1.5, label: 'Lobby map', verb: 'Open map', act: () => WorldMap.open() });   // the full-screen isometric map (world-map.js)
+  INTER.push({ x, z: z + 1.3, r: 1.5, label: 'Lobby map', verb: 'Open map', act: () => WorldMap.open() });   // the full-screen top-down map (zone-maps.js, through world-map.js)
 }
 
 // the lobby's fingerpost: a weathered wooden post with a capped top and a brass knob, and four arrow arms pointing the real way to each place
@@ -755,7 +770,8 @@ function vFoliage() {
     const x = rr(-75, 75), z = rr(-75, 75);
     if (Math.abs(x) < V_HALF + 2 && Math.abs(z) < V_HALF + 2 && z > -40) continue;
     if (vWater(x, z, 1.5) || (Math.abs(x) < 12 && z < -40 && z > -60) || (z < -48 && z > -53) || vInRect(V_STATION, x, z, 1.5)) continue;   // nor on the railway or the station (station.js)
-    tree(x, z, rr(1, 1.6), leaves[rnd() * 3 | 0], false); n++;
+    const tz = z < -V_NORTH + 2 && Math.abs(x) < V_ISLAND - 1 ? z + 12 : z;   // past the meadow's far edge: stand on it instead
+    tree(x, tz, rr(1, 1.6), leaves[rnd() * 3 | 0], false); n++;
   }
   for (let i = 0, n = 0; i < 1200 && n < 120; i++) {
     const x = rr(-V_HALF, V_HALF), z = rr(-V_HALF, V_HALF), edge = vPaved(x, z, 2.4) && !vPaved(x, z, .9);
@@ -796,9 +812,10 @@ function vLawnGrass(edgeAt) {
   // the minigame lawn grows grass too, all but the Spot Shot stall's deck (gallery-world.js builds it later, at boot: x +-3.5, z -3.3..+.4 of its spot)
   const STALLS = (V_GAME_SPOTS.stall || []).map(([x, z]) => [x - 3.5, z - 3.3, x + 3.5, z + .45]);
   const step = .34, h = (x, z) => { const v = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return v - Math.floor(v); };
-  for (let z = -V_ISLAND + .4; z < V_ISLAND - .4; z += step) for (let x = -V_ISLAND + .4; x < V_ISLAND - .4; x += step) {
+  const TZ = typeof STATION !== 'undefined' ? STATION.z : -50.4;   // the railway: ballast and sleepers, no grass
+  for (let z = -V_NORTH + .4; z < V_ISLAND - .4; z += step) for (let x = -V_ISLAND + .4; x < V_ISLAND - .4; x += step) {
     const jx = x + (h(x, z) - .5) * step, jz = z + (h(z, x) - .5) * step, e = edgeAt(jx, jz);
-    if (e > .78 || vPaved(jx, jz, .12) || vWater(jx, jz, .25) || vInRect(PLATFORM, jx, jz, .3) || STALLS.some((r) => vInRect(r, jx, jz, .1))) continue;   // the station's lawn grows too, not its raised platform
+    if (e > .78 || Math.abs(jz - TZ) < 1.75 || vPaved(jx, jz, .12) || vWater(jx, jz, .25) || vInRect(PLATFORM, jx, jz, .3) || STALLS.some((r) => vInRect(r, jx, jz, .1))) continue;   // the station's lawn grows too, not its raised platform
     Greenery.tuft(jx, 0, jz, null, (.75 + h(jx * 3, jz) * .55) * (1 - e * .45));
   }
 }
@@ -806,29 +823,54 @@ function vLawnGrass(edgeAt) {
 // Soft shade where the lawn meets something: paths and the plaza, walls, trunks and posts (every collider), the river and pond. Baked once, after the lobby is dressed, into the map the grass shader reads
 // (GRASS_U.uEdge, geometry.js): 1 at the edge, easing to 0 a metre or two out, so detail and shade gather there and the open middle stays calm.
 function vGrassShade() {
-  const N = 384, S = 2 * V_ISLAND, k = N / S, a = new Float32Array(N * N);
-  const splat = (x0, z0, x1, z1, R, amp, dist) => {   // dist(x, z): how far a point is from the shape (0 inside); x0..z1 is its bounding box
-    const i0 = Math.max(0, Math.floor((x0 - R + V_ISLAND) * k)), i1 = Math.min(N - 1, Math.ceil((x1 + R + V_ISLAND) * k));
-    const j0 = Math.max(0, Math.floor((z0 - R + V_ISLAND) * k)), j1 = Math.min(N - 1, Math.ceil((z1 + R + V_ISLAND) * k));
-    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
-      const t = 1 - dist((i + .5) / k - V_ISLAND, (j + .5) / k - V_ISLAND) / R;
-      if (t > 0) a[j * N + i] = Math.max(a[j * N + i], amp * t * t * (3 - 2 * t));
+  // baked twice: over the island, exactly as before, for the layout's own reading (vGrass's random tufts land where they always have), and over the island
+  // and the meadow north of the railway, with the track's ballast as one more edge, for the lawn shader and High's grass
+  const bake = (ox, oz, S, N, more) => {
+    const k = N / S, a = new Float32Array(N * N);
+    const splat = (x0, z0, x1, z1, R, amp, dist) => {   // dist(x, z): how far a point is from the shape (0 inside); x0..z1 is its bounding box
+      const i0 = Math.max(0, Math.floor((x0 - R - ox) * k)), i1 = Math.min(N - 1, Math.ceil((x1 + R - ox) * k));
+      const j0 = Math.max(0, Math.floor((z0 - R - oz) * k)), j1 = Math.min(N - 1, Math.ceil((z1 + R - oz) * k));
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+        const t = 1 - dist((i + .5) / k + ox, (j + .5) / k + oz) / R;
+        if (t > 0) a[j * N + i] = Math.max(a[j * N + i], amp * t * t * (3 - 2 * t));
+      }
+    };
+    const rect = (x0, z0, x1, z1, R, amp) => splat(x0, z0, x1, z1, R, amp, (x, z) => Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(z0 - z, 0, z - z1)));
+    const disc = (cx, cz, r, R, amp) => splat(cx - r, cz - r, cx + r, cz + r, R, amp, (x, z) => Math.max(0, Math.hypot(x - cx, z - cz) - r));
+    rect(...V_PLAZA, 1.7, 1); for (const r of V_ROADS) rect(...r, 1.7, 1);
+    for (const [px, pz, w, d] of V_PATHS) rect(px - w / 2, pz - d / 2, px + w / 2, pz + d / 2, 1.4, .9);
+    rect(...V_RIVER, 1.3, .8); disc(V_POND[0], V_POND[1], V_POND[2], 1.3, .8);
+    for (const c of COL) {
+      if (c.r !== undefined) disc(c.x, c.z, c.r, 1.1, .85);
+      else if (c.ex !== undefined) disc(c.ex, c.ez, Math.min(c.rx, c.rz), 1.1 + Math.abs(c.rx - c.rz), .85);
+      else rect(c.x0, c.z0, c.x1, c.z1, Math.min(c.x1 - c.x0, c.z1 - c.z0) > 3 ? 1.8 : 1.1, c.x1 - c.x0 > 3 ? 1 : .85);
     }
+    if (more) more(rect);
+    return { a, at: (x, z) => { const i = Math.floor((x - ox) * k), j = Math.floor((z - oz) * k); return i < 0 || j < 0 || i >= N || j >= N ? 0 : a[j * N + i]; } };   // the shade at a point, 0-1
   };
-  const rect = (x0, z0, x1, z1, R, amp) => splat(x0, z0, x1, z1, R, amp, (x, z) => Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(z0 - z, 0, z - z1)));
-  const disc = (cx, cz, r, R, amp) => splat(cx - r, cz - r, cx + r, cz + r, R, amp, (x, z) => Math.max(0, Math.hypot(x - cx, z - cz) - r));
-  rect(...V_PLAZA, 1.7, 1); for (const r of V_ROADS) rect(...r, 1.7, 1);
-  for (const [px, pz, w, d] of V_PATHS) rect(px - w / 2, pz - d / 2, px + w / 2, pz + d / 2, 1.4, .9);
-  rect(...V_RIVER, 1.3, .8); disc(V_POND[0], V_POND[1], V_POND[2], 1.3, .8);
-  for (const c of COL) {
-    if (c.r !== undefined) disc(c.x, c.z, c.r, 1.1, .85);
-    else if (c.ex !== undefined) disc(c.ex, c.ez, Math.min(c.rx, c.rz), 1.1 + Math.abs(c.rx - c.rz), .85);
-    else rect(c.x0, c.z0, c.x1, c.z1, Math.min(c.x1 - c.x0, c.z1 - c.z0) > 3 ? 1.8 : 1.1, c.x1 - c.x0 > 3 ? 1 : .85);
-  }
-  const px = new Uint8Array(N * N * 4); for (let i = 0; i < N * N; i++) px[i * 4] = Math.round(255 * a[i]);
+  const island = bake(-V_ISLAND, -V_ISLAND, 2 * V_ISLAND, 384);
+  const SW = V_ISLAND + V_NORTH, TZ = typeof STATION !== 'undefined' ? STATION.z : -50.4;
+  const all = bake(-SW / 2, -V_NORTH, SW, 448, (rect) => rect(-V_ISLAND, TZ - 1.5, V_ISLAND, TZ + 1.5, 1.2, .8));
+  const N = 448, px = new Uint8Array(N * N * 4); for (let i = 0; i < N * N; i++) px[i * 4] = Math.round(255 * all.a[i]);
   const tex = new THREE.DataTexture(px, N, N, THREE.RGBAFormat); tex.minFilter = tex.magFilter = THREE.LinearFilter; tex.generateMipmaps = false; tex.needsUpdate = true;
-  GRASS_U.uEdge.value = tex; GRASS_U.uBox.value.set(-V_ISLAND, -V_ISLAND, S);
-  return (x, z) => { const i = Math.floor((x + V_ISLAND) * k), j = Math.floor((z + V_ISLAND) * k); return i < 0 || j < 0 || i >= N || j >= N ? 0 : a[j * N + i]; };   // the shade at a point, 0-1
+  GRASS_U.uEdge.value = tex; GRASS_U.uBox.value.set(-SW / 2, -V_NORTH, SW);
+  return { edgeAt: island.at, shadeAt: all.at };
+}
+
+// The meadow north of the railway (z -53 to -69): nobody can walk there (the track is the lobby's edge), so it is only ground to look at: wild grass,
+// flower patches, a few bushes and rocks under the trees vFoliage stood there. Its random numbers come from their own stream, so nothing else in the lobby moves
+function vMeadow() {
+  const s0 = seed, d0 = decorSeed; seed = 5150; decorSeed = 2718;
+  const Z0 = -55.6, Z1 = -V_NORTH + 1.6, X = V_ISLAND - 2;   // kept a little off the track and the hem
+  const leaves = [MAT.leafA, MAT.leafB, MAT.leafC], spot = () => [rr(-X, X), rr(Z1, Z0)];
+  for (let i = 0; i < 26; i++) { const [x, z] = spot(); bush(x, z, rr(.8, 1.25), leaves[rnd() * 3 | 0]); }
+  for (let i = 0; i < 14; i++) { const [x, z] = spot(), m = add(new THREE.Mesh(jitterSphere(rr(.25, .5), 1), MAT.stone)); m.scale.y = .6; m.position.set(x, .08, z); }   // low field stones, half sunk
+  // drifts of wild grass and flowers
+  const drifts = Array.from({ length: 16 }, spot);
+  const near = (pts, spread) => () => { const m = pts[rnd() * pts.length | 0], a = rnd() * 6.283, d = spread * Math.sqrt(rnd()); return [m[0] + Math.cos(a) * d, m[1] + Math.sin(a) * d]; };
+  if (!Greenery.on()) { scatter(TX.grassTuft, 110, .75, near(drifts, 3.2), true, true); scatter(TX.clover, 50, .45, near(drifts, 2.2), true); }   // High's blades cover the meadow already
+  TX.flowers.forEach((ft, c) => scatter(ft, 36, .5, near(drifts.filter((_, i) => i % 4 === c), 1.8)));
+  seed = s0; decorSeed = d0;
 }
 
 function buildVillageLobby() {
@@ -847,7 +889,7 @@ function buildVillageLobby() {
   vPromptLab();
   vEvBay();
   buildVillageAI();
-  for (const [x, z, lit] of V_LAMPS) vLamp(x, z, !!lit);
+  for (const [x, z, lit, dx, dz] of V_LAMPS) vLamp(x, z, !!lit, dx, dz);
   for (const [x, z, ry] of [[-6, -8.6, 0], [6, 8.6, Math.PI], [-6, 8.6, Math.PI], [11, -6.5, -Math.PI / 2]]) vSmartBench(x, z, ry);
   for (const f of V_FENCES) vFence(...f);
   for (const [x, z] of [[-12.6, 3.6], [12.6, -3.6], [4.6, -10.8]]) pot(x, z);
@@ -863,7 +905,8 @@ function buildVillageLobby() {
   vRobots();
   vFoliage();
   vSmokePoints();
-  { const edgeAt = vGrassShade(); vGrass(edgeAt); if (Greenery.on()) vLawnGrass(edgeAt); }
+  vMeadow();
+  { const { edgeAt, shadeAt } = vGrassShade(); vGrass(edgeAt); if (Greenery.on()) vLawnGrass(shadeAt); }
   flushContacts();
   vFitTables(tables);   // after the scatter and the grass shade have read them
   if (new URLSearchParams(location.search).get('board') === 'sample') useSampleBoard();

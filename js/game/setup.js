@@ -8,6 +8,43 @@ THREE.CylinderGeometry = smoother(THREE.CylinderGeometry, [[3, 28]]);
 THREE.ConeGeometry = smoother(THREE.ConeGeometry, [[2, 28]]);
 THREE.SphereGeometry = smoother(THREE.SphereGeometry, [[1, 28], [2, 18]]);
 THREE.TorusGeometry = smoother(THREE.TorusGeometry, [[2, 14], [3, 40]]);
+// the world matrices, kept up to date only where something moved. three.js recomposes every object's matrix from its position, rotation and
+// scale on every frame, then multiplies it into the world matrix, for all ~9,000 objects in every zone, moving or not: a third of the frame's
+// CPU. Here an object recomposes only when its position, quaternion or scale differ from what its matrix was last made from, and its world
+// matrix is remade only then, or when its parent's was. Same results as three's own (anything set through .matrix by hand still says so with
+// matrixWorldNeedsUpdate, as three asks), at the cost of ten number compares per still object
+{
+  const P = THREE.Object3D.prototype;
+  // recompose the local matrix only if position, quaternion or scale changed since it was last made (updateMatrix flags the world matrix stale)
+  const local = (o) => {
+    const p = o.position, q = o.quaternion, s = o.scale;
+    let c = o._mc;
+    if (!c) c = o._mc = new Float64Array(10).fill(NaN);
+    if (p.x !== c[0] || p.y !== c[1] || p.z !== c[2] || q._x !== c[3] || q._y !== c[4] || q._z !== c[5] || q._w !== c[6] || s.x !== c[7] || s.y !== c[8] || s.z !== c[9]) {
+      o.updateMatrix();
+      c[0] = p.x; c[1] = p.y; c[2] = p.z; c[3] = q._x; c[4] = q._y; c[5] = q._z; c[6] = q._w; c[7] = s.x; c[8] = s.y; c[9] = s.z;
+    }
+  };
+  P.updateMatrixWorld = function (force) {
+    if (this._zr === true && this.visible === false && !force) return;   // a place not shown (effects.js zoneRoots): brought up to date when it is shown again
+    if (this.matrixAutoUpdate) local(this);
+    if (this.matrixWorldNeedsUpdate || force) {
+      if (this.parent === null) this.matrixWorld.copy(this.matrix); else this.matrixWorld.multiplyMatrices(this.parent.matrixWorld, this.matrix);
+      this.matrixWorldNeedsUpdate = false; force = true;
+    }
+    const ch = this.children;
+    for (let i = 0, n = ch.length; i < n; i++) ch[i].updateMatrixWorld(force);
+  };
+  // getWorldPosition and friends climb to the scene through here: three's own recomposed every ancestor, the scene included, which flagged
+  // the whole scene stale for the next frame (a full remake of every world matrix, any frame anything asked where it was)
+  P.updateWorldMatrix = function (updateParents, updateChildren) {
+    const parent = this.parent;
+    if (updateParents === true && parent !== null) parent.updateWorldMatrix(true, false);
+    if (this.matrixAutoUpdate) local(this);
+    if (parent === null) this.matrixWorld.copy(this.matrix); else this.matrixWorld.multiplyMatrices(parent.matrixWorld, this.matrix);
+    if (updateChildren === true) { const ch = this.children; for (let i = 0, n = ch.length; i < n; i++) ch[i].updateWorldMatrix(false, true); }
+  };
+}
 const canvas = document.getElementById('c');
 // ================= quality tier =================
 // 3 ultra (the High setting: today's look and more: textured grass, leafy bushes and trees, finer props, sharper shadows, up to a pixel ratio of 2),
@@ -22,10 +59,11 @@ const GPU_MAX_TEX = gl.getParameter(gl.MAX_TEXTURE_SIZE);
 if (MOBILE) { const gp = gl.getParameter.bind(gl); gl.getParameter = p => p === gl.MAX_TEXTURE_SIZE ? Math.min(2048, GPU_MAX_TEX) : gp(p); }   // three then halves the 4096 atlases on upload: ~4x less texture memory on phones
 const BENCH_MS = (() => { const t = performance.now(); let s = 0; for (let i = 0; i < 2e6; i++) s += Math.sqrt(i) * Math.sin(i); return performance.now() - t + s * 0; })();   // s * 0 keeps the loop from being optimised away
 const QUALITY = [
+  // lamps: how many of a zone's point lights are lit at once, the nearest to you (capLamps, loop.js): each lit one costs every pixel of every lit surface
   { name: 'low', shadow: 1024, dofTaps: 12, aoTaps: 5, bloomWide: false, lamps: 4, smallCast: .35 },
-  { name: 'mid', shadow: 2048, dofTaps: 24, aoTaps: 8, bloomWide: true, lamps: 99, smallCast: .1 },   // smallCast: below this radius (m) a thing casts no shadow (a 20 cm cup's shadow is a few blurred texels; each caster is a draw in the shadow pass)
-  { name: 'high', shadow: 2048, dofTaps: 36, aoTaps: 10, bloomWide: true, lamps: 99, smallCast: .1 },
-  { name: 'ultra', shadow: 4096, dofTaps: 36, aoTaps: 12, bloomWide: true, lamps: 99, smallCast: .05 },
+  { name: 'mid', shadow: 2048, dofTaps: 24, aoTaps: 8, bloomWide: true, lamps: 10, smallCast: .1 },   // smallCast: below this radius (m) a thing casts no shadow (a 20 cm cup's shadow is a few blurred texels; each caster is a draw in the shadow pass)
+  { name: 'high', shadow: 2048, dofTaps: 36, aoTaps: 10, bloomWide: true, lamps: 12, smallCast: .1 },
+  { name: 'ultra', shadow: 4096, dofTaps: 36, aoTaps: 12, bloomWide: true, lamps: 16, smallCast: .05 },
 ];
 const GFX_KEY = 'tokenfall.quality', GFX_TIER = { low: 0, medium: 2, high: 3 };
 const GFX = (() => { try { const v = localStorage.getItem(GFX_KEY); return GFX_TIER[v] != null ? v : null; } catch (e) { return null; } })();   // the player's choice, or null: picked for the device

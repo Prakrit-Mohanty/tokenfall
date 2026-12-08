@@ -75,7 +75,7 @@ function buildOffice(a) {
   const PZ = Z(5.25) + .35, PW = L(3.3), PC = X(-.5);
   box(PW, .95, .6, MAT.slat, PC, 0, PZ); box(PW + .1, .08, .68, MAT.walnut, PC, .95, PZ);
   box(PW - .1, .04, .04, MAT.ledStrip, PC, .86, PZ + .32, { cast: false });
-  for (let x = -PW / 2 + .25; x <= PW / 2 - .2; x += .42) { const l = add(new THREE.Mesh(jitterSphere(rr(.2, .28), 1), MAT.leafA)); l.position.set(PC + x, 1.12, PZ + rr(-.1, .1)); }
+  for (let x = -PW / 2 + .25; x <= PW / 2 - .2; x += .42) { leafBlob(rr(.2, .28), MAT.leafA, PC + x, 1.12, PZ + rr(-.1, .1)); }
   garlandSwag(PC - PW / 2 + .1, PC + PW / 2 - .1, PZ + .35, .9, .3, 3);
   colBox(PC - PW / 2, Z(5.25), PC + PW / 2, PZ + .35);
   bigPlant(WX - .45, Z(6.2)); bigPlant(WX - .45, Z(7.9));

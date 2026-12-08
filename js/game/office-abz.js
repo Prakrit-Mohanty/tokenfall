@@ -30,7 +30,7 @@ function buildABZ(a) {
 
   // floors: wood everywhere, carpet under the desks, tiles in the pantry and lobby, dark in the bathrooms
   floor(0, -1.46, 20, 16.8, wood, .012, 1.6);
-  for (const r of [[5.81, -1.46, 10.5, 5.16], [7, 6.68, 15.1, 12.63], [6.97, 13.67, 15.95, 16.8], [0, 13.67, 6.97, 16.8], [10.5, -1.46, 15.95, 1.85], [15.95, -1.46, 20, 4.95], [15.95, 10.86, 20, 16.8]]) floor(...r, carpet, .016, 1.5);
+  for (const r of [[5.81, -1.46, 10.5, 5.16], [7, 6.68, 15.1, 12.63], [6.97, 13.67, 15.95, 16.8], [0, 13.67, 6.97, 16.8], [10.5, -1.46, 15.95, 1.85], [15.95, -1.46, 20, 4.95], [15.95, 10.86, 20, 16.8], [10.5, 2.6, 15.6, 6.68]]) floor(...r, carpet, .016, 1.5);
   floor(0, 5.16, 4.32, 11.48, grey, .016, 1.2); floor(4.32, -1.46, 5.81, 5.16, grey, .016, 1.2);
   floor(-4, 9.6, 0, 16, beige, .012, 1.4);
   // this floor is the 15th: the tower's glass drops away below the slab, with the city far beneath
@@ -128,7 +128,8 @@ function buildABZ(a) {
     colCirc(x, z, r + .1);
   };
   const tv = (x, z, ry) => box(1.6, .9, .06, black, x, 1.2, z, { ry });
-  const room = (name, lines, px, pz, ry) => { plate(name, px, 2.6, pz, ry); INTER.push({ x: px + Math.sin(ry) * 1.1, z: pz + Math.cos(ry) * 1.1, r: 1.3, label: name, verb: 'Read', act: () => talk(name, lines) }); };
+  // at: the room's own [x0, y0, x1, y1] on the plan; its middle is where the map puts the room's dot and name (mapAt, zone-maps.js), not the door's plate
+  const room = (name, lines, px, pz, ry, at) => { plate(name, px, 2.6, pz, ry); INTER.push({ x: px + Math.sin(ry) * 1.1, z: pz + Math.cos(ry) * 1.1, r: 1.3, label: name, verb: 'Read', act: () => talk(name, lines), mapAt: at && [X((at[0] + at[2]) / 2), Z((at[1] + at[3]) / 2)] }); };
 
   // ---- north-west: bathrooms, the corridor beside them, the server room ----
   solidF(0, -1.46, 4.32, 2.57, H, black); solidF(0, 2.57, 4.32, 5.16, H, black);
@@ -140,7 +141,7 @@ function buildABZ(a) {
   solidF(2.84, 5.16, 4.32, 8.35, H, wallM);
   box(.06, 2.2, .9, MAT.slat, X(4.32) + .03, 0, Z(6.8)); plate('Server', X(4.32) + .1, 2.6, Z(6.8), Math.PI / 2);
 
-  // ---- pantry: counter along the north wall, two wooden tables, water dispenser, a painting ----
+  // ---- pantry: counter along the north wall, two wooden tables, a painting ----
   // the pantry is glass on the workspace side, with its door there, and glass on the entrance side too
   glass(4.29, 8.35, 4.29, 11.48, 9.9);
   glass(0, 11.48, 4.32, 11.48);
@@ -214,7 +215,6 @@ function buildABZ(a) {
     for (const dx of [-.35, .35]) { box(.44, .05, .42, plank, x + dx, .45, z + .7); box(.44, .5, .05, plank, x + dx, .45, z + .9); for (const [lx, lz] of [[-.19, .52], [.19, .52], [-.19, .88], [.19, .88]]) box(.04, .45, .04, plank, x + dx + lx, 0, z + lz); }
     colBox(x - .7, z - .45, x + .7, z + 1);
   }
-  box(.38, .9, .38, MAT.white, X(4.05), 0, Z(9.2)); const jug = add(new THREE.Mesh(new THREE.CylinderGeometry(.15, .15, .42, 12), new THREE.MeshStandardMaterial({ color: 0x2f4f9e, roughness: .3 }))); jug.position.set(X(4.05), 1.11, Z(9.2)); colCirc(X(4.05), Z(9.2), .3);
   const art = canvasTex(32, 40, (g, W, Hh) => { g.fillStyle = '#f2efe8'; g.fillRect(0, 0, W, Hh); for (let i = 0; i < 14; i++) { g.fillStyle = ['#3a8fb8', '#c83a3a', PAL.plum, '#6ab06a', '#8a4ab0'][i % 5]; g.globalAlpha = .7; g.beginPath(); g.arc(6 + rnd() * 20, 8 + rnd() * 24, 2 + rnd() * 5, 0, 6.3); g.fill(); } g.globalAlpha = 1; });
   const artM = new THREE.MeshStandardMaterial({ map: art });
   const pic = new THREE.Mesh(new THREE.BoxGeometry(.04, 1.1, .9), [artM, black, black, black, black, black]); pic.position.set(X(0) + .04, 1.8, Z(9.6)); add(pic);
@@ -235,16 +235,16 @@ function buildABZ(a) {
 
   // ---- meeting rooms ----
   glass(0, 13.67, 3.47, 13.67, 2.6); glass(3.47, 13.67, 6.97, 13.67, 5.9); glass(3.47, 13.67, 3.47, 16.8); glass(6.97, 13.67, 6.97, 16.8);
-  rtable(X(1.7), Z(15.3)); room('ACE', ['ACE.'], X(1.2), Z(13.67) + .1, 0);
-  mtable(X(5.2), Z(15.3), 1.8, false, 2); tv(X(3.47) + .1, Z(15.3), Math.PI / 2); room('ARENA', ['ARENA.'], X(4.6), Z(13.67) + .1, 0);
+  rtable(X(1.7), Z(15.3)); room('ACE', ['ACE.'], X(1.2), Z(13.67) + .1, 0, [0, 13.67, 3.47, 16.8]);
+  mtable(X(5.2), Z(15.3), 1.8, false, 2); tv(X(3.47) + .1, Z(15.3), Math.PI / 2); room('ARENA', ['ARENA.'], X(4.6), Z(13.67) + .1, 0, [3.47, 13.67, 6.97, 16.8]);
   glass(15.95, 10.86, 20, 10.86); glass(15.95, 10.86, 15.95, 16.8, 11.9);
-  mtable(X(18), Z(14.1), 5.4, true, 5); tv(X(18), Z(16.8) - .2, 0); room('Half Dome', ['Half Dome.'], X(15.95) - .1, Z(13.4), -Math.PI / 2);
+  mtable(X(18), Z(14.1), 5.4, true, 5); tv(X(18), Z(16.8) - .2, 0); room('Half Dome', ['Half Dome.'], X(15.95) - .1, Z(13.4), -Math.PI / 2, [15.95, 10.86, 20, 16.8]);
   glass(15.95, -1.46, 15.95, 2.57, 1.7); glass(15.95, 2.57, 20, 2.57); glass(15.95, 2.57, 15.95, 4.95, 3.75); glass(15.95, 4.95, 20, 4.95);
-  mtable(X(18.1), Z(.55), 4.2, true, 4); tv(X(18.1), Z(-1.46) + .2, 0); room('Black Diamond', ['Black Diamond.'], X(15.95) - .1, Z(.3), -Math.PI / 2);
-  mtable(X(17.6), Z(3.76), 1.6, false, 2); box(.6, .9, L(1.4), MAT.white, X(20) - .4, 0, Z(3.76)); room('Yorker', ['Yorker.'], X(15.95) - .1, Z(2.8), -Math.PI / 2);
+  mtable(X(18.1), Z(.55), 4.2, true, 4); tv(X(18.1), Z(-1.46) + .2, 0); room('Black Diamond', ['Black Diamond.'], X(15.95) - .1, Z(.3), -Math.PI / 2, [15.95, -1.46, 20, 2.57]);
+  mtable(X(17.6), Z(3.76), 1.6, false, 2); box(.6, .9, L(1.4), MAT.white, X(20) - .4, 0, Z(3.76)); room('Yorker', ['Yorker.'], X(15.95) - .1, Z(2.8), -Math.PI / 2, [15.95, 2.57, 20, 4.95]);
   glass(10.5, 1.85, 13.25, 1.85, 11.9); glass(13.25, 1.85, 15.95, 1.85, 14.6); glass(13.25, -1.46, 13.25, 1.85); glass(10.5, -1.46, 10.5, 1.85);
-  mtable(X(11.9), Z(.1), 1.4, false, 1); tv(X(11.9), Z(-1.46) + .2, 0); room('Center Court', ['Center Court.'], X(11.2), Z(1.85) + .1, 0);
-  mtable(X(14.6), Z(.1), 1.4, false, 1); box(.8, 1.5, .4, MAT.white, X(15.2), 0, Z(-1.1)); room('Minecraft', ['Minecraft.'], X(13.9), Z(1.85) + .1, 0);
+  mtable(X(11.9), Z(.1), 1.4, false, 1); tv(X(11.9), Z(-1.46) + .2, 0); room('Center Court', ['Center Court.'], X(11.2), Z(1.85) + .1, 0, [10.5, -1.46, 13.25, 1.85]);
+  mtable(X(14.6), Z(.1), 1.4, false, 1); box(.8, 1.5, .4, MAT.white, X(15.2), 0, Z(-1.1)); room('Minecraft', ['Minecraft.'], X(13.9), Z(1.85) + .1, 0, [13.25, -1.46, 15.95, 1.85]);
 
   // ---- desks: cream benches running north-south, black monitors, grey chairs ----
   // sides: -1 seats on the west side, 1 on the east; a double bench has both
@@ -266,7 +266,7 @@ function buildABZ(a) {
   };
   bench(6.27, -.9, 4.6, [1]); bench(8.9, -.9, 4.6, [-1, 1]);
   box(X(10.2) - X(6.6), .9, .45, MAT.white, (X(6.6) + X(10.2)) / 2, 0, Z(-1.46) + .3); colBox(X(6.6), Z(-1.46), X(10.2), Z(-1.46) + .55);
-  bench(12.1, 3.8, 6.2, [-1, 1]); bench(14.6, 3.8, 6.2, [-1]);
+  bench(12.1, 3.2, 5.6, [-1, 1]); bench(14.6, 3.2, 5.6, [-1]);   // nudged .6 towards Center Court and Minecraft
   bench(7.4, 7.1, 12.2, [1]); bench(10, 7.1, 12.2, [-1, 1]); bench(13.6, 7.1, 12.2, [-1]);
   bench(7.3, 14.1, 16.5, [1]); bench(10.3, 14.1, 16.5, [-1, 1]); bench(13, 14.1, 16.5, [-1, 1]);
 

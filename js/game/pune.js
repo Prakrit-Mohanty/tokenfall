@@ -10,10 +10,11 @@ const PUNE_RX2 = 60;
 const PUNE_ABZ = [92, -4.5];
 const PUNE_CAMPUS = [22, 28, 53, 46];
 const PUNE_GALLI = [104, 25, 112, 50];
-const PUNE_SQUARE = [96, 50, 120, 62];
-const PUNE_ROAD_X = [-160, 260];
+const PUNE_SQUARE = [68, 38.6, 94, 50.3];   // the peepal katta's square, behind the shops west of the galli (in from the 60 street)
+const PUNE_ROAD_X = [-200, 300];   // west, it stops 100 m short of the lobby's island (Pune's zone sits 300 m east of it)
 const PUNE_PARK_AISLE = -6.95;   // Crescent Bay's drive (crescent-bay.js), x from cx: the north kerb is dropped for it
-const PUNE_LANE_X = [-125, 215];   // where the traffic wraps round: 65 m past either end of the road you can walk, well into the haze, so no car pops in or out where you can see it
+const PUNE_LANE_X = [-58.5, 137.5];   // where the main road's traffic turns round: short of the metro-works barricades closing it at either end (pune-city.js)
+const PUNE_SIDE_LANE_Z = [-28, 48.5];   // and the side streets' (their barricades stand at the compound wall)
 const PUNE_LANES = { eastOuter: 12.6, eastInner: 14.6, westInner: 17.4, westOuter: 19.4 };
 const PUNE_TAXI_STANDS = { cb: [5, 8.6], abz: [80, 8.6] };
 const PUNE_TAXI_BAY = PUNE_MZ - 5.05;
@@ -38,26 +39,28 @@ function puneMaterials() {
   const roadTex = (k) => { const t = new THREE.TextureLoader().load(window.ROAD_TEX[k]); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; };
   const concrete = pOnce('roadConcrete', () => std(roadTex('asphalt'), 4, { roughness: .92 }));
   const street = pOnce('roadStreet', () => std(roadTex('street'), 0, { roughness: .92 }));
-  const tabebuia = pOnce('tabebuia', () => std(canvasTex(16, 16, (g) => {
-    g.fillStyle = '#e88ab0'; g.fillRect(0, 0, 16, 16);
-    for (let i = 0; i < 40; i++) { g.fillStyle = ['#f4a8c8', '#c8648c', '#5f8a3a'][i % 3]; g.fillRect(rnd() * 16 | 0, rnd() * 16 | 0, 1, 1); }
+  // the flowering street tree: a gulmohar, flame red-orange blooms over its fern-green leaves (it was a pink tabebuia; the name stayed)
+  const tabebuia = pOnce('gulmohar', () => std(canvasTex(16, 16, (g) => {
+    g.fillStyle = '#e0442a'; g.fillRect(0, 0, 16, 16);
+    for (let i = 0; i < 26; i++) { g.fillStyle = ['#4f8a32', '#3d7428', '#5f9a3a'][i % 3]; g.fillRect(rnd() * 16 | 0, rnd() * 16 | 0, 2, 1); }
+    for (let i = 0; i < 40; i++) { g.fillStyle = ['#ff7a2a', '#c8281e', '#ff9a3a', '#e85a24'][i % 4]; g.fillRect(rnd() * 16 | 0, rnd() * 16 | 0, 1, 1); }
   }, { nearest: true }), 0));
   return { brick, granite, concrete, tabebuia, street };
 }
 
 // ---------------------------------------------------------------- ground: the concrete road, brick footpaths, two side streets
 function puneGround(cx, cz, M) {
-  plane(460, 360, std(TX.concrete, 1.5, { roughness: 1, color: 0x8a8c90 }), cx + 50, -.012, cz + 20, 1.5);
+  plane(500, 300, std(TX.concrete, 1.5, { roughness: 1, color: 0x8a8c90 }), cx + 50, -.012, cz - 5, 1.5);
   const [x0, x1] = PUNE_ROAD_X, rl = x1 - x0, rm = (x0 + x1) / 2;
   plane(rl, 12, M.concrete, cx + rm, .02, cz + PUNE_MZ, 4);
   // lane markings on the main road, kept out of the junctions: a solid double centre line, dashed lines between the two lanes each way, solid edge lines
   const paint = pOnce('roadPaint', () => new THREE.MeshStandardMaterial({ color: 0xf2eee6, roughness: .8 })), amber = pOnce('roadAmber', () => new THREE.MeshStandardMaterial({ color: 0xf0c060, roughness: .8 }));
-  for (const [a, b] of [[x0, PUNE_RX - 6], [PUNE_RX + 6, PUNE_RX2 - 6], [PUNE_RX2 + 6, x1]]) {
+  for (const [a, b] of puneRuns(x0, x1, PUNE_XS.map((sx) => [sx - 6, sx + 6]))) {
     for (const dz of [-.14, .14]) box(b - a, .01, .1, amber, cx + (a + b) / 2, .021, cz + PUNE_MZ + dz, { cast: false });
     for (const dz of [-5.4, 5.4]) box(b - a, .01, .12, paint, cx + (a + b) / 2, .021, cz + PUNE_MZ + dz, { cast: false });
     for (const dz of [-2.4, 2.4]) for (let x = a + 1; x + 3 <= b; x += 6) box(3, .01, .12, paint, cx + x + 1.5, .021, cz + PUNE_MZ + dz, { cast: false });
   }
-  const runs = [[x0, PUNE_RX - 3], [PUNE_RX + 3, PUNE_RX2 - 3], [PUNE_RX2 + 3, x1]];
+  const runs = puneRuns(x0, x1, PUNE_XS.map((sx) => [sx - 3, sx + 3]));
   for (const [a, b] of runs) {
     for (const z of [PUNE_MZ - 7.5, PUNE_MZ + 7.5]) plane(b - a, 3, M.brick, cx + (a + b) / 2, .024, cz + z, 3);
     { const p = a > x0 ? a + 1.8 : a, q = b < x1 ? b - 1.8 : b;   // stopped short of the side streets' own footpaths, so it never cuts across one
@@ -67,16 +70,7 @@ function puneGround(cx, cz, M) {
       for (const [p, q] of cut ? [[a, cut[0]], [cut[1], b]] : [[a, b]]) box(q - p, .16, .22, MAT.concrete, cx + (p + q) / 2, 0, cz + z, { cast: false });
     }
   }
-  for (const sx of [PUNE_RX, PUNE_RX2]) {
-    { const g = new THREE.PlaneGeometry(6, 230); g.rotateX(-Math.PI / 2); const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setY(i, uv.getY(i) * 230 / 9);   // the strip once across, a tile every 9 m along
-      const me = new THREE.Mesh(g, M.street); me.position.set(cx + sx, .021, cz - 5); me.receiveShadow = true; scene.add(me); }
-    for (const s of [-3.9, 3.9]) for (const [z0, z1] of [[-120, PUNE_MZ - 6], [PUNE_MZ + 6, 110]]) plane(1.8, z1 - z0, M.brick, cx + sx + s, .025, cz + (z0 + z1) / 2, 3);
-    // the side streets' footpaths get what the main road's have: a kerb at the road (x ±3) and a pale edging band at the back (x ±4.8)
-    for (const s of [-1, 1]) for (const [z0, z1] of [[-120, PUNE_MZ - 9], [PUNE_MZ + 9, 110]]) {
-      box(.22, .16, z1 - z0, MAT.concrete, cx + sx + s * 3, 0, cz + (z0 + z1) / 2, { cast: false });
-      box(.32, .045, z1 - z0, MAT.concrete, cx + sx + s * 4.96, 0, cz + (z0 + z1) / 2, { cast: false });
-    }
-  }
+  // the side streets, the back streets and their junctions: puneGrid (pune-city.js)
   const yb = pOnce('yb', () => std(canvasTex(8, 2, (g) => { for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? '#1c1c20' : '#f2c418'; g.fillRect(i, 0, 1, 2); } }, { nearest: true }), 1));
   for (const x of [36, 118]) box(.6, .08, 11.6, yb, cx + x, .02, cz + PUNE_MZ, { cast: false });
   // zebra crossings: over the main road either side of each junction and at the khau galli, over each side street at both footpaths
@@ -112,6 +106,35 @@ function graniteWall(M, x0, x1, z, gaps, side, trees) {
     for (let x = a + 1; x < b - .5; x += 1.4) bush(x, z - side * 1.3, rr(.55, .8), [MAT.leafA, MAT.leafC][rnd() * 2 | 0]);
     for (let x = a + 3; x < b - 2; x += 6) tree(x, z - side * 1.6, rr(.9, 1.2), trees, false);
     colBox(a, Math.min(z, z - side * 2.4) - .2, b, Math.max(z, z - side * 2.4) + .2);
+  }
+}
+
+// Skyline Tower's block and Shaniwar Wada trade places across the main road. Each is still built where it was drawn, then turned half round
+// about PUNE_SWAP (a point on the road's centre line), which lands it on the other side, facing the road: Skyline (x 22..52, north) on the Wada's
+// old lot (x -41..-7, south) and the Wada on Skyline's. Everything the builder made moves with it: its meshes (into one group, so mergeStatic
+// and the zone tags see them as one place), its colliders, its interactables, its lights and its faders (their tests look from where you'd be
+// if you were turned too).
+const PUNE_SWAP = [6.625, PUNE_MZ];
+function puneTurned(cx, cz, build) {
+  const A = 2 * (cx + PUNE_SWAP[0]), B = 2 * (cz + PUNE_SWAP[1]);
+  const kids = new Set(scene.children), c0 = COL.length, i0 = INTER.length, f0 = FADERS.length;
+  // High's leaves are batched in world space and built later (Greenery.flush), outside the group below: Greenery turns them the same way.
+  // Paving is tiled from the world grid where it will lie once turned (geometry.js plane), so the Wada's forecourt meets the street's without a seam
+  PLANE_TURN = [A, B];
+  try { Greenery.turned(build, A, B); } finally { PLANE_TURN = null; }
+  const g = new THREE.Group(); g.position.set(A, 0, B); g.rotation.y = Math.PI;
+  for (const o of scene.children.slice()) if (!kids.has(o) && o !== g) g.add(o);   // .add moves it out of the scene, keeping its position as the group's local one
+  scene.add(g); g.updateMatrixWorld(true);
+  for (let i = c0; i < COL.length; i++) {
+    const c = COL[i];
+    if (c.r !== undefined) { c.x = A - c.x; c.z = B - c.z; }
+    else if (c.x0 !== undefined) { const { x0, z0, x1, z1 } = c; c.x0 = A - x1; c.x1 = A - x0; c.z0 = B - z1; c.z1 = B - z0; }
+    else if (c.ex !== undefined) { c.ex = A - c.ex; c.ez = B - c.ez; }
+  }
+  for (let i = i0; i < INTER.length; i++) { INTER[i].x = A - INTER[i].x; INTER[i].z = B - INTER[i].z; }
+  for (let i = f0; i < FADERS.length; i++) {
+    const f = FADERS[i], t = f.test;
+    f.test = () => { if (!hero) return false; const hx = hero.x, hy = hero.y; hero.x = A - hx; hero.y = B - hy; try { return t(); } finally { hero.x = hx; hero.y = hy; } };
   }
 }
 
@@ -153,8 +176,66 @@ function puneTowers(cx, cz, M) {
   // (two square concrete planters stood here, half on the footpath, and caught people walking past the street tree beside one: gone. Their bushes'
   // twelve layout random draws are still taken, so everything built after them stays exactly where it was)
   for (let i = 0; i < 12; i++) rnd();
-  puneBlock(cx + 46.5, front, 11, 12, 22, { facing: 1 });
+  puneBlock(cx + 46.5, front, 11, 12, 22, { facing: 1, shops: false }); for (let i = 0; i < 4; i++) rnd();   // its two shops' draws, still taken: everything after stays put
+  puneBakery(cx + 46.5, front, 11);
   INTER.push({ x: cx + 30, z: front + 1.6, r: 1.8, label: 'Skyline Tower', verb: 'Look', act: () => talk('Skyline Tower', ['Thirty floors of glass. The lifts have a waiting list.', 'A screen in the lobby: "Today\'s town hall: AI at work — what changes, what doesn\'t."']) });
+}
+
+// the bakery on the ground floor of the block east of Skyline Tower: a dark brick front, two big lit windows under maroon and white striped
+// awnings with a scalloped edge, a red-framed glass door between them, a warm yellow neon name over the door, a lamp and a chalk menu either side
+function puneBakery(X, F, W) {
+  const brick = pOnce('bakeryBrick', () => std(canvasTex(32, 32, (g) => {
+    g.fillStyle = '#1e1a1c'; g.fillRect(0, 0, 32, 32);
+    for (let r = 0; r < 8; r++) for (let c = -1; c < 4; c++) { const v = 44 + ((r * 7 + c * 13 + 5) % 16); g.fillStyle = `rgb(${v + 6},${v - 4},${v - 2})`; g.fillRect(c * 8 + (r % 2) * 4 + 1, r * 4 + 1, 7, 3); }
+  }, { nearest: true }), 1.2, { roughness: .9 }));
+  const stripes = pOnce('bakeryAwning', () => std(canvasTex(16, 4, (g) => { for (let i = 0; i < 16; i++) { g.fillStyle = i % 2 ? '#e8dcdc' : '#7a2236'; g.fillRect(i, 0, 1, 4); } }, { nearest: true }), 0, { roughness: .8 }));
+  const red = pOnce('bakeryRed', () => new THREE.MeshStandardMaterial({ color: 0xc8262a, roughness: .5 }));
+  const glow = (draw, w, h) => { const t = canvasTex(w, h, draw, { nearest: false }), m = new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: .55, roughness: .4 }); return m; };
+  // a window: a warm room behind the glass, a white loaf painted on it and a steaming cup
+  const win = pOnce('bakeryWindow', () => glow((g) => {
+    g.fillStyle = '#6a4a2e'; g.fillRect(0, 0, 128, 64); g.fillStyle = '#8a6440'; g.fillRect(0, 40, 128, 24);
+    g.fillStyle = '#4a3220'; for (const x of [14, 50, 86]) { g.fillRect(x, 30, 22, 4); g.fillRect(x + 2, 34, 3, 14); g.fillRect(x + 17, 34, 3, 14); }   // tables
+    g.fillStyle = '#fbf6ee'; g.save(); g.translate(96, 26); g.rotate(-.35); g.beginPath(); g.ellipse(0, 0, 20, 7, 0, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = '#6a4a2e'; g.lineWidth = 1.6; for (const dx of [-9, -2, 5, 12]) { g.beginPath(); g.moveTo(dx - 2, -5); g.lineTo(dx + 2, 4); g.stroke(); } g.restore();
+    g.strokeStyle = '#fbf6ee'; g.lineWidth = 1.5; g.beginPath(); g.arc(30, 52, 7, 0, Math.PI); g.stroke(); g.beginPath(); g.moveTo(22, 52); g.lineTo(38, 52); g.stroke();
+    for (const dx of [26, 32]) { g.beginPath(); g.moveTo(dx, 46); g.quadraticCurveTo(dx + 3, 42, dx, 38); g.stroke(); }
+  }, 128, 64));
+  // the door: lit glass in a red frame, small panes up top
+  const door = pOnce('bakeryDoor', () => glow((g) => {
+    g.fillStyle = '#3a2e26'; g.fillRect(0, 0, 32, 64); g.fillStyle = '#5a4430'; g.fillRect(0, 40, 32, 24);
+    g.fillStyle = '#c8262a'; g.fillRect(0, 0, 32, 2); g.fillRect(0, 62, 32, 2); g.fillRect(0, 0, 2, 64); g.fillRect(30, 0, 2, 64); g.fillRect(15, 18, 2, 46); g.fillRect(0, 18, 32, 2);
+    for (const y of [8]) g.fillRect(0, y, 32, 1); for (const x of [8, 16, 24]) g.fillRect(x, 0, 1, 18);
+    for (const y of [30, 42, 54]) { g.fillRect(0, y, 32, 1); } for (const x of [8, 24]) g.fillRect(x, 18, 1, 46);
+  }, 32, 64));
+  const menu = pOnce('bakeryMenu', () => glow((g) => {
+    g.fillStyle = '#26282c'; g.fillRect(0, 0, 32, 48); g.fillStyle = '#f2ead8'; g.fillRect(8, 4, 16, 2);
+    const dots = ['#e8902a', '#d8402e', '#f2c84a', '#a8642e', '#e8902a'];
+    for (let i = 0; i < 5; i++) { g.fillStyle = dots[i]; g.beginPath(); g.arc(6, 12 + i * 7.5, 2.4, 0, 6.3); g.fill(); g.fillStyle = '#cfc8b8'; g.fillRect(11, 11 + i * 7.5, 13, 1); g.fillRect(11, 13 + i * 7.5, 9, 1); g.fillRect(26, 11 + i * 7.5, 3, 2); }
+  }, 32, 48));
+  const neon = pOnce('bakeryNeon', () => { const t = canvasTex(512, 96, (g) => {
+    g.font = 'italic 600 64px Georgia, "Times New Roman", serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.shadowColor = '#ffd84a'; g.shadowBlur = 18; g.fillStyle = '#fff07a'; g.fillText('Token Bakery', 256, 50); g.shadowBlur = 6; g.fillText('Token Bakery', 256, 50);
+  }); return new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false }); });
+  const lamp = pOnce('bakeryLamp', () => glowStrip(0xffe2a8));
+
+  const z = F + .06, ww = (W - 3) / 2, wl = X - W / 2 + ww / 2 + .15, wr = X + W / 2 - ww / 2 - .15;
+  box(W, 3.1, .1, brick, X, 0, F + .01, { cast: false });   // the brick front of the ground floor
+  for (const wx of [wl, wr]) {
+    box(ww, 1.9, .03, win, wx, .45, z + .02, { cast: false });   // the lit window
+    box(ww + .1, .1, .12, MAT.charcoal, wx, .4, z + .02, { cast: false }); for (let k = 0; k <= 3; k++) box(.07, 1.95, .1, MAT.charcoal, wx - ww / 2 + k * ww / 3, .42, z + .03, { cast: false });   // its frame and mullions
+    // the awning: a striped sheet sloping out and down, its scalloped edge, the steel rail at its foot
+    const a = add(new THREE.Mesh(new THREE.BoxGeometry(ww + .3, .05, 1.3), stripes)); a.position.set(wx, 2.62, F + .62); a.rotation.x = .5;
+    const lip = F + .62 + Math.cos(.5) * .65, ly = 2.62 - Math.sin(.5) * .65;
+    for (let k = 0; k < 9; k++) { const sc = add(new THREE.Mesh(new THREE.CylinderGeometry(.17, .17, .03, 10, 1, false, 0, Math.PI), stripes)); sc.rotation.x = Math.PI / 2; sc.rotation.y = 0; sc.position.set(wx - (ww + .3) / 2 + (k + .5) * (ww + .3) / 9, ly - .02, lip); }
+    box(ww + .4, .05, .05, MAT.charcoal, wx, ly - .02, lip + .02, { cast: false });
+  }
+  box(1.5, 2.3, .03, door, X, 0, z + .02, { cast: false }); box(1.7, .1, .1, red, X, 2.3, z + .02, { cast: false });   // the door and its red head
+  const n = add(new THREE.Mesh(new THREE.PlaneGeometry(2.5, .47), neon), undefined, false); n.position.set(X, 2.72, F + .1);   // narrower than the gap between the awnings   // the neon name over the door
+  for (const s2 of [-1, 1]) {
+    box(.16, .5, .1, lamp, X + s2 * 1.25, 1.75, z + .03, { cast: false }); box(.2, .06, .14, MAT.charcoal, X + s2 * 1.25, 2.25, z + .03, { cast: false });   // a wall lamp
+    box(.5, .75, .03, menu, X + s2 * 1.25, .55, z + .03, { cast: false }); box(.56, .81, .02, MAT.charcoal, X + s2 * 1.25, .52, z + .015, { cast: false });   // a menu board
+  }
+  INTER.push({ x: X, z: F + 1.5, r: 1.8, label: 'Token Bakery', verb: 'Buy', act: () => talk('Token Bakery', ['Fresh pav, khari and nankhatai, out of the oven at seven.', 'The baker trusts his nose over any timer. "A timer never smelled a burnt khari."', 'Today\'s special: a cream roll the size of your forearm, ₹25.']) });
 }
 
 // a fuel station on the corner before ABZ: a canopy, two pump islands, a price board and a kiosk
@@ -162,12 +243,12 @@ function puneTowers(cx, cz, M) {
 // dusk, two islands with yellow and black kerb ends and striped bollards, two modern dispensers on each (a lit price display, a nozzle in its
 // holster, the hose hanging in a loop), the kiosk with a striped awning and a lit sign, and the price totem by the road
 function puneFuel(cx, cz) {
-  const x = cx + 70, z = cz + 1, teal = pOnce('fuelTeal', () => new THREE.MeshStandardMaterial({ color: 0x2a8a8a, roughness: .5 }));
+  const x = cx + 72, z = cz + 1, teal = pOnce('fuelTeal', () => new THREE.MeshStandardMaterial({ color: 0x2a8a8a, roughness: .5 }));
   const orange = pOnce('fuelOrange', () => new THREE.MeshStandardMaterial({ color: 0xf08a2e, roughness: .5 })), rubber = pOnce('fuelHose', () => new THREE.MeshStandardMaterial({ color: 0x24262a, roughness: .7 }));
   const panel = pOnce('fuelPanel', () => glowStrip(0xfff3dc)), display = pOnce('fuelDisplay', () => glowStrip(0x9ff0c8));
   const yb = pOnce('yb', () => std(canvasTex(8, 2, (g) => { for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? '#1c1c20' : '#f2c418'; g.fillRect(i, 0, 1, 2); } }, { nearest: true }), 1));
   const redWhite = pOnce('fuelBollard', () => std(canvasTex(2, 8, (g) => { for (let i = 0; i < 8; i++) { g.fillStyle = (i >> 1) % 2 ? '#ffffff' : '#d8402e'; g.fillRect(0, i, 2, 1); } }, { nearest: true }), 1));
-  plane(14, 12, MAT.concrete, x, .021, z, 1.5);
+  plane(12, 12, MAT.concrete, x, .021, z, 1.5);   // its apron, clear of the side street's footpath (x 65.1) and ABZ's forecourt (x 79)
   // the canopy: its slab, the fascia in teal with an orange line, the name on the front, the light panels under it
   box(13, .7, 8.5, MAT.white, x, 4.6, z); box(13.1, .25, 8.6, teal, x, 4.6, z); box(13.12, .08, 8.62, orange, x, 4.86, z);
   ledSign(['TOKEN FUEL'], '#ffffff', x, 4.98, z + 4.32, 3.4, .42, 0, [256, 32], PLAIN);
@@ -214,34 +295,7 @@ function puneCampus(cx, cz, M) {
   INTER.push({ x: mx, z: mz + 4, r: 2, label: 'Tech Park', verb: 'Look', act: () => talk('Tech Park', ['A glass office floating on white columns. The shade underneath is the best spot on the street at 2 pm.', 'Through the glass: rows of people in meetings about meetings.']) });
 }
 
-function puneViaduct(cx, cz) {
-  const z = cz + PUNE_MZ, x0 = cx - 58, x1 = cx + 8, len = x1 - x0;
-  // (no pillars: the deck runs clear over the road in front of Crescent Bay)
-  box(len, 1.2, 8, MAT.concrete, (x0 + x1) / 2, 8, z); for (const s of [-1, 1]) box(len, 1, .3, MAT.concrete, (x0 + x1) / 2, 9.2, z + s * 3.85);
-  box(len, .2, .2, MAT.metal, (x0 + x1) / 2, 9.4, z, { cast: false });
-}
-
-// the south side: a continuous row of taller blocks with shops, broken by the side streets, the campus and the khau galli
-function puneSouthRow(cx, cz) {
-  const gaps = [[PUNE_RX - 5, PUNE_RX + 5], [PUNE_RX2 - 5, PUNE_RX2 + 5], [PUNE_CAMPUS[0] - 4, PUNE_CAMPUS[2] + 3], [PUNE_GALLI[0], PUNE_GALLI[2]]];
-  let x = -58;
-  while (x < 148) {
-    const w = rr(9, 14), mid = x + w / 2, gap = gaps.find(([a, b]) => mid + w / 2 > a && mid - w / 2 < b);
-    if (gap) { x = gap[1] + .2; continue; }
-    puneBlock(cx + mid, cz + PUNE_MZ + 9, w - .3, rr(10, 13), rr(14, 28));
-    x += w;
-  }
-  for (let x2 = -50; x2 < 145; x2 += rr(12, 16)) if (!(x2 > PUNE_SQUARE[0] - 6 && x2 < PUNE_SQUARE[2] + 4) && !(x2 > PUNE_CAMPUS[0] - 6 && x2 < PUNE_CAMPUS[2] + 6) && Math.abs(x2 - PUNE_RX2) > 9) puneBlock(cx + x2, cz + PUNE_MZ + 34, rr(10, 14), 10, rr(26, 40), { shops: false });
-  for (const [a, b] of [[PUNE_GALLI[0] - 7, PUNE_GALLI[0]], [PUNE_GALLI[2], PUNE_GALLI[2] + 7]]) puneBlock(cx + (a + b) / 2, cz + PUNE_GALLI[1] + 13, b - a, 11, rr(9, 13), { shops: false });
-}
-
-function puneNorthBlocks(cx, cz) {
-  for (const [x, z, w, d, h, o] of [[-38, -6, 10, 14, 16, { side: MAT.cladding }], [-14, -22, 14, 8, 14, { floors: 4, fins: 2.5 }], [2.5, -24, 11, 7, 18, { floors: 5 }], [42, -26, 14, 8, 24, { floors: 7, fins: 3 }], [74, -24, 12, 8, 20, {}], [114, -10, 14, 12, 22, { fins: 2.5 }], [134, -10, 12, 12, 16, { side: MAT.cladding }], [114, -32, 16, 10, 30, { floors: 8 }], [138, -30, 14, 10, 26, {}]])
-    officeBlock(cx + x, cz + z, w, d, h, { ...o, front: rnd() < .5 ? MAT.glass : MAT.glassLit });
-}
-
 // ---------------------------------------------------------------- the rest of the city, out to the fog
-const PUNE_BACK_STREETS = [['x', -46, -160, 260], ['x', 74, -160, 260], ['z', -80, -140, 190], ['z', 180, -140, 190]];
 
 // a cheap distant building: glass office, banded apartment block, or a tower with a crown
 function puneFiller(x, z, w, d, h, M) {
@@ -256,25 +310,6 @@ function puneFiller(x, z, w, d, h, M) {
   } else {
     faceBox(w * .8, h * 1.3, d * .8, [MAT.glass, MAT.glass, MAT.roofFlat, MAT.glass, MAT.glass, MAT.glass], x, 0, z);
     box(w * .5, 3, d * .5, MAT.white, x, h * 1.3, z); box(.2, 4, .2, MAT.metal, x, h * 1.3 + 3, z);
-  }
-}
-
-function puneCityFill(cx, cz, M) {
-  for (const [axis, at, a, b] of PUNE_BACK_STREETS) {
-    if (axis === 'x') { plane(b - a, 10, M.concrete, cx + (a + b) / 2, .019, cz + at, 4); for (const s of [-4.1, 4.1]) plane(b - a, 1.8, M.brick, cx + (a + b) / 2, .022, cz + at + s, 3); }
-    else { plane(10, b - a, M.concrete, cx + at, .019, cz + (a + b) / 2, 4); for (const s of [-4.1, 4.1]) plane(1.8, b - a, M.brick, cx + at + s, .022, cz + (a + b) / 2, 3); }
-  }
-  const streets = PUNE_BACK_STREETS.map(([axis, at]) => (axis === 'x' ? [-1e9, at - 6, 1e9, at + 6] : [at - 6, -1e9, at + 6, 1e9]))
-    .concat([PUNE_RX, PUNE_RX2].map((sx) => [sx - 6, -1e9, sx + 6, 1e9]), [[-1e9, PUNE_MZ - 9, 1e9, PUNE_MZ + 9]]);
-  const hits = (r, x0, z0, x1, z1) => r[0] < x1 && r[2] > x0 && r[1] < z1 && r[3] > z0;
-  const taken = (x0, z0, x1, z1) => WALK.some((w) => w[0] < cx + 400 && hits(w, x0 - 1.5, z0 - 1.5, x1 + 1.5, z1 + 1.5))
-    || COL.some((c) => (c.r !== undefined ? c.x > x0 - c.r - 1 && c.x < x1 + c.r + 1 && c.z > z0 - c.r - 1 && c.z < z1 + c.r + 1 : c.x0 !== undefined && hits([c.x0, c.z0, c.x1, c.z1], x0 - 1, z0 - 1, x1 + 1, z1 + 1)))
-    || streets.some((s) => hits([cx + s[0], cz + s[1], cx + s[2], cz + s[3]], x0, z0, x1, z1));
-  for (let gx = -160; gx < 260; gx += 17) for (let gz = -150; gz < 200; gz += 17) {
-    const w = rr(10, 14), d = rr(10, 14), x = cx + gx + rr(0, 15 - w), z = cz + gz + rr(0, 15 - d);
-    if (taken(x - w / 2, z - d / 2, x + w / 2, z + d / 2)) continue;
-    const far = Math.hypot(gx - 45, gz - 20), h = rr(12, 30) + Math.min(24, far / 8);
-    puneFiller(x, z, w, d, h, M);
   }
 }
 
@@ -303,7 +338,7 @@ function puneGalli(cx, cz) {
 
 function puneABZ(cx, cz) {
   const [ax, az] = PUNE_ABZ, tf = finTower(cx + ax, cz + az);
-  plane(30, 11.5, cbStone(), cx + ax, .018, cz + az + 5.6, 2);   // the forecourt in Crescent Bay's sandy stone tiles, not the lobby's pastel pavers
+  plane(26, 11.5, cbStone(), cx + ax, .018, cz + az + 5.6, 2);   // the forecourt in Crescent Bay's sandy stone tiles, not the lobby's pastel pavers
   for (const x of [-12, -6.6, 6.6, 12]) { treeGrate(cx + ax + x, tf + 3, 1.3); palm(cx + ax + x, tf + 3, rr(3.2, 3.8)); }   // each palm in an iron grate, like the street trees
   ledSign(['ABZ'], '#9fd8ff', cx + ax, 2.15, tf + .45, 2.4, .5);
   portal(cx + ax, tf + 1.6, 0x9fd8ff, 'pune', 'abz', 'ABZ Office');
@@ -314,15 +349,15 @@ function puneABZ(cx, cz) {
 
 // ---------------------------------------------------------------- street furniture, parked autos, traffic
 function puneStreet(cx, cz) {
-  const nz = cz + PUNE_MZ - 7.3, sz = cz + PUNE_MZ + 7.3, nearStreet = (x) => Math.abs(x - PUNE_RX) < 6 || Math.abs(x - PUNE_RX2) < 6;
-  for (let x = -52; x < 146; x += 14) {
+  const nz = cz + PUNE_MZ - 7.3, sz = cz + PUNE_MZ + 7.3, nearStreet = (x) => PUNE_XS.some((sx) => Math.abs(x - sx) < 6);
+  for (let x = -60; x < 138; x += 14) {
     if (!nearStreet(x) && Object.values(PUNE_TAXI_STANDS).every(([sx]) => Math.abs(x - sx) > 3)) streetLight(cx + x, cz + PUNE_MZ - 6.55, 0, 1);   // at the kerb, arm over the road: the footpath behind it stays clear
     if (!nearStreet(x + 7) && Math.abs(x + 7 - (PUNE_GALLI[0] + PUNE_GALLI[2]) / 2) > 6) streetLight(cx + x + 7, cz + PUNE_MZ + 6.55, 0, -1);
   }
   busStop(cx + 112, nz - .6);
   const parked = (x, z, ry, c) => { const a = autoRickshaw(c); a.position.set(x, 0, z); a.rotation.y = ry; colBox(x - 1.5, z - .75, x + 1.5, z + .75); };
   for (const x of [26, 29.3, 44, 47.3]) parked(cx + x, cz + PUNE_MZ - 5.35, Math.PI / 2, rnd() < .85 ? PAL.gold : PAL.sage);
-  for (const x of [-36, -32.7, -20, -16.7, 70, 73.3, 92]) parked(cx + x, cz + PUNE_MZ + 5.35, -Math.PI / 2, rnd() < .85 ? PAL.gold : PAL.sage);
+  for (const x of [-54, -50.7, -2, 1.3, 70, 73.3, 92])   // (clear of Shaniwar Wada's gate at x -24) parked(cx + x, cz + PUNE_MZ + 5.35, -Math.PI / 2, rnd() < .85 ? PAL.gold : PAL.sage);
   bins(cx + 104, nz - .9); bins(cx - 6, sz + 1);
   for (const [x, z] of [[cx + 106.4, nz - .9], [cx - 3.6, sz + 1]]) { streetProp('hydrant', x, 0, z, 0); colCirc(x, z, .25); }   // a fire hydrant by each pair of bins
   const M = cz + PUNE_MZ, J1 = cx + PUNE_RX, J2 = cx + PUNE_RX2, [x0, x1] = PUNE_LANE_X, L = PUNE_LANES;
@@ -331,13 +366,16 @@ function puneStreet(cx, cz) {
   // the cars in traffic take turns from one fixed rotation, so every model shows up as often as the others (two each), spread out instead of bunched
   const ROTA = ['creta', 'm4', 'scorpio', 'eeco', 'omni', 'bmw', 'jesko', 'cybertruck'];
   let rota = 0; const nextCar = () => ROTA[rota++ % ROTA.length];
-  lane('x', cz + L.eastOuter, 1, cx + x0, cx + x1, eastStops, 'ew', [[cx - 30, nextCar()], [cx + 40, 'auto', PAL.gold], [cx + 100, nextCar()], [cx + 72, nextCar()], [cx + 130, 'evel']]);
-  lane('x', cz + L.eastInner, 1, cx + x0, cx + x1, eastStops, 'ew', [[cx - 10, nextCar()], [cx + 70, nextCar()], [cx + 125, 'auto', PAL.sage], [cx + 100, nextCar()], [cx - 40, 'evel']]);
-  lane('x', cz + L.westInner, -1, cx + x1, cx + x0, westStops, 'ew', [[cx + 120, nextCar()], [cx + 20, 'auto', PAL.gold], [cx + 80, nextCar()], [cx - 20, nextCar()], [cx + 60, 'evel']]);
-  lane('x', cz + L.westOuter, -1, cx + x1, cx + x0, westStops, 'ew', [[cx + 95, 'auto', PAL.sage], [cx - 20, nextCar()], [cx + 50, nextCar()], [cx + 130, nextCar()], [cx + 160, 'evel']]);   // Evel Knievel, riding the main road
-  for (const [J, cars] of [[J1, [[cz - 40, nextCar()], [cz + 40, 'auto', PAL.gold]]], [J2, [[cz - 20, 'auto', PAL.gold], [cz + 55, nextCar()]]]]) {
-    lane('z', J - 1.5, 1, cz - 70, cz + 80, M - 9.7, 'ns', cars);
-    lane('z', J + 1.5, -1, cz + 80, cz - 70, M + 9.7, 'ns', cars.map(([s, k, c]) => [s + 30, ROTA.includes(k) ? nextCar() : k, c ^ 0x202020]));   // the other way: its own cars from the rotation
+  const eo = lane('x', cz + L.eastOuter, 1, cx + x0, cx + x1, eastStops, 'ew', [[cx - 30, nextCar()], [cx + 40, 'auto', PAL.gold], [cx + 100, nextCar()], [cx + 72, nextCar()], [cx + 130, 'evel']]);
+  const ei = lane('x', cz + L.eastInner, 1, cx + x0, cx + x1, eastStops, 'ew', [[cx - 10, nextCar()], [cx + 70, nextCar()], [cx + 125, 'auto', PAL.sage], [cx + 100, nextCar()], [cx - 40, 'evel']]);
+  const wi = lane('x', cz + L.westInner, -1, cx + x1, cx + x0, westStops, 'ew', [[cx + 120, nextCar()], [cx + 20, 'auto', PAL.gold], [cx + 80, nextCar()], [cx - 20, nextCar()], [cx + 60, 'evel']]);
+  const wo = lane('x', cz + L.westOuter, -1, cx + x1, cx + x0, westStops, 'ew', [[cx + 95, 'auto', PAL.sage], [cx - 20, nextCar()], [cx + 50, nextCar()], [cx + 130, nextCar()], [cx - 45, 'evel']]);   // Evel Knievel, riding the main road
+  eo.turn = wo; wo.turn = eo; ei.turn = wi; wi.turn = ei;   // the main road is closed at both ends: the cars turn round there, outer lane to outer lane
+  for (const [J, cars] of [[J1, [[cz - 22, nextCar()], [cz + 40, 'auto', PAL.gold]]], [J2, [[cz - 20, 'auto', PAL.gold], [cz + 44, nextCar()]]]]) {
+    const [za, zb] = PUNE_SIDE_LANE_Z.map((v) => cz + v);
+    const a = lane('z', J - 1.5, 1, za, zb, M - 9.7, 'ns', cars);
+    const b = lane('z', J + 1.5, -1, zb, za, M + 9.7, 'ns', cars.map(([s, k, c]) => [s + 30 < zb ? s + 30 : s - 30, ROTA.includes(k) ? nextCar() : k, c ^ 0x202020]));
+    a.turn = b; b.turn = a;   // at a barricade each car U-turns into the other way's lane (city.js)   // the other way: its own cars from the rotation
   }
   // Low graphics (setup.js DETAIL 0): half the traffic. Every car is still made (the layout's random numbers stay the same); every other one is parked out of sight
   if (DETAIL === 0) for (const L of traffic.lanes) L.cars = L.cars.filter((v, i) => { if (i % 2) { v.g.visible = false; return false; } return true; });
@@ -350,11 +388,12 @@ const PUNE_BILLBOARDS = [[-27, 8.2, ['LEARN AI', 'one token at a time']], [124, 
 
 function puneTreeRows(cx, cz, M) {   // the street trees stand mid-footpath (3 m wide, kerb at 6.1 m from the road's centre line), so their 1.3 m surrounds stay off the kerb
   const keep = (x, avoid) => avoid.every(([a, r]) => Math.abs(x - a) > r);
-  const lights = (base) => Array.from({ length: 16 }, (_, k) => [base + k * 14, 1.6]);
-  const north = [[PUNE_RX, 7], [PUNE_RX2, 7], [-6.5, 17], [80, 3.5], [112, 3], ...PUNE_CARTS.map(([x]) => [x, 2.5]), ...lights(-52), ...PUNE_BILLBOARDS.map(([x]) => [x, 4])];   // no tree in front of a billboard
-  const south = [[PUNE_RX, 7], [PUNE_RX2, 7], [108, 6], [45.5, 6], ...PUNE_CARTS.map(([x]) => [x, 2.5]), ...lights(-45)];
-  for (let x = -20; x < 136; x += 9) if (keep(x, north)) { treeGrate(cx + x, cz + PUNE_MZ - 7.5, 1.3); tree(cx + x, cz + PUNE_MZ - 7.5, rr(.85, 1.1), [MAT.leafA, MAT.leafC, M.tabebuia][rnd() * 3 | 0], false); colCirc(cx + x, cz + PUNE_MZ - 7.5, .35); }
-  for (let x = -54; x < 140; x += 9) if (keep(x, south)) { treeGrate(cx + x, cz + PUNE_MZ + 7.5, 1.3); tree(cx + x, cz + PUNE_MZ + 7.5, rr(.85, 1.1), [MAT.leafA, MAT.leafB, M.tabebuia][rnd() * 3 | 0], false); colCirc(cx + x, cz + PUNE_MZ + 7.5, .35); }
+  const lights = (base) => Array.from({ length: 23 }, (_, k) => [base + k * 14, 1.6]);
+  const avoid = PUNE_XS.map((sx) => [sx, 7]);
+  const north = [...avoid, [-6.5, 17], [80, 3.5], [112, 3], ...PUNE_CARTS.map(([x]) => [x, 2.5]), ...lights(-60), ...PUNE_BILLBOARDS.map(([x]) => [x, 4])];   // no tree in front of a billboard
+  const south = [...avoid, [108, 6], [45.5, 6], [-24, 9], ...PUNE_CARTS.map(([x]) => [x, 2.5]), ...lights(-53)];   // none in front of Shaniwar Wada's gate
+  for (let x = -58; x < 138; x += 9) if (keep(x, north) && !(x > -26 && x < -20)) { treeGrate(cx + x, cz + PUNE_MZ - 7.5, 1.3); tree(cx + x, cz + PUNE_MZ - 7.5, rr(.85, 1.1), [MAT.leafA, MAT.leafC, M.tabebuia][rnd() * 3 | 0], false); colCirc(cx + x, cz + PUNE_MZ - 7.5, .35); }
+  for (let x = -58; x < 138; x += 9) if (keep(x, south)) { treeGrate(cx + x, cz + PUNE_MZ + 7.5, 1.3); tree(cx + x, cz + PUNE_MZ + 7.5, rr(.85, 1.1), [MAT.leafA, MAT.leafB, M.tabebuia][rnd() * 3 | 0], false); colCirc(cx + x, cz + PUNE_MZ + 7.5, .35); }
 }
 
 function puneCart(cx, cz, [x, z, name, colour, lines]) {
@@ -426,7 +465,7 @@ function puneKickDock(x, z) {
 
 function punePolesAndWires(cx, cz) {
   const z = cz + PUNE_MZ + 8.6, xs = [];
-  for (let x = -50; x < 140; x += 18) if (Math.abs(x - PUNE_RX) > 6 && Math.abs(x - PUNE_RX2) > 6 && Math.abs(x - 108) > 6) xs.push(cx + x);
+  for (let x = -50; x < 140; x += 18) if (PUNE_XS.every((sx) => Math.abs(x - sx) > 6) && Math.abs(x - 108) > 6) xs.push(cx + x);
   for (const x of xs) { box(.2, 8, .2, MAT.concrete, x, 0, z); box(1.4, .12, .12, MAT.metal, x, 7.4, z); colCirc(x, z, .15); }
   const pts = [];
   for (let i = 1; i < xs.length; i++) for (const dz of [-.6, 0, .6]) for (let k = 0; k < 8; k++) {
@@ -485,7 +524,7 @@ function bikeTaxi(cx, cz) {
   park('cb');
   traffic.blockers.push(() => (S.mode === 'idle' ? null : { x: g.position.x, z: g.position.z }));
   // Prakrit and his bike are solid: nobody walks through him, parked or riding (except you, sitting on the back)
-  const body = { x: 1e9, z: 1e9, r: .75 }; COL.push(body);
+  const body = { x: 1e9, z: 1e9, r: .75, dyn: true }; COL.push(body);   // dyn: it moves (geometry.js colIndex keeps it out of the cells)
 
   // out into the lane for your direction. Eastbound is the near side: out, along, back in. Westbound is across the divider, so no cutting over
   // diagonally: out into the near lane heading east, a U-turn into the far side, along it past the stand, a second U-turn back, and in
@@ -654,24 +693,22 @@ const cbStone = () => pOnce('cbStone', () => { const t = new THREE.TextureLoader
 function buildPune(a) {
   const { cx, cz } = a;
   areaShell(a, MAT.paver, cbStone(), false, false, [8, 5.84]);   // the way home sits outside Crescent Bay's compound wall, on the strip of stone before the footpath   // the ground round Crescent Bay: the forecourt's stone tiles, not grey concrete
+  TREE_PASTEL = false; TREE_STREET_FADE = true;   // props.js tree(): gulmohars, not pastel canopies, and street trees that fade out of your way
   withSideRandom(() => {
     const M = puneMaterials();
     puneGround(cx, cz, M);
     // Crescent Bay paves its own plot and the strip outside its gates (crescent-bay.js); a pale edging band where that strip meets the side street's footpath
     box(.32, .045, 7.9, MAT.concrete, cx + 9.54, 0, cz + .65, { cast: false });
-    WALK.push([cx - 24, cz - 14, cx + 130, cz + PUNE_MZ - 6], [cx - 55, cz + PUNE_MZ - 6, cx + 145, cz + PUNE_MZ + 9]);
-    WALK.push([cx + PUNE_GALLI[0], cz + PUNE_GALLI[1] - 1, cx + PUNE_GALLI[2], cz + PUNE_GALLI[3] + 1], [cx + PUNE_SQUARE[0], cz + PUNE_SQUARE[1], cx + PUNE_SQUARE[2], cz + PUNE_SQUARE[3]]);
-    WALK.push([cx + PUNE_CAMPUS[0] - 2, cz + PUNE_MZ + 9, cx + PUNE_CAMPUS[2] + 2, cz + PUNE_CAMPUS[3] + .5]);
-    for (const sx of [PUNE_RX, PUNE_RX2]) WALK.push([cx + sx - 5, cz - 34, cx + sx + 5, cz - 14]);
-    WALK.push([cx + PUNE_RX2 - 5, cz + PUNE_MZ + 9, cx + PUNE_RX2 + 5, cz + 50]);
+    // the whole patch is walkable (pune-city.js): buildings and walls are what stop you, and the compound wall round its edge
+    { const [a, b, c, d] = PUNE_WALK_BOX; WALK.push([cx + a, cz + b, cx + c, cz + d]); }
+    puneGrid(cx, cz, M);
     crescentBay(cx, cz);   // Calfus at 35 Crescent Bay, rebuilt from the team's photos: its lift goes up to the HQ floor (crescent-bay.js)
     puneABZ(cx, cz);
-    puneTowers(cx, cz, M);
+    puneTurned(cx, cz, () => puneTowers(cx, cz, M));   // over the road, on Shaniwar Wada's old lot (PUNE_SWAP)
     puneFuel(cx, cz);
     puneCampus(cx, cz, M);
     puneGalli(cx, cz);
-    puneSouthRow(cx, cz);
-    puneNorthBlocks(cx, cz);
+    puneBlocks(cx, cz, M);   // the societies, shops and the mandai (pune-city.js)
     puneStreet(cx, cz);
     PUNE_CARTS.forEach((c) => puneCart(cx, cz, c));
     puneParkedTwoWheelers(cx, cz);
@@ -679,16 +716,59 @@ function buildPune(a) {
     puneBillboards(cx, cz);
     puneTreeRows(cx, cz, M);
     PUNE_TAXI = bikeTaxi(cx, cz);
-    puneCityFill(cx, cz, M);
-    for (const [x, z] of [[20, -8], [108, 2], [79, -12], [-27.5, 4.2], [54, -8]]) { treeGrate(cx + x, cz + z, 2); tree(cx + x, cz + z, rr(1, 1.3), [MAT.leafA, MAT.leafC, M.tabebuia][rnd() * 3 | 0]); }
+    puneTurned(cx, cz, () => puneHeritage(cx, cz));     // Shaniwar Wada's gate and garden (pune-heritage.js), over the road on Skyline Tower's old lot
+    puneOuterCity(cx, cz, M);
+    for (const [x, z] of [[-40, 46], [108, 2], [79, -12], [-27.5, 4.2], [-8, 47]]) { treeGrate(cx + x, cz + z, 2); tree(cx + x, cz + z, rr(1, 1.3), [MAT.leafA, MAT.leafC, M.tabebuia][rnd() * 3 | 0]); }
   });
-  NPC_BOUNDS.pune = [cx - 20, cz - 10, cx + 120, cz + 8];
-  // the carriageways, kerb to kerb and .4 m more (a body's width): the main road and the two side streets. The wanderers (ananya.r, kabir_m, sneha.d)
-  // keep to their own block's footpaths and never cross; only the street's walkers (puneWalkers, below) cross, on a zebra, at their red
-  { const rx0 = cx + PUNE_ROAD_X[0], rx1 = cx + PUNE_ROAD_X[1], m0 = cz + PUNE_MZ - 6.1 - .4, m1 = cz + PUNE_MZ + 6.1 + .4;
-    NPC_NOGO.pune = (x, z) => (z > m0 && z < m1 && x > rx0 && x < rx1) || ((Math.abs(x - cx - PUNE_RX) < 3.4 || Math.abs(x - cx - PUNE_RX2) < 3.4) && z > cz - 120 && z < cz + 110); }
+  NPC_BOUNDS.pune = [cx + PUNE_WALK_BOX[0], cz + PUNE_WALK_BOX[1], cx + PUNE_WALK_BOX[2], cz + PUNE_WALK_BOX[3]];
+  // The wanderers (ananya.r, kabir_m, sneha.d) walk the footpaths like people do: never out over a carriageway, never off across a forecourt or a lawn.
+  // Their no-go is everywhere that is not footpath (kerb to the edging band's back, half a metre more to step round a street tree or a pier), and
+  // they pick where to go along a footpath's middle line (NPC_PICK, below): on to the corner, where they may turn into the crossing street's
+  // footpath or come back. They keep to their own block; only the street's walkers (puneWalkers, below) cross, on a zebra, at their red
+  NPC_NOGO.pune = (x, z) => !puneOnFoot(x - cx, z - cz);
+  NPC_PICK.pune = (c) => puneFootTarget(c, cx, cz);
   TF.zoneEnv.pune = { near: 60, far: 190 };
   PUNE_WALKERS = puneWalkers(cx, cz);
+  TREE_PASTEL = true; TREE_STREET_FADE = false;
+}
+
+// ---------------------------------------------------------------- the footpaths, for the wanderers
+// (x, z) from the zone's centre is on a footpath: off every carriageway (and a body's width clear of it), within a footpath's band
+function puneOnFoot(x, z) {
+  const W = PUNE_WALK_BOX, R = PUNE_SIDE.road + .4, E = PUNE_SIDE.edge + .5, dm = Math.abs(z - PUNE_MZ);
+  if (x < W[0] || x > W[2] || z < W[1] || z > W[3] || dm < 6.5) return false;
+  for (const sx of PUNE_XS) if (Math.abs(x - sx) < R) return false;
+  if (dm < 9.66) return true;
+  for (const sx of PUNE_XS) if (Math.abs(x - sx) < E) return true;
+  return false;
+}
+// where a wanderer heads next: along the middle line of a footpath it stands on, 5 to 25 m, stopping short of the corner (the crossing street's
+// kerb) or anything in the way it cannot step round. At a corner it stands on two lines and may turn; mostly it keeps the way it was going
+function puneFootTarget(c, cx, cz) {
+  const x = c.x - cx, z = c.y - cz, F = (PUNE_SIDE.road + PUNE_SIDE.foot) / 2, lines = [];
+  for (const zl of [PUNE_MZ - 7.6, PUNE_MZ + 7.6]) if (Math.abs(z - zl) < 1.6) lines.push(['x', zl]);
+  for (const sx of PUNE_XS) for (const s of [-1, 1]) if (Math.abs(x - sx - s * F) < 1.2) lines.push(['z', sx + s * F]);
+  if (!lines.length) return null;   // not on a footpath (pushed off it): the ordinary picker walks it back on
+  if (c.lane === undefined) c.lane = (Math.random() - .5) * .7;   // each keeps a little to one side of the middle
+  const ok = (ax, az) => puneOnFoot(ax, az) && !blocked(cx + ax, cz + az, .45);
+  for (let t = 0; t < 8; t++) {
+    const keep = c.fdir && Math.random() < .7 && lines.find((l) => l[0] === c.fdir[0]);
+    const [axis, at] = keep || lines[Math.random() * lines.length | 0];
+    const sg = keep ? (Math.random() < .85 ? c.fdir[1] : -c.fdir[1]) : Math.random() < .5 ? -1 : 1;
+    const far = 5 + Math.random() * 20, fix = at + c.lane;
+    let u = axis === 'x' ? x : z, best = null;
+    for (let d = .5; d <= far; d += .5) {
+      const a = u + sg * d;
+      // passable here if the middle of the footpath, or a step to either side of it, is clear
+      const side = [0, .6, -.6, 1].find((o) => (axis === 'x' ? ok(a, fix + o) : ok(fix + o, a)));
+      if (side === undefined) break;
+      if (side === 0) best = a;
+    }
+    if (best === null || Math.abs(best - u) < 2) continue;
+    c.fdir = [axis, sg];
+    return axis === 'x' ? { x: cx + best, z: cz + fix } : { x: cx + fix, z: cz + best };
+  }
+  return null;
 }
 
 // ---------------------------------------------------------------- the street's walkers: they cross only on a zebra, and only when it is safe

@@ -157,10 +157,10 @@ function makeCrowd() {
   picksAt = npcs.length;
   for (const [n, x, z] of [['rahul.k', -4, -8.4], ['meera_s', 3.4, -9], ['devansh', -4, 5.6]]) { const c = makeChar(n, x, -300 + z, { speed: 2.1, zone: 'lab' }); c.wait = Math.random() * 3000; npcs.push(c); }
   for (const [n, x, z] of [['tanvi.p', -3.4, -6], ['omkar_s', 2, -4.4], ['neha.j', -.2, 10.9]]) { const c = makeChar(n, x, -600 + z, { speed: 2.1, zone: 'lab4' }); c.wait = Math.random() * 3000; npcs.push(c); }   // the fourth floor (office-hq4.js)
-  for (const [n, x, z] of [['ananya.r', 288, 9.2], ['kabir_m', 296, 6.4], ['sneha.d', 318, 2]]) { const c = makeChar(n, x, z, { speed: 1.9, zone: 'pune' }); c.wait = Math.random() * 3000; npcs.push(c); }
+  for (const [n, x, z] of [['ananya.r', 288, 8.4], ['kabir_m', 296, 8.6], ['sneha.d', 318.4, 2]]) { const c = makeChar(n, x, z, { speed: 1.9, zone: 'pune' }); c.wait = Math.random() * 3000; npcs.push(c); }
   // the senior folk (Bigshot-npcs): three in the HQ, three at ABZ, and Baljeet, Salim, Brian, Rohit and Gaurav in the US office, each in their own sprite; they wander the floor like the others
   for (const [id, zone, x, z] of [['murali', 'lab', -2, -306], ['salim', 'us', -305, -296], ['amit', 'abz', 6, 293], ['jacintha', 'lab', 3, -312], ['kartik', 'lab', 1, -288.3],
-    ['arvind', 'abz', 3, 296], ['rajiv', 'abz', -4, 302], ['brian', 'us', -295, -300], ['baljeet', 'us', -300, -298], ['rohit', 'us', -302, -303], ['gaurav', 'us', -297, -295]]) {
+    ['arvind', 'blr', AREAS.blr.cx + 1.5, AREAS.blr.cz + 1.2], ['rajiv', 'abz', -4, 302], ['brian', 'us', -295, -300], ['baljeet', 'us', -300, -298], ['rohit', 'us', -302, -303], ['gaurav', 'us', -297, -295]]) {
     const name = CHARS[id].name, c = makeChar(name, x, z, { speed: 1.8, zone, look: id }); c.wait = Math.random() * 3000; npcs.push(c);
   }
   for (const [n, x, z] of [['sana.k', 7.4, 298.6], ['arjun_p', -.3, 291.6]]) { const c = makeChar(n, x, z, { speed: 2.1, zone: 'abz' }); c.wait = Math.random() * 3000; npcs.push(c); }
@@ -207,14 +207,15 @@ Promise.all([fontsReady, sheetReady]).then(() => {
     t.anisotropy = Math.min(16, renderer.capabilities.getMaxAnisotropy()); t.needsUpdate = true;
     const a = auxTex[id] = new THREE.Texture(auxImgs[id]); a.magFilter = a.minFilter = THREE.LinearFilter; a.generateMipmaps = false; a.needsUpdate = true;   // data, not colour: never premultiplied, never mipmapped
   }
-  LOBBY.build(); buildAreas();
+  tagBuilt('lobby', () => LOBBY.build()); buildAreas();
   Greenery.flush();   // High: the leaves and the grass, merged where each tree finally stands (greenery.js); nothing on the other tiers
   groundContacts(scene, (x, z) => Math.abs(x) < 70 && Math.abs(z) < 70);   // contact shadows under everything that stands on a floor (grounding.js); the lobby has its own
   ZoneMaps.capture();   // every mesh's footprint for the maps of the other places (zone-maps.js), while they are still single meshes
-  trimCasters(); mergeStatic(); collapseMaterialGroups(); buildDust(); buildLife();
+  trimCasters(); mergeStatic(); collapseMaterialGroups(); zoneRoots(); buildDust(); buildLife();
   applyTextureRefines(); softenTextures();
   makeCrowd();
-  TF.boot(); trimCasters();   // again for what the minigames add at boot. No boot hook reads the hero then: they look it up when they run
+  TF.boot(); trimCasters();
+  COLG.on = true;   // the world is built: collider tests by cell from now on (geometry.js)   // again for what the minigames add at boot. No boot hook reads the hero then: they look it up when they run
   for (const [k, r] of Object.entries(LOBBY.returns)) AREAS[k].ret = r;
   return prewarm();
 }).then(() => window.TokenFallStart || Promise.resolve())   // the hero waits for the player's pick and name (launcher/char-select-screen.js, launcher/username-screen.js)
