@@ -192,17 +192,11 @@ function buildPC(THREE) {
   var screen = new THREE.Mesh(scrGeo, new THREE.MeshBasicMaterial({ map: scrTex, toneMapped: false })); screen.position.set(0, cy, SCREEN.z); group.add(screen);
   var off = new THREE.Mesh(scrGeo, M('#0B0C0F', { roughness: 0.2 })); off.position.set(0, cy, SCREEN.z - 0.02); group.add(off);
   // soft warm reflection streak across the glass
-  var streakTex = room.canvasTex(THREE, 256, 128, function (g, w, h) {
-    var gr = g.createLinearGradient(0, 0, w, h);
-    gr.addColorStop(0.3, 'rgba(255,220,170,0)'); gr.addColorStop(0.45, 'rgba(255,220,170,.55)'); gr.addColorStop(0.52, 'rgba(255,230,190,.2)'); gr.addColorStop(0.6, 'rgba(255,220,170,0)');
-    g.fillStyle = gr; g.fillRect(0, 0, w, h);
-  });
+  var streakTex = room.gradTex(THREE, 256, 128, function (x, y, w, h) { return ((x + .5) * w + (y + .5) * h) / (w * w + h * h); },   // along the diagonal, as the old linear gradient ran
+    [[0, 255, 220, 170, 0], [0.3, 255, 220, 170, 0], [0.45, 255, 220, 170, 0.55], [0.52, 255, 230, 190, 0.2], [0.6, 255, 220, 170, 0], [1, 255, 220, 170, 0]]);
   var streak = new THREE.Mesh(new THREE.PlaneGeometry(W + 2 * B, H + 2 * B), new THREE.MeshBasicMaterial({ map: streakTex, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false }));
   streak.position.set(0, cy, SCREEN.z + 0.08); group.add(streak);
-  var glowTex = room.canvasTex(THREE, 128, 128, function (g) {
-    var gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
-    gr.addColorStop(0, 'rgba(255,255,255,.9)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
-  });
+  var glowTex = room.gradTex(THREE, 128, 128, room.RADIAL, [[0, 255, 255, 255, 0.9], [1, 255, 255, 255, 0]]);
   var glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: '#9FF0C8', transparent: true, opacity: 0.08, blending: THREE.AdditiveBlending, depthWrite: false }));
   glow.scale.set(W * 1.2, H * 1.25, 1); glow.position.set(0, cy, SCREEN.z + 1); group.add(glow);
   var led = add(group, new THREE.SphereGeometry(0.18, 8, 6), M('#555', { emissive: '#7CF29A', emissiveIntensity: 0 }), 1.2, SCREEN.y1 + B * 0.5, SCREEN.z - 0.02);

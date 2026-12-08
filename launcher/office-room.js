@@ -39,6 +39,22 @@ function canvasTex(THREE, w, h, draw) {
   tx.redraw();
   return tx;
 }
+// a gradient texture written pixel by pixel. Safari dithers canvas gradients with per-channel noise, which shows as rainbow specks once a
+// soft glow is stretched across the screen and added on top; this writes exact values instead. t(x, y, w, h) -> 0..1 along the gradient,
+// stops: [[pos, r, g, b, a], ..] (r g b 0-255, a 0-1), sorted by pos.
+function gradTex(THREE, w, h, t, stops) {
+  return canvasTex(THREE, w, h, function (g) {
+    var img = g.createImageData(w, h), d = img.data;
+    for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) {
+      var v = Math.min(1, Math.max(0, t(x, y, w, h))), i = 1;
+      while (i < stops.length - 1 && stops[i][0] < v) i++;
+      var a = stops[i - 1], b = stops[i], k = b[0] > a[0] ? Math.min(1, Math.max(0, (v - a[0]) / (b[0] - a[0]))) : 1, o = (y * w + x) * 4;
+      for (var c = 1; c <= 4; c++) d[o + c - 1] = Math.round((a[c] + (b[c] - a[c]) * k) * (c === 4 ? 255 : 1));
+    }
+    g.putImageData(img, 0, 0);
+  });
+}
+var RADIAL = function (x, y, w, h) { return Math.hypot(x + .5 - w / 2, y + .5 - h / 2) / (w / 2); };
 function rr(g, x, y, w, h, r, fill) {
   g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r);
   g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
@@ -100,11 +116,7 @@ function drawWifi(g, w, h) {
   g.font = '600 18px ' + FONT_UI; g.textAlign = 'center'; g.fillText('ABZ-GUEST', w / 2, h * 0.8);
 }
 function softDot(THREE) {
-  return canvasTex(THREE, 128, 128, function (g) {
-    var r = g.createRadialGradient(64, 64, 0, 64, 64, 64);
-    r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.4, 'rgba(255,255,255,.45)'); r.addColorStop(1, 'rgba(255,255,255,0)');
-    g.fillStyle = r; g.fillRect(0, 0, 128, 128);
-  });
+  return gradTex(THREE, 128, 128, RADIAL, [[0, 255, 255, 255, 1], [0.4, 255, 255, 255, 0.45], [1, 255, 255, 255, 0]]);
 }
 
 /* ---------- scene ---------- */
@@ -358,11 +370,7 @@ function build(THREE) {
   var glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: dot, color: '#FFB060', transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
   glow.scale.set(700, 500, 1); glow.position.set(180, 120, WZ - 6); group.add(glow);
   // a big low sun sitting just left of the terracotta tower
-  var disc = canvasTex(THREE, 256, 256, function (g) {
-    var r = g.createRadialGradient(128, 128, 0, 128, 128, 128);
-    r.addColorStop(0, 'rgba(255,250,220,1)'); r.addColorStop(0.36, 'rgba(255,226,150,1)'); r.addColorStop(0.42, 'rgba(255,190,100,.6)'); r.addColorStop(1, 'rgba(255,140,60,0)');
-    g.fillStyle = r; g.fillRect(0, 0, 256, 256);
-  }); textures.push(disc);
+  var disc = gradTex(THREE, 256, 256, RADIAL, [[0, 255, 250, 220, 1], [0.36, 255, 226, 150, 1], [0.42, 255, 190, 100, 0.6], [1, 255, 140, 60, 0]]); textures.push(disc);
   var sunDisc = new THREE.Sprite(new THREE.SpriteMaterial({ map: disc, transparent: true, depthWrite: false, fog: false, toneMapped: false }));
   sunDisc.scale.set(2600, 2600, 1); sunDisc.position.set(1150, 820, -8700); city.add(sunDisc);
   var halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: dot, color: '#FF9A48', transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
@@ -388,5 +396,5 @@ function build(THREE) {
   };
 }
 
-root.TokenfallOfficeRoom = { build: build, roundedBox: roundedBox, mat: mat, canvasTex: canvasTex, rr: rr, PAL: PAL, FONT_UI: FONT_UI };
+root.TokenfallOfficeRoom = { build: build, roundedBox: roundedBox, mat: mat, canvasTex: canvasTex, gradTex: gradTex, RADIAL: RADIAL, rr: rr, PAL: PAL, FONT_UI: FONT_UI };
 })(typeof window !== 'undefined' ? window : this);

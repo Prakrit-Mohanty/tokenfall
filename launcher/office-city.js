@@ -245,7 +245,7 @@ function build(THREE, room) {
   group.add(lw);
 
   /* streetlights and traffic */
-  var dotTex = room.canvasTex(THREE, 64, 64, function (g) { var r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.4, 'rgba(255,255,255,.6)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); });
+  var dotTex = room.gradTex(THREE, 64, 64, room.RADIAL, [[0, 255, 255, 255, 1], [0.4, 255, 255, 255, 0.6], [1, 255, 255, 255, 0]]);
   var lampG = new THREE.BufferGeometry(); lampG.setAttribute('position', new THREE.Float32BufferAttribute(lamps, 3));
   group.add(new THREE.Points(lampG, new THREE.PointsMaterial({ map: dotTex, color: '#FFC46A', size: 5, sizeAttenuation: false, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })));
   var cars = [], carCols = ['#F4F1EA', '#E8736A', '#5FA8D8', '#3E3A48', '#C9C3BC', '#E8C53A', '#E8C53A', '#7FB060'];
