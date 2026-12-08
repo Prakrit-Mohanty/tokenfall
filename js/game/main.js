@@ -211,6 +211,7 @@ Promise.all([fontsReady, sheetReady]).then(() => {
   Greenery.flush();   // High: the leaves and the grass, merged where each tree finally stands (greenery.js); nothing on the other tiers
   groundContacts(scene, (x, z) => Math.abs(x) < 70 && Math.abs(z) < 70);   // contact shadows under everything that stands on a floor (grounding.js); the lobby has its own
   ZoneMaps.capture();   // every mesh's footprint for the maps of the other places (zone-maps.js), while they are still single meshes
+  ZoneMaps.prepare(zone);   // and the start place's minimap plan from it, before the game shows: drawn on the first visible frames it stalled one
   trimCasters(); mergeStatic(); collapseMaterialGroups(); zoneRoots(); buildDust(); buildLife();
   applyTextureRefines(); softenTextures();
   makeCrowd();

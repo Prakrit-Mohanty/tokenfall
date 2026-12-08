@@ -634,10 +634,18 @@
   }
   const PLANS = new Map();
   const viewFor = (z) => Object.keys(VIEWS).find((k) => VIEWS[k].zone === z);
+  // the minimap's plan of a place, drawn once: capture() walks the whole scene the first time and drawView paints every mesh, 50-100 ms together.
+  // prepare(zone) draws it while the player can't see the game (under a trip's cover, at boot behind the loading card); planOf's idle callback
+  // is only the fallback, since a busy 120 Hz loop leaves no idle time and its timeout then ran it on a visible frame.
+  function prepare(z) { const k = viewFor(z); if (k && !PLANS.get(k)) buildPlan(k); }
   function planOf(k) {
     if (PLANS.has(k)) return PLANS.get(k);
     PLANS.set(k, null);
-    (window.requestIdleCallback || ((f) => setTimeout(f, 60)))(() => {
+    (window.requestIdleCallback || ((f) => setTimeout(f, 60)))(() => { if (!PLANS.get(k)) buildPlan(k); }, { timeout: 1500 });
+    return null;
+  }
+  function buildPlan(k) {
+    {
       capture();
       const v = VIEWS[k], sl = slabOf(k), [x0, z0, x1, z1] = boundsOf(sl.rects), ppm = 7 * Math.min(2, window.devicePixelRatio || 1);
       const c = document.createElement('canvas'); c.width = Math.ceil((x1 - x0) * ppm); c.height = Math.ceil((z1 - z0) * ppm);
@@ -648,8 +656,7 @@
       drawView(ctx, Pj);
       PLANS.set(k, { c, x0, z0, ppm });
       if (PLANS.size > 4) for (const key of PLANS.keys()) if (key !== k && PLANS.get(key)) { PLANS.delete(key); break; }
-    }, { timeout: 1500 });
-    return null;
+    }
   }
   const mm = document.createElement('div'); mm.id = 'minimap'; mm.hidden = true; mm.title = 'Open the map (M)';
   mm.innerHTML = `<canvas></canvas><div class="mm-step"><b></b><small></small></div><div class="mm-floor" hidden></div><div class="mm-n">N↑</div>`;
@@ -723,5 +730,5 @@
     const b = INTER.find((i) => i.label === 'Lobby map' && Math.abs(i.x) < 80);
     return { img: c, plan: true, marks, here: b ? at(b.x, b.z - 1.3) : at(0, 0), focus: at(0, -3) };
   }
-  window.ZoneMaps = { get marker() { return WP; }, get _cur() { return cur; }, capture, open, close, has: (z) => !!groupOf(z), stats: null, _rec: REC, _views: VIEWS, nextStep, way, missions: MISSIONS, boardArt };
+  window.ZoneMaps = { get marker() { return WP; }, get _cur() { return cur; }, capture, prepare, open, close, has: (z) => !!groupOf(z), stats: null, _rec: REC, _views: VIEWS, nextStep, way, missions: MISSIONS, boardArt };
 })();

@@ -12,7 +12,7 @@ const BASE = opt('base', 'http://localhost:8092');
 const ZONES = opt('zones', 'lobby,pune,abz,lab,airport,us,bridge,kitchen').split(',');
 const OUT = opt('out', null);
 const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
-const browser = await puppeteer.launch({ executablePath: CHROME, headless: 'new', args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--window-size=1280,720'] });
+const browser = await puppeteer.launch({ executablePath: CHROME, headless: 'new', args: ['--mute-audio', '--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--window-size=1280,720'] });
 const result = {};
 for (const zone of ZONES) {
   const ctx = await browser.createBrowserContext(); const page = await ctx.newPage();

@@ -22,6 +22,7 @@ function zoneLook(z) {
   zoneShow(z);   // only this place's things are drawn (effects.js)
   for (const k in ZONE_LIGHTS) for (const l of ZONE_LIGHTS[k]) { l.intensity = k === z ? l.userData.base : 0; l.visible = k === z; }
   capLamps();   // low tier: trims to the nearest lamps straight away
+  padLights();   // and the dark lamps that keep the lit count the same everywhere (main.js links the start zone's programs right after this)
   const indoor = z === 'lab' || z === 'lab4' || z === 'abz' || z === 'us' || z === 'airport' || z === 'airport1' || z === 'blr' || z === 'cb3' || z === 'stairs' || z === 'carriage';
   scene.fog.near = z === 'abz' ? 50 : 34; scene.fog.far = z === 'abz' ? 190 : 95;   // up on the 15th floor you can see the city below
   sun.intensity = indoor ? .42 : 1.1; hemi.intensity = indoor ? .6 : .6;
@@ -45,17 +46,22 @@ function travel(p) {
   ModelFiles.enter(p.to);   // start fetching the destination's models during the cover, not after it
   const toAirport = apZone(p.to);   // either floor of the airport
   if (toAirport) apLoadAssets();   // the airport's 21 MB of real models: loaded and swapped in under the cover, not a second after the reveal
-  // the heavy part (the destination's character atlases going to the GPU, 100-350 ms each the first time, and its model files arriving) waits until the screen is covered: run alongside the closing it froze the picture mid-way
-  covered.then(() => uploadSheets(p.to)).catch(() => {}).then(() => ModelFiles.settled(4000)).then(() => toAirport && Promise.race([new Promise((r) => apWhenAssets(r)), new Promise((r) => setTimeout(r, 8000))])).then(async () => {
+  // the heavy part (the minimap's plan of the place, zone-maps.js; the destination's character atlases going to the GPU, 100-350 ms each the first time, and its model files arriving) waits until the screen is covered: run alongside the closing it froze the picture mid-way
+  covered.then(() => { if (window.ZoneMaps) ZoneMaps.prepare(p.to); return yieldFrame(); }).then(() => uploadSheets(p.to)).catch(() => {}).then(() => ModelFiles.settled(4000)).then(() => toAirport && Promise.race([new Promise((r) => apWhenAssets(r)), new Promise((r) => setTimeout(r, 8000))])).then(async () => {
     const to = p.to;
     if (p.at) { hero.x = p.at[0]; hero.y = p.at[1]; hero.dir = p.dir || 'down'; }
     else if (to === 'lobby') { const r = AREAS[p.zone].ret; hero.x = r[0]; hero.y = r[1]; hero.dir = AREAS[p.zone].retDir || (p.zone === 'lab' ? 'down' : p.zone === 'airport' ? 'right' : 'left'); }
     else { const a = AREAS[to], sp = a.spawn || [0, 4.6]; hero.x = a.cx + sp[0]; hero.y = a.cz + sp[1]; hero.dir = 'up'; }
     setZone(to); hero.zone = to; armed = false;
-    liveTweens.get(CAM_OFF)?.cancel(); CAM_OFF.copy(off).multiplyScalar(PUSH_IN); snapCamera();   // cancel any push still running; arrive pushed in
-    // let the real loop draw a few frames of the new zone while the screen is still black: anything that compiles or uploads on the first frame
-    // (including what the zone's own animation callbacks switch on) stalls one the player does not see. The cap keeps a dead loop from holding the fade.
-    for (let n = frames, i = 0; frames < n + 3 && i < 40; i++) await yieldFrame();
+    liveTweens.get(CAM_OFF)?.cancel();   // cancel any push still running
+    // let the real loop draw a few frames of the new zone while the screen is still covered: anything that compiles or uploads on the first frame
+    // (including what the zone's own animation callbacks switch on) stalls one the player does not see. They are drawn from the full view the
+    // reveal eases out to, not the pushed-in one: pushed in, the camera sees little more than the hero, and everything that came into view as it
+    // eased out compiled and uploaded mid-reveal (20-120 ms frames on screen). Then back to the pushed-in start. The cap keeps a dead loop from holding the cover.
+    CAM_OFF.copy(off); snapCamera();
+    for (let n = frames, i = 0; frames < n + 2 && i < 40; i++) await yieldFrame();
+    CAM_OFF.copy(off).multiplyScalar(PUSH_IN); snapCamera();
+    for (let n = frames, i = 0; frames < n + 1 && i < 40; i++) await yieldFrame();
     const a = AREAS[to];
     if (!p.quiet) { showBanner(a ? a.name : 'TokenFall Lobby', a ? a.sub : 'Main Plaza'); log('', `You travelled to ${a ? a.name : 'the Lobby'}.`, true); }   // quiet: a cut within a trip (the train's departure, station.js)
     revealTrip();
@@ -86,6 +92,27 @@ function capLamps() {
   const d = l => (l.position.x - camTarget.x) ** 2 + (l.position.z - camTarget.z) ** 2;
   const keep = new Set(ls.slice().sort((a, b) => d(a) - d(b)).slice(0, Q.lamps));
   for (const l of ls) l.visible = keep.has(l);
+}
+// The number of point lights lit is part of every lit material's shader program (three r128), and each place lights a different number, so every
+// trip swapped every material to another program and freed the old ones: the whole scene recompiled on each arrival, even back in a place already
+// seen (0.1-1.2 s under the cover, and the tail of it in the first frames of the reveal). So the count never changes: dark lamps, no brightness and
+// no reach, make up the difference to the most any place lights on this tier. They still cost a little light maths per pixel in the places with few
+// lamps, which are the cheap ones. Counted every frame (a hundred-odd flags), so a lamp any module switches on its own is caught too.
+const PAD_LIGHTS = [];
+let padTarget = -1, padTier = -1;
+function padLights() {
+  if (padTier !== tier) {   // the most any place lights at this tier: its own lamps up to the cap; the airport keeps both floors' (capLamps, airport-upper.js)
+    padTier = tier; padTarget = 0;
+    for (const k in ZONE_LIGHTS) {
+      const n = ZONE_LIGHTS[k].filter((l) => l.isPointLight).length;
+      padTarget = Math.max(padTarget, apZone(k) ? ZONE_LIGHTS.airport.concat(ZONE_LIGHTS.airport1 || []).filter((l) => l.isPointLight).length : Math.min(n, Q.lamps));
+    }
+  }
+  let lit = 0;
+  for (const k in ZONE_LIGHTS) for (const l of ZONE_LIGHTS[k]) if (l.isPointLight && l.visible) lit++;
+  const want = Math.max(0, padTarget - lit);
+  while (PAD_LIGHTS.length < want) { const l = new THREE.PointLight(0x000000, 0, .001, 2); l.position.set(0, -500, 0); scene.add(l); PAD_LIGHTS.push(l); }
+  for (let i = 0; i < PAD_LIGHTS.length; i++) PAD_LIGHTS[i].visible = i < want;
 }
 // frames still slow at the lowest resolution: one tier down (shadow map, blur taps, halo, lamps)
 function stepTierDown() {
@@ -121,6 +148,7 @@ function frame(now) {
   const raw = now - last, dt = Math.min(50, raw); last = now;
   perfFrame(raw); renderer.info.reset();   // the overlay reads the last frame's counts before they are cleared for this one
   if ((lampT -= dt) < 0) { lampT = 500; capLamps(); }
+  padLights();   // the same number of point lights lit in every place, so no shader recompiles on a trip
   // dynamic resolution, judged every 2 s by frames that came late (over 1.5x the display's refresh, taken as the shortest frame seen). The frame
   // interval alone can't show headroom: on a 60 Hz screen it never drops under 16.7 ms, so the old "under 12 ms" step back up never fired and a
   // resolution lost to one slow patch stayed lost. Now two calm windows in a row probe one step up; a step that then fails isn't retried for 30 s.

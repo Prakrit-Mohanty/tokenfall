@@ -87,7 +87,7 @@ const Transit = (() => {
       swing(coachDoor, [{ transform: 'rotateY(0deg)' }, { transform: 'rotateY(4deg)', offset: .1 }, { transform: 'rotateY(-106deg)' }], d, 'cubic-bezier(.4,0,.2,1)'),
       swing(coachDim, [{ opacity: .7 }, { opacity: 0 }], d, 'ease-out')]);
     else if (cur === 'doors') open = Promise.all([play(doorL, { transform: ['translateX(0%)', 'translateX(-101%)'], ease: 'inOut(3)' }, d), play(doorR, { transform: ['translateX(0%)', 'translateX(101%)'], ease: 'inOut(3)' }, d)]);
-    else if (cur === 'rush') open = play(rush, { transform: ['translateX(0%)', 'translateX(-100%)'], ease: 'out(2)' }, d);
+    else if (cur === 'rush') { for (const l of loops) l.cancel(); loops = []; open = play(rush, { transform: ['translateX(0%)', 'translateX(-100%)'], ease: 'out(2)' }, d); }   // the streaks stop as the panel leaves: still scrolling, their double-width layer was composited over the first frames of the new place (15-35 ms frames back into the lobby)
     else {
       const at = centre(o.at);
       open = irisTo(0, radius(at) + 160, d, 'cubic-bezier(.25,.8,.35,1)').then(unfollow);   // a little extra: the face drifts while it opens

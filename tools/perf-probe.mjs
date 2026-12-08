@@ -147,7 +147,7 @@ function table(zones) {
     `Largest files (zone "${any.zone}", bytes on the wire; script = V8 compile + evaluate on the main thread, plus background parse):`, '', '| file | bytes | script |', '|---|---|---|', ...files, ''].join('\n');
 }
 
-const browser = await puppeteer.launch({ executablePath: CHROME, headless: 'new', args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', `--window-size=${W},${H}`, '--enable-precise-memory-info', '--autoplay-policy=no-user-gesture-required'] });
+const browser = await puppeteer.launch({ executablePath: CHROME, headless: 'new', args: ['--mute-audio', '--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', `--window-size=${W},${H}`, '--enable-precise-memory-info', '--autoplay-policy=no-user-gesture-required'] });
 const all = [];
 for (let run = 0; run < RUNS; run++) for (const z of ZONES) {
   process.stderr.write(`run ${run + 1}/${RUNS} ${z} ... `);
