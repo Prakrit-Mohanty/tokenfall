@@ -173,9 +173,9 @@
           g.fillStyle = '#b8742a'; g.beginPath(); for (let k = 0; k < 16; k++) { const a = (k * Math.PI) / 8, r = k % 2 ? 7 : 15; g.lineTo(32 + Math.cos(a) * r, 32 + Math.sin(a) * r); } g.closePath(); g.fill();
           g.fillStyle = '#7a4416'; g.beginPath(); g.arc(32, 32, 3.2, 0, 6.2832); g.fill();
         }, { nearest: false }), roughness: 0.4 }), edge(0xf1ead8)]); S.striker.visible = false;
-      // the coin you play: a cream man with a golden rim, a little larger than its physics circle
+      // the coin you play: a near-black man (so it stands out on the pale board and against the ivory striker), a little larger than its physics circle
       const cgeo = new THREE.CylinderGeometry(R * u * COIN_SCALE, R * u * COIN_SCALE, 0.0068, 28);
-      S.coin = mesh(cgeo, [edge(0xe2cc9c), face('#f1e1b8', '#d9b46a'), edge(0xe2cc9c)]); S.coin.visible = false;
+      S.coin = mesh(cgeo, [edge(0x1d1b18), face('#26221f', '#6b5f52'), edge(0x1d1b18)]); S.coin.visible = false;
       // the resting game: the opening formation, a queen with six men round her and twelve round those, black and cream in turn
       const spots = [[50, 50, 'queen']], ring = [];
       for (let k = 0; k < 6; k++) { const a = (k * 60 + 30) * Math.PI / 180; ring.push([a, 4.5], [a + Math.PI / 6, 7.8], [a, 9]); }
