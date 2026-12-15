@@ -15,7 +15,7 @@ const TF = window.TokenFall = {
   // the last Normal / Easy choice on the Glass Bridge or the carrom table: the default (Enter) the next time either asks
   get easy() { try { return localStorage.getItem('tokenfall.easy') === '1'; } catch (e) { return false; } },
   set easy(on) { try { localStorage.setItem('tokenfall.easy', on ? '1' : '0'); } catch (e) {} },
-  zoneTick: {}, heroFloor: {}, zoneEnv: {}, ground: {}, onKey: null, worldCovers: 0, _on: { boot: [], enter: [], game: [] },
+  zoneTick: {}, zoneLooks: {}, heroFloor: {}, zoneEnv: {}, ground: {}, onKey: null, worldCovers: 0, _on: { boot: [], enter: [], game: [] },
   on(evt, fn) { this._on[evt].push(fn); return fn; },
   fire(evt, e) { this._on[evt].forEach(f => f(e)); },
   boot() { this._on.boot.forEach(f => f()); },
@@ -108,13 +108,40 @@ _ready.forEach(f => f(TF));
 // username is claimed): the hero and the three characters you did not pick, the zone, one hidden frame, then the hand-over: the username card
 // fades straight onto the running game, with no loading screen between. A deep link or a reload skips the menus and keeps the loading screen.
 const yieldFrame = () => new Promise((r) => { requestAnimationFrame(r); setTimeout(r, 100); });   // the timeout keeps a hidden tab from stalling the load
-// puts the sprite sheets of the people in zone z that are not on the GPU yet there, one per frame (travel() uses it under its fade too)
+// The character sheets are about 1.1 GB of GPU memory and 45 MB of download all together, and each place shows a handful. So:
+//   the home set (the four picks, the two looks most places share, and whoever stands in the lobby) downloads at boot and stays on the GPU;
+//   anyone else's sheet downloads the first time a place that has them is entered, under the trip's cover, and leaves the GPU when you leave that
+//   place (its image stays decoded, so coming back is an upload under the cover, not a download).
+// A texture exists for every look from the start (characters bind theirs when made); one whose image has not arrived has version 0, which three
+// leaves undrawn, and it is marked for upload when the image comes in. Same pixels, same filtering: only when each sheet is fetched and held changes.
+const HOME_LOOKS = new Set([...CharSelect.ROSTER.map((r) => r.id), 'aditya', 'sudhanshu']);   // the picks (PICKS, below) and the two shared looks
+const sheetLoads = {};
+function loadSheet(id) {   // -> Promise once both of id's images are decoded (a failed one resolves too, and stays undrawn)
+  if (sheetLoads[id]) return sheetLoads[id];
+  const one = (src, into) => new Promise((r) => { const im = into[id] || (into[id] = new Image()); if (im.complete && im.naturalWidth) return r(); im.onload = im.onerror = r; im.src = src; });
+  return (sheetLoads[id] = Promise.all([one(window.CHAR_SHEETS[id], sheetImgs), one(window.CHAR_AUX[id], auxImgs)]).then(() => {
+    if (sheetTex[id] && sheetImgs[id].naturalWidth) sheetTex[id].needsUpdate = true;
+    if (auxTex[id] && auxImgs[id].naturalWidth) auxTex[id].needsUpdate = true;
+  }));
+}
+const looksIn = (z) => new Set([...CHARS_MADE.filter((c) => c === hero || c.zone === z || c.zone.startsWith(z + '-')).map((c) => c.look), ...(TF.zoneLooks[z] ? TF.zoneLooks[z]() : [])]);   // z-ride: Pune's bike taxi; zoneLooks: looks a place makes only on arrival
+const keepLooks = () => new Set([...HOME_LOOKS, ...looksIn('lobby')]);
+// fetches (if need be) and puts on the GPU the sheets of the people in zone z that are not there yet, one per frame (travel() runs it under its cover)
 async function uploadSheets(z) {
-  const here = [hero, ...npcs.filter((c) => c.zone === z)];
-  for (const id in sheetTex) {
-    if (!here.some((c) => c.mesh.material.map === sheetTex[id]) || renderer.properties.get(sheetTex[id]).__webglTexture) continue;
+  const ids = [...looksIn(z)].filter((id) => sheetTex[id]);
+  await Promise.all(ids.map(loadSheet));
+  for (const id of ids) {
+    if (renderer.properties.get(sheetTex[id]).__webglTexture) continue;
     renderer.initTexture(sheetTex[id]); renderer.initTexture(auxTex[id]);
     await yieldFrame();
+  }
+}
+// after a trip has switched to zone z (still under the cover): the sheets of people neither here nor in the home set leave the GPU
+function releaseSheets(z) {
+  const keep = keepLooks(), here = looksIn(z);
+  for (const id in sheetTex) {
+    if (keep.has(id) || here.has(id) || !renderer.properties.get(sheetTex[id]).__webglTexture) continue;
+    sheetTex[id].dispose(); auxTex[id].dispose();
   }
 }
 // Everything the first visible frame used to do, done before it: the start zone's sprite sheets go up to the GPU one per frame, then one hidden
@@ -189,23 +216,25 @@ async function prewarm() {
   for (const c of npcs) c.g.visible = c.zone === 'lobby';
   render(); gl.finish();
   await yieldFrame();
-  const regulars = npcs.filter((c) => c.zone === 'lobby');
-  for (const id in sheetTex) {
-    if (!(PICKS.includes(id) || regulars.some((c) => c.mesh.material.map === sheetTex[id])) || renderer.properties.get(sheetTex[id]).__webglTexture) continue;
+  const ids = Object.keys(sheetTex).filter((id) => keepLooks().has(id));
+  await Promise.all(ids.map(loadSheet));
+  for (const id of ids) {
+    if (renderer.properties.get(sheetTex[id]).__webglTexture) continue;
     renderer.initTexture(sheetTex[id]); renderer.initTexture(auxTex[id]);
     await yieldFrame();
   }
 }
 
 const fontsReady = document.fonts ? Promise.race([Promise.all([document.fonts.load('600 24px "Baloo 2"'), document.fonts.load('400 18px Poppins'), document.fonts.load('700 18px Poppins')]), new Promise(r => setTimeout(r, 2000))]) : Promise.resolve();
-const sheetImgs = {}, auxImgs = {}, sheetReady = Promise.all([[window.CHAR_SHEETS, sheetImgs], [window.CHAR_AUX, auxImgs]].flatMap(([srcs, into]) => Object.entries(srcs).map(([id, src]) => new Promise(r => { const im = into[id] = new Image(); im.onload = r; im.src = src; }))));
+const sheetImgs = {}, auxImgs = {}, sheetReady = Promise.all([...HOME_LOOKS].filter((id) => window.CHAR_SHEETS[id]).map(loadSheet));   // the home set; the rest as places need them (uploadSheets)
 Promise.all([fontsReady, sheetReady]).then(() => {
   buildTextures(); buildMaterials();
   // premultiplied alpha + mipmaps + anisotropy: no dark or light fringe at the edge, no shimmer when a figure is far or turns
-  for (const [id, im] of Object.entries(sheetImgs)) {
+  for (const id of Object.keys(window.CHAR_SHEETS)) {
+    const im = sheetImgs[id] || (sheetImgs[id] = new Image()), ai = auxImgs[id] || (auxImgs[id] = new Image());   // a look not fetched yet: its Image is filled by loadSheet later
     const t = sheetTex[id] = new THREE.Texture(im); t.premultiplyAlpha = true; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter;
-    t.anisotropy = Math.min(16, renderer.capabilities.getMaxAnisotropy()); t.needsUpdate = true;
-    const a = auxTex[id] = new THREE.Texture(auxImgs[id]); a.magFilter = a.minFilter = THREE.LinearFilter; a.generateMipmaps = false; a.needsUpdate = true;   // data, not colour: never premultiplied, never mipmapped
+    t.anisotropy = Math.min(16, renderer.capabilities.getMaxAnisotropy()); if (im.naturalWidth) t.needsUpdate = true;
+    const a = auxTex[id] = new THREE.Texture(ai); a.magFilter = a.minFilter = THREE.LinearFilter; a.generateMipmaps = false; if (ai.naturalWidth) a.needsUpdate = true;   // data, not colour: never premultiplied, never mipmapped
   }
   tagBuilt('lobby', () => LOBBY.build()); buildAreas();
   Greenery.flush();   // High: the leaves and the grass, merged where each tree finally stands (greenery.js); nothing on the other tiers

@@ -511,7 +511,7 @@ function bikeTaxi(cx, cz) {
   // flick between the two, and between the riding frame and the still poses). The lean-in plays when he pulls away from a real stop, not after a slow-down
   const face = (moving) => {
     const ry = g.rotation.y, side = Math.sin(ry), riding = S.mode === 'ride';
-    if (riding && !drvP) { drvP = makeChar('Prakrit', 0, 0, { look: 'prakrit_ride_' + CharSelect.getChoice(), zone: 'pune-ride' }); drvP.noLift = true; drvP.rigid = true; }
+    if (riding && !drvP) { drvP = makeChar('Prakrit', 0, 0, { look: 'prakrit_ride_' + CharSelect.getChoice(), zone: 'pune-ride' }); drvP.noLift = true; drvP.rigid = true; loadSheet(drvP.look); }
     const d = riding ? drvP : drv;
     drv.g.visible = !riding; if (drvP) drvP.g.visible = riding; if (hero) hero.g.visible = !riding;   // (no hero yet while the world is being built)
     d.x = g.position.x; d.y = g.position.z; d.moving = moving;
@@ -621,11 +621,12 @@ function bikeTaxi(cx, cz) {
   // elsewhere it used to keep forcing you visible while you were hidden on a ride somewhere else
   // the ride's card (you behind Prakrit, in your pick) gets ready as you arrive in Pune, under the trip's cover, not on the first ride: its sheet
   // goes up to the GPU, and it is drawn once far under the road (a character card is drawn wherever it is) so its program is linked then too
+  TF.zoneLooks.pune = () => ['prakrit_ride_' + CharSelect.getChoice()];   // so a trip here fetches and uploads the ride's sheet under its cover (main.js uploadSheets)
   TF.on('enter', (prev, z) => {
     if (z !== 'pune' || drvP || typeof hero === 'undefined' || !hero) return;
     const look = 'prakrit_ride_' + CharSelect.getChoice();
     drvP = makeChar('Prakrit', 0, 0, { look, zone: 'pune-ride' }); drvP.noLift = true; drvP.rigid = true; drvP.anim = 'idle'; drvP.dir = 'right';   // this sheet is side views only: no 'down'
-    if (sheetTex[look]) { renderer.initTexture(sheetTex[look]); renderer.initTexture(auxTex[look]); }
+    if (sheetTex[look]) loadSheet(look).then(() => { renderer.initTexture(sheetTex[look]); renderer.initTexture(auxTex[look]); });   // fetched on the first visit (main.js)
     drvP.x = g.position.x; drvP.y = g.position.z; drvP.alt = -60; drvP.g.visible = true;
     setTimeout(() => { drvP.alt = 0; if (S.mode !== 'ride') drvP.g.visible = false; }, 500);
   });

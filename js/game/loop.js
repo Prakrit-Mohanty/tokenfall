@@ -53,6 +53,7 @@ function travel(p) {
     else if (to === 'lobby') { const r = AREAS[p.zone].ret; hero.x = r[0]; hero.y = r[1]; hero.dir = AREAS[p.zone].retDir || (p.zone === 'lab' ? 'down' : p.zone === 'airport' ? 'right' : 'left'); }
     else { const a = AREAS[to], sp = a.spawn || [0, 4.6]; hero.x = a.cx + sp[0]; hero.y = a.cz + sp[1]; hero.dir = 'up'; }
     setZone(to); hero.zone = to; armed = false;
+    releaseSheets(to);   // the sheets of people not here and not in the home set leave the GPU (main.js)
     liveTweens.get(CAM_OFF)?.cancel();   // cancel any push still running
     // let the real loop draw a few frames of the new zone while the screen is still covered: anything that compiles or uploads on the first frame
     // (including what the zone's own animation callbacks switch on) stalls one the player does not see. They are drawn from the full view the
@@ -153,7 +154,7 @@ function frame(now) {
   // interval alone can't show headroom: on a 60 Hz screen it never drops under 16.7 ms, so the old "under 12 ms" step back up never fired and a
   // resolution lost to one slow patch stayed lost. Now two calm windows in a row probe one step up; a step that then fails isn't retried for 30 s.
   // Frames under a travel cover don't count: their uploads are hidden on purpose.
-  if (!document.hidden && !traveling) { ftAcc += raw; ftN++; if (raw < ftMin) ftMin = Math.max(4, raw); if (raw > ftMin * 1.5) ftLate++; }
+  if (!document.hidden && !traveling) { ftAcc += raw; ftN++; if (raw < ftMin) ftMin = Math.max(4, raw); if (raw > Math.max(ftMin, 1000 / 60) * 1.5) ftLate++; }   // late = misses 60 fps, whatever the display: on a 120 Hz screen a frame that misses 120 is not slow
   if (ftAcc > 2000) {
     const avg = ftAcc / ftN, late = ftLate / ftN; ftAcc = ftN = ftLate = 0; ftMin += .5;   // the refresh estimate slowly forgets (a monitor change)
     if (late > .15 || avg > 22) {

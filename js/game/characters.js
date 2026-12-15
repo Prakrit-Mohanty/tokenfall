@@ -20,6 +20,7 @@ function charHead(c) { const h = FIG_H * (c.shape.head || 1) * c.mesh.scale.y + 
 const BIKE_SHAPE = { bend: 200, head: 1.9, blob: [3.4, 1.5], proxy: [[1.5, .55, .35, 0, .8, .08], [.45, .7, .3, 0, 1.9, .1], [.37, .36, .33, 0, 2.65, .1]] };
 const SHAPE = { prakrit: BIKE_SHAPE, ...Object.fromEntries(Object.keys(CHARS).filter((k) => k.startsWith('prakrit_ride_')).map((k) => [k, BIKE_SHAPE])) };   // prakrit_ride_<pick>: the bike with the player riding pillion
 const sheetTex = {}, auxTex = {};   // look -> its atlas texture, and its volume map (normal, height, cavity: tools/chars-pack.py); main.js fills both
+const CHARS_MADE = [];   // every character made, with its look: which sheets a place needs (main.js uploadSheets, releaseSheets)
 const chars = [];
 const spriteGeoBent = new THREE.PlaneGeometry(1, 1, 8, 1);   // width segments for the cylindrical bend (see the vertex shader)
 // the light a sprite stands in (set by Daylight.apply from the scene's ambient + sun; neutral until it runs). charLight is the overall tint and its clamp: never black, never blown out.
@@ -135,6 +136,7 @@ function makeChar(name, x, z, opt = {}) {
   const sh = new THREE.Mesh(blobGeo, new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, depthWrite: false })); sh.rotation.x = -Math.PI / 2; sh.position.set(0, .025, .1); sh.material.opacity = .85; g.add(sh);   // g.children[1]: the bridge toggles it
   scene.add(g);
   Object.assign(c, { name, g, mesh, blob: sh, sizeK: CHARS[look].fit || 1, shape, cell, box, lampC, lampCol, atlas, rects: CHARS[look].rects, zone: opt.zone || 'lobby', wait: 0, target: null, stuck: 0, fx: { sx: 1, sy: 1, by: 0 }, sw: { v: 0 } });
+  c.look = look; CHARS_MADE.push(c);
   // a slow sway, an anime.js loop on its own object (so squash and stretch's tween never cancels it); the engine is stepped by the frame loop
   if (!REDUCED_MOTION) anime.animate(c.sw, { v: [-1, 1], duration: 2300 + Math.random() * 1200, ease: 'inOutSine', loop: true, alternate: true });
   c.tag = document.createElement('div'); c.tag.className = 'tag' + (opt.me ? ' me' : ''); c.tag.textContent = name; tagsEl.appendChild(c.tag);
